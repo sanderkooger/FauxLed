@@ -1,0 +1,94 @@
+[build-system]
+requires = ["hatchling>=1.27"] # first release with PEP 639 licence metadata
+build-backend = "hatchling.build"
+
+[project]
+name = "fauxled"
+dynamic = ["version"]
+description = "Renders WLED 1-D effects across ordinary Home Assistant bulbs (in development)."
+readme = "README.md"
+requires-python = ">=3.13"
+license = "LicenseRef-MITNC-1.1"
+license-files = ["LICENSE"]
+authors = [{ name = "Sander Kooger" }]
+classifiers = [
+  "Development Status :: 1 - Planning",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Typing :: Typed",
+]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/sanderkooger/FauxLed"
+
+[dependency-groups]
+dev = [
+  "mypy>=2.5",
+  "pytest>=9.2",
+  "pytest-cov>=7.1",
+  "pyyaml>=6.0.5", # tests/test_repository.py parses the CI and pre-commit files
+  "ruff>=0.17.8",
+]
+
+[tool.uv]
+# The version lives in __init__.py, so a version bump must refresh the installed metadata.
+cache-keys = [{ file = "pyproject.toml" }, { file = "src/fauxled/__init__.py" }]
+
+[tool.hatch.version]
+path = "src/fauxled/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fauxled"]
+
+[tool.hatch.build.targets.sdist]
+# Keep the root `data` symlink out of the walk: hatchling visits a directory only once, so it would
+# take the link and then leave out the real src/fauxled/data.
+only-include = ["src", "NOTICE"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+  "A",   # builtin shadowing
+  "ARG", # unused arguments
+  "B",   # likely bugs
+  "C4",  # comprehensions
+  "D",   # docstrings
+  "E",
+  "F",
+  "I",   # import order
+  "N",   # naming
+  "PT",  # pytest style
+  "PTH", # pathlib over os.path
+  "RET", # return flow
+  "RUF",
+  "SIM", # simplifications
+  "UP",  # modern syntax
+  "W",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D103"] # test names say what they check
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tools"] # lets the tests import build_manifest
+addopts = ["-ra", "--strict-config", "--strict-markers"]
+filterwarnings = ["error"]
+xfail_strict = true
+
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.report]
+show_missing = true

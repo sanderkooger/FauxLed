@@ -1,0 +1,27 @@
+# Environments and secrets
+.venv/
+venv/
+.env
+.env.*
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Tool caches and reports
+.coverage
+.coverage.*
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+coverage.xml
+htmlcov/
+
+# Build artefacts
+*.egg-info/
+build/
+dist/
+wheels/
+
+# Local WLED checkout for the regeneration test (directory or symlink); never commit WLED code
+.wled-ref

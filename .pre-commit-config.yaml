@@ -1,0 +1,28 @@
+# Mirrors .github/workflows/ci.yml. The hooks run through uv, so they use the versions in uv.lock.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: ruff-format
+        name: ruff format --check
+        entry: uv run ruff format --check
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: mypy
+        name: mypy src
+        entry: uv run mypy src
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: pytest-fast
+        name: pytest (fast, without coverage)
+        entry: uv run pytest -q
+        language: system
+        pass_filenames: false
+        always_run: true

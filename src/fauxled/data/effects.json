@@ -1,0 +1,4412 @@
+{
+  "effects": [
+    {
+      "category": "standard",
+      "code": "FX_MODE_STATIC",
+      "colors_raw": null,
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 0,
+      "metadata_raw": "Solid",
+      "name": "Solid",
+      "palette_raw": null,
+      "params_raw": null
+    },
+    {
+      "category": "copy",
+      "code": "FX_MODE_COPY",
+      "colors_raw": [],
+      "defaults_raw": "ix=0,c1=0,c2=0,c3=0",
+      "dimension": 1,
+      "flags_raw": "12",
+      "index": 1,
+      "metadata_raw": "Copy Segment@,Color shift,Lighten,Brighten,ID,Axis(2D),FullStack(last frame);;;12;ix=0,c1=0,c2=0,c3=0",
+      "name": "Copy Segment",
+      "palette_raw": "",
+      "params_raw": [
+        "",
+        "Color shift",
+        "Lighten",
+        "Brighten",
+        "ID",
+        "Axis(2D)",
+        "FullStack(last frame)"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_BLINK",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": "01",
+      "index": 2,
+      "metadata_raw": "Blink@!,Duty cycle;!,!;!;01",
+      "name": "Blink",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Duty cycle"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_BREATH",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": "01",
+      "index": 3,
+      "metadata_raw": "Breathe@!;!,!;!;01",
+      "name": "Breathe",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_COLOR_WIPE",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 4,
+      "metadata_raw": "Wipe@!,!;!,!;!",
+      "name": "Wipe",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_COLOR_WIPE_RANDOM",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 5,
+      "metadata_raw": "Wipe Random@!;;!",
+      "name": "Wipe Random",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_RANDOM_COLOR",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": "01",
+      "index": 6,
+      "metadata_raw": "Random Colors@!,Fade time;;!;01",
+      "name": "Random Colors",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Fade time"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_COLOR_SWEEP",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 7,
+      "metadata_raw": "Sweep@!,!;!,!;!",
+      "name": "Sweep",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_DYNAMIC",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 8,
+      "metadata_raw": "Dynamic@!,!,,,,Smooth;;!",
+      "name": "Dynamic",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!",
+        "",
+        "",
+        "",
+        "Smooth"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_RAINBOW",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": "01",
+      "index": 9,
+      "metadata_raw": "Colorloop@!,Saturation;;!;01",
+      "name": "Colorloop",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Saturation"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_RAINBOW_CYCLE",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 10,
+      "metadata_raw": "Rainbow@!,Size;;!",
+      "name": "Rainbow",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Size"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_SCAN",
+      "colors_raw": [
+        "!",
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 11,
+      "metadata_raw": "Scan@!,# of dots,,,,,Overlay;!,!,!;!",
+      "name": "Scan",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "# of dots",
+        "",
+        "",
+        "",
+        "",
+        "Overlay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_DUAL_SCAN",
+      "colors_raw": [
+        "!",
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 12,
+      "metadata_raw": "Scan Dual@!,# of dots,,,,,Overlay;!,!,!;!",
+      "name": "Scan Dual",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "# of dots",
+        "",
+        "",
+        "",
+        "",
+        "Overlay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_FADE",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": "01",
+      "index": 13,
+      "metadata_raw": "Fade@!;!,!;!;01",
+      "name": "Fade",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_THEATER_CHASE",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 14,
+      "metadata_raw": "Theater@!,Gap size;!,!;!",
+      "name": "Theater",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Gap size"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_THEATER_CHASE_RAINBOW",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 15,
+      "metadata_raw": "Theater Rainbow@!,Gap size;,!;!",
+      "name": "Theater Rainbow",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Gap size"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_RUNNING_LIGHTS",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 16,
+      "metadata_raw": "Running@!,Wave width;!,!;!",
+      "name": "Running",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Wave width"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_SAW",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 17,
+      "metadata_raw": "Saw@!,Width;!,!;!",
+      "name": "Saw",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Width"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_TWINKLE",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=0",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 18,
+      "metadata_raw": "Twinkle@!,!;!,!;!;;m12=0",
+      "name": "Twinkle",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_DISSOLVE",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 19,
+      "metadata_raw": "Dissolve@Repeat speed,Dissolve speed,,,,Random,Complete;!,!;!",
+      "name": "Dissolve",
+      "palette_raw": "!",
+      "params_raw": [
+        "Repeat speed",
+        "Dissolve speed",
+        "",
+        "",
+        "",
+        "Random",
+        "Complete"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_DISSOLVE_RANDOM",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 20,
+      "metadata_raw": "Dissolve Rnd@Repeat speed,Dissolve speed;,!;!",
+      "name": "Dissolve Rnd",
+      "palette_raw": "!",
+      "params_raw": [
+        "Repeat speed",
+        "Dissolve speed"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_FLASH_SPARKLE",
+      "colors_raw": [
+        "Bg",
+        "Fx"
+      ],
+      "defaults_raw": "m12=0",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 21,
+      "metadata_raw": "Sparkle Dark@!,!,,,,,Overlay;Bg,Fx;!;;m12=0",
+      "name": "Sparkle Dark",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!",
+        "",
+        "",
+        "",
+        "",
+        "Overlay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_HYPER_SPARKLE",
+      "colors_raw": [
+        "Bg",
+        "Fx"
+      ],
+      "defaults_raw": "m12=0",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 22,
+      "metadata_raw": "Sparkle+@!,!,,,,,Overlay;Bg,Fx;!;;m12=0",
+      "name": "Sparkle+",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!",
+        "",
+        "",
+        "",
+        "",
+        "Overlay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_STROBE",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": "01",
+      "index": 23,
+      "metadata_raw": "Strobe@!;!,!;!;01",
+      "name": "Strobe",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_STROBE_RAINBOW",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": "01",
+      "index": 24,
+      "metadata_raw": "Strobe Rainbow@!;,!;!;01",
+      "name": "Strobe Rainbow",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_MULTI_STROBE",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": "01",
+      "index": 25,
+      "metadata_raw": "Strobe Mega@!,!;!,!;!;01",
+      "name": "Strobe Mega",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_BLINK_RAINBOW",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": "01",
+      "index": 26,
+      "metadata_raw": "Blink Rainbow@Frequency,Blink duration;!,!;!;01",
+      "name": "Blink Rainbow",
+      "palette_raw": "!",
+      "params_raw": [
+        "Frequency",
+        "Blink duration"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_ANDROID",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=1",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 27,
+      "metadata_raw": "Android@!,Width;!,!;!;;m12=1",
+      "name": "Android",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Width"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_CHASE_COLOR",
+      "colors_raw": [
+        "!",
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 28,
+      "metadata_raw": "Chase@!,Width;!,!,!;!",
+      "name": "Chase",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Width"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_CHASE_RANDOM",
+      "colors_raw": [
+        "!",
+        "",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 29,
+      "metadata_raw": "Chase Random@!,Width;!,,!;!",
+      "name": "Chase Random",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Width"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_CHASE_RAINBOW",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 30,
+      "metadata_raw": "Chase Rainbow@!,Width;!,!;!",
+      "name": "Chase Rainbow",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Width"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_CHASE_FLASH",
+      "colors_raw": [
+        "Bg",
+        "Fx"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 31,
+      "metadata_raw": "Chase Flash@!;Bg,Fx;!",
+      "name": "Chase Flash",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_CHASE_FLASH_RANDOM",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 32,
+      "metadata_raw": "Chase Flash Rnd@!;!,!;!",
+      "name": "Chase Flash Rnd",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_CHASE_RAINBOW_WHITE",
+      "colors_raw": [
+        "Bg"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 33,
+      "metadata_raw": "Rainbow Runner@!,Size;Bg;!",
+      "name": "Rainbow Runner",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Size"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_COLORFUL",
+      "colors_raw": [
+        "1",
+        "2",
+        "3"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 34,
+      "metadata_raw": "Colorful@!,Saturation;1,2,3;!",
+      "name": "Colorful",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Saturation"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_TRAFFIC_LIGHT",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 35,
+      "metadata_raw": "Traffic Light@!,US style;,!;!",
+      "name": "Traffic Light",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "US style"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_COLOR_SWEEP_RANDOM",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 36,
+      "metadata_raw": "Sweep Random@!;;!",
+      "name": "Sweep Random",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_RUNNING_COLOR",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 37,
+      "metadata_raw": "Chase 2@!,Width;!,!;!",
+      "name": "Chase 2",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Width"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_AURORA",
+      "colors_raw": [
+        "1",
+        "2",
+        "3"
+      ],
+      "defaults_raw": "sx=24,pal=50",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 38,
+      "metadata_raw": "Aurora@!,!;1,2,3;!;;sx=24,pal=50",
+      "name": "Aurora",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_COLORCLOUDS",
+      "colors_raw": [],
+      "defaults_raw": "sx=24,ix=32,c1=48,c2=64,c3=12,pal=0",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 39,
+      "metadata_raw": "Color Clouds@!,!,Clouds,Colors,Distance,,,Cozy;;!;;sx=24,ix=32,c1=48,c2=64,c3=12,pal=0",
+      "name": "Color Clouds",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!",
+        "Clouds",
+        "Colors",
+        "Distance",
+        "",
+        "",
+        "Cozy"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_RUNNING_RANDOM",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 40,
+      "metadata_raw": "Stream@!,Zone size;;!",
+      "name": "Stream",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Zone size"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_LARSON_SCANNER",
+      "colors_raw": [
+        "!",
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=0,c1=0",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 41,
+      "metadata_raw": "Scanner@!,Trail,Delay,,,Dual,Bi-delay;!,!,!;!;;m12=0,c1=0",
+      "name": "Scanner",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Trail",
+        "Delay",
+        "",
+        "",
+        "Dual",
+        "Bi-delay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_RAIN",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "ix=128,pal=0",
+      "dimension": 1,
+      "flags_raw": "12",
+      "index": 42,
+      "metadata_raw": "Rain@!,Spawning rate;!,!;!;12;ix=128,pal=0",
+      "name": "Rain",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Spawning rate"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_PRIDE_2015",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 43,
+      "metadata_raw": "Pride 2015@!;;",
+      "name": "Pride 2015",
+      "palette_raw": "",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_COLORWAVES",
+      "colors_raw": [
+        "!"
+      ],
+      "defaults_raw": "pal=26",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 44,
+      "metadata_raw": "Colorwaves@!,Hue;!;!;;pal=26",
+      "name": "Colorwaves",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Hue"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_FIREWORKS",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "ix=192,pal=11",
+      "dimension": 1,
+      "flags_raw": "12",
+      "index": 45,
+      "metadata_raw": "Fireworks@,Frequency;!,!;!;12;ix=192,pal=11",
+      "name": "Fireworks",
+      "palette_raw": "!",
+      "params_raw": [
+        "",
+        "Frequency"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_TETRIX",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "sx=0,ix=0,pal=11,m12=1",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 46,
+      "metadata_raw": "Tetrix@!,Width,,,,One color;!,!;!;;sx=0,ix=0,pal=11,m12=1",
+      "name": "Tetrix",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Width",
+        "",
+        "",
+        "",
+        "One color"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_FIRE_FLICKER",
+      "colors_raw": [
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": "01",
+      "index": 47,
+      "metadata_raw": "Fire Flicker@!,!;!;!;01",
+      "name": "Fire Flicker",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_GRADIENT",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "ix=16",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 48,
+      "metadata_raw": "Gradient@!,Spread;!,!;!;;ix=16",
+      "name": "Gradient",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Spread"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_LOADING",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "ix=16",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 49,
+      "metadata_raw": "Loading@!,Fade;!,!;!;;ix=16",
+      "name": "Loading",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Fade"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_FAIRY",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 50,
+      "metadata_raw": "Fairy@!,# of flashers;!,!;!",
+      "name": "Fairy",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "# of flashers"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_TWO_DOTS",
+      "colors_raw": [
+        "1",
+        "2",
+        "Bg"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 51,
+      "metadata_raw": "Two Dots@!,Dot size,,,,,Overlay;1,2,Bg;!",
+      "name": "Two Dots",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Dot size",
+        "",
+        "",
+        "",
+        "",
+        "Overlay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_FAIRYTWINKLE",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=0",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 52,
+      "metadata_raw": "Fairytwinkle@!,!;!,!;!;;m12=0",
+      "name": "Fairytwinkle",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_RUNNING_DUAL",
+      "colors_raw": [
+        "L",
+        "!",
+        "R"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 53,
+      "metadata_raw": "Running Dual@!,Wave width;L,!,R;!",
+      "name": "Running Dual",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Wave width"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_IMAGE",
+      "colors_raw": [],
+      "defaults_raw": "sx=128,ix=0",
+      "dimension": 1,
+      "flags_raw": "12",
+      "index": 54,
+      "metadata_raw": "Image@!,Blur,;;;12;sx=128,ix=0",
+      "name": "Image",
+      "palette_raw": "",
+      "params_raw": [
+        "!",
+        "Blur",
+        ""
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_TRICOLOR_CHASE",
+      "colors_raw": [
+        "1",
+        "2",
+        "3"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 55,
+      "metadata_raw": "Chase 3@!,Size;1,2,3;!",
+      "name": "Chase 3",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Size"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_TRICOLOR_WIPE",
+      "colors_raw": [
+        "1",
+        "2",
+        "3"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 56,
+      "metadata_raw": "Tri Wipe@!;1,2,3;!",
+      "name": "Tri Wipe",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_TRICOLOR_FADE",
+      "colors_raw": [
+        "1",
+        "2",
+        "3"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 57,
+      "metadata_raw": "Tri Fade@!;1,2,3;!",
+      "name": "Tri Fade",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_LIGHTNING",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 58,
+      "metadata_raw": "Lightning@!,!,,,,,Overlay;!,!;!",
+      "name": "Lightning",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!",
+        "",
+        "",
+        "",
+        "",
+        "Overlay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_ICU",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 59,
+      "metadata_raw": "ICU@!,!,,,,,Overlay;!,!;!",
+      "name": "ICU",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!",
+        "",
+        "",
+        "",
+        "",
+        "Overlay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_DUAL_LARSON_SCANNER",
+      "colors_raw": [
+        "!",
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=0,c1=0",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 60,
+      "metadata_raw": "Scanner Dual@!,Trail,Delay,,,Dual,Bi-delay;!,!,!;!;;m12=0,c1=0",
+      "name": "Scanner Dual",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Trail",
+        "Delay",
+        "",
+        "",
+        "Dual",
+        "Bi-delay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_RANDOM_CHASE",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 61,
+      "metadata_raw": "Stream 2@!;;",
+      "name": "Stream 2",
+      "palette_raw": "",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_OSCILLATE",
+      "colors_raw": null,
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 62,
+      "metadata_raw": "Oscillate",
+      "name": "Oscillate",
+      "palette_raw": null,
+      "params_raw": null
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_JUGGLE",
+      "colors_raw": [],
+      "defaults_raw": "sx=64,ix=128",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 63,
+      "metadata_raw": "Juggle@!,Trail;;!;;sx=64,ix=128",
+      "name": "Juggle",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Trail"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_PALETTE",
+      "colors_raw": [],
+      "defaults_raw": "ix=112,c1=0,o1=1,o2=0,o3=1",
+      "dimension": 1,
+      "flags_raw": "12",
+      "index": 64,
+      "metadata_raw": "Palette@Shift,Size,Rotation,,,Animate Shift,Animate Rotation,Anamorphic;;!;12;ix=112,c1=0,o1=1,o2=0,o3=1",
+      "name": "Palette",
+      "palette_raw": "!",
+      "params_raw": [
+        "Shift",
+        "Size",
+        "Rotation",
+        "",
+        "",
+        "Animate Shift",
+        "Animate Rotation",
+        "Anamorphic"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_BPM",
+      "colors_raw": [
+        "!"
+      ],
+      "defaults_raw": "sx=64",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 65,
+      "metadata_raw": "Bpm@!;!;!;;sx=64",
+      "name": "Bpm",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_FILLNOISE8",
+      "colors_raw": [
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 66,
+      "metadata_raw": "Fill Noise@!;!;!",
+      "name": "Fill Noise",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_NOISE16_1",
+      "colors_raw": [
+        "!"
+      ],
+      "defaults_raw": "pal=20",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 67,
+      "metadata_raw": "Noise 1@!;!;!;;pal=20",
+      "name": "Noise 1",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_NOISE16_2",
+      "colors_raw": [
+        "!"
+      ],
+      "defaults_raw": "pal=43",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 68,
+      "metadata_raw": "Noise 2@!;!;!;;pal=43",
+      "name": "Noise 2",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_NOISE16_3",
+      "colors_raw": [
+        "!"
+      ],
+      "defaults_raw": "pal=35",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 69,
+      "metadata_raw": "Noise 3@!;!;!;;pal=35",
+      "name": "Noise 3",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_NOISE16_4",
+      "colors_raw": [
+        "!"
+      ],
+      "defaults_raw": "pal=26",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 70,
+      "metadata_raw": "Noise 4@!;!;!;;pal=26",
+      "name": "Noise 4",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_COLORTWINKLE",
+      "colors_raw": [],
+      "defaults_raw": "m12=0",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 71,
+      "metadata_raw": "Colortwinkles@Fade speed,Spawn speed;;!;;m12=0",
+      "name": "Colortwinkles",
+      "palette_raw": "!",
+      "params_raw": [
+        "Fade speed",
+        "Spawn speed"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_LAKE",
+      "colors_raw": [
+        "Fx"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 72,
+      "metadata_raw": "Lake@!;Fx;!",
+      "name": "Lake",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_METEOR",
+      "colors_raw": [],
+      "defaults_raw": "c1=0,c3=1",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 73,
+      "metadata_raw": "Meteor@!,Trail,# of Meteors,,,Gradient,Slow,Smooth;;!;1;c1=0,c3=1",
+      "name": "Meteor",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Trail",
+        "# of Meteors",
+        "",
+        "",
+        "Gradient",
+        "Slow",
+        "Smooth"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_RAILWAY",
+      "colors_raw": [
+        "1",
+        "2"
+      ],
+      "defaults_raw": "pal=3",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 74,
+      "metadata_raw": "Railway@!,Smoothness;1,2;!;;pal=3",
+      "name": "Railway",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Smoothness"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_RIPPLE",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": "c1=0",
+      "dimension": 1,
+      "flags_raw": "12",
+      "index": 75,
+      "metadata_raw": "Ripple@!,Wave #,Blur,,,,Overlay;,!;!;12;c1=0",
+      "name": "Ripple",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Wave #",
+        "Blur",
+        "",
+        "",
+        "",
+        "Overlay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_TWINKLEFOX",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 76,
+      "metadata_raw": "Twinklefox@!,Twinkle rate,,,,Cool;!,!;!",
+      "name": "Twinklefox",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Twinkle rate",
+        "",
+        "",
+        "",
+        "Cool"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_TWINKLECAT",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 77,
+      "metadata_raw": "Twinklecat@!,Twinkle rate,,,,Cool,Reverse;!,!;!",
+      "name": "Twinklecat",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Twinkle rate",
+        "",
+        "",
+        "",
+        "Cool",
+        "Reverse"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_HALLOWEEN_EYES",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": "12",
+      "index": 78,
+      "metadata_raw": "Halloween Eyes@Eye off time,Eye on time,,,,,Overlay;!,!;!;12",
+      "name": "Halloween Eyes",
+      "palette_raw": "!",
+      "params_raw": [
+        "Eye off time",
+        "Eye on time",
+        "",
+        "",
+        "",
+        "",
+        "Overlay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_STATIC_PATTERN",
+      "colors_raw": [
+        "Fg",
+        "!"
+      ],
+      "defaults_raw": "pal=0",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 79,
+      "metadata_raw": "Solid Pattern@Fg size,Bg size;Fg,!;!;;pal=0",
+      "name": "Solid Pattern",
+      "palette_raw": "!",
+      "params_raw": [
+        "Fg size",
+        "Bg size"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_TRI_STATIC_PATTERN",
+      "colors_raw": [
+        "1",
+        "2",
+        "3"
+      ],
+      "defaults_raw": "pal=0",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 80,
+      "metadata_raw": "Solid Pattern Tri@,Size;1,2,3;;;pal=0",
+      "name": "Solid Pattern Tri",
+      "palette_raw": "",
+      "params_raw": [
+        "",
+        "Size"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_SPOTS",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 81,
+      "metadata_raw": "Spots@Spread,Width,,,,,Overlay;!,!;!",
+      "name": "Spots",
+      "palette_raw": "!",
+      "params_raw": [
+        "Spread",
+        "Width",
+        "",
+        "",
+        "",
+        "",
+        "Overlay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_SPOTS_FADE",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 82,
+      "metadata_raw": "Spots Fade@Spread,Width,,,,,Overlay;!,!;!",
+      "name": "Spots Fade",
+      "palette_raw": "!",
+      "params_raw": [
+        "Spread",
+        "Width",
+        "",
+        "",
+        "",
+        "",
+        "Overlay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_COMET",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 83,
+      "metadata_raw": "Lighthouse@!,Fade rate;!,!;!",
+      "name": "Lighthouse",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Fade rate"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_FIRE_2012",
+      "colors_raw": [],
+      "defaults_raw": "pal=35,sx=64,ix=160,m12=1,c2=128",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 84,
+      "metadata_raw": "Fire 2012@Cooling,Spark rate,,2D Blur,Boost;;!;1;pal=35,sx=64,ix=160,m12=1,c2=128",
+      "name": "Fire 2012",
+      "palette_raw": "!",
+      "params_raw": [
+        "Cooling",
+        "Spark rate",
+        "",
+        "2D Blur",
+        "Boost"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_EXPLODING_FIREWORKS",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "pal=11,ix=128",
+      "dimension": 1,
+      "flags_raw": "12",
+      "index": 85,
+      "metadata_raw": "Fireworks 1D@Gravity,Firing side;!,!;!;12;pal=11,ix=128",
+      "name": "Fireworks 1D",
+      "palette_raw": "!",
+      "params_raw": [
+        "Gravity",
+        "Firing side"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_SPARKLE",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=0",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 86,
+      "metadata_raw": "Sparkle@!,,,,,,Overlay;!,!;!;;m12=0",
+      "name": "Sparkle",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "Overlay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_GLITTER",
+      "colors_raw": [
+        "",
+        "",
+        "Glitter color"
+      ],
+      "defaults_raw": "pal=11,m12=0",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 87,
+      "metadata_raw": "Glitter@!,!,,,,,Overlay;,,Glitter color;!;;pal=11,m12=0",
+      "name": "Glitter",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!",
+        "",
+        "",
+        "",
+        "",
+        "Overlay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_SOLID_GLITTER",
+      "colors_raw": [
+        "Bg",
+        "",
+        "Glitter color"
+      ],
+      "defaults_raw": "m12=0",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 88,
+      "metadata_raw": "Solid Glitter@,!;Bg,,Glitter color;;;m12=0",
+      "name": "Solid Glitter",
+      "palette_raw": "",
+      "params_raw": [
+        "",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_MULTI_COMET",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 89,
+      "metadata_raw": "Multi Comet@!,Fade;!,!;!;1",
+      "name": "Multi Comet",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Fade"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_ROLLINGBALLS",
+      "colors_raw": [
+        "!",
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=1",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 90,
+      "metadata_raw": "Rolling Balls@!,# of balls,,,,Collide,Overlay,Trails;!,!,!;!;1;m12=1",
+      "name": "Rolling Balls",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "# of balls",
+        "",
+        "",
+        "",
+        "Collide",
+        "Overlay",
+        "Trails"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_STARBURST",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": "pal=11,m12=0",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 91,
+      "metadata_raw": "Fireworks Starburst@Chance,Fragments,,,,,Overlay;,!;!;;pal=11,m12=0",
+      "name": "Fireworks Starburst",
+      "palette_raw": "!",
+      "params_raw": [
+        "Chance",
+        "Fragments",
+        "",
+        "",
+        "",
+        "",
+        "Overlay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_DANCING_SHADOWS",
+      "colors_raw": [
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 92,
+      "metadata_raw": "Dancing Shadows@!,# of shadows;!;!",
+      "name": "Dancing Shadows",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "# of shadows"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_CANDLE",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "sx=96,ix=224,pal=0",
+      "dimension": 1,
+      "flags_raw": "01",
+      "index": 93,
+      "metadata_raw": "Candle@!,!;!,!;!;01;sx=96,ix=224,pal=0",
+      "name": "Candle",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_BOUNCINGBALLS",
+      "colors_raw": [
+        "!",
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=1",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 94,
+      "metadata_raw": "Bouncing Balls@Gravity,# of balls,,,,,Overlay;!,!,!;!;1;m12=1",
+      "name": "Bouncing Balls",
+      "palette_raw": "!",
+      "params_raw": [
+        "Gravity",
+        "# of balls",
+        "",
+        "",
+        "",
+        "",
+        "Overlay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_POPCORN",
+      "colors_raw": [
+        "!",
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=1",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 95,
+      "metadata_raw": "Popcorn@!,!,,,,,Overlay;!,!,!;!;;m12=1",
+      "name": "Popcorn",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!",
+        "",
+        "",
+        "",
+        "",
+        "Overlay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_DRIP",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=1",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 96,
+      "metadata_raw": "Drip@Gravity,# of drips,,,,,Overlay;!,!;!;;m12=1",
+      "name": "Drip",
+      "palette_raw": "!",
+      "params_raw": [
+        "Gravity",
+        "# of drips",
+        "",
+        "",
+        "",
+        "",
+        "Overlay"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_SINELON",
+      "colors_raw": [
+        "!",
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 97,
+      "metadata_raw": "Sinelon@!,Trail;!,!,!;!",
+      "name": "Sinelon",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Trail"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_SINELON_DUAL",
+      "colors_raw": [
+        "!",
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 98,
+      "metadata_raw": "Sinelon Dual@!,Trail;!,!,!;!",
+      "name": "Sinelon Dual",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Trail"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_SINELON_RAINBOW",
+      "colors_raw": [
+        "",
+        "",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 99,
+      "metadata_raw": "Sinelon Rainbow@!,Trail;,,!;!",
+      "name": "Sinelon Rainbow",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Trail"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_PLASMA",
+      "colors_raw": [
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 100,
+      "metadata_raw": "Plasma@Phase,!;!;!",
+      "name": "Plasma",
+      "palette_raw": "!",
+      "params_raw": [
+        "Phase",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_PERCENT",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 101,
+      "metadata_raw": "Percent@!,% of fill,,,,One color;!,!;!",
+      "name": "Percent",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "% of fill",
+        "",
+        "",
+        "",
+        "One color"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_RIPPLE_RAINBOW",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": "12",
+      "index": 102,
+      "metadata_raw": "Ripple Rainbow@!,Wave #;;!;12",
+      "name": "Ripple Rainbow",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Wave #"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_HEARTBEAT",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=1",
+      "dimension": 1,
+      "flags_raw": "01",
+      "index": 103,
+      "metadata_raw": "Heartbeat@!,!;!,!;!;01;m12=1",
+      "name": "Heartbeat",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_PACIFICA",
+      "colors_raw": [],
+      "defaults_raw": "pal=51",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 104,
+      "metadata_raw": "Pacifica@!,Angle;;!;;pal=51",
+      "name": "Pacifica",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Angle"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_CANDLE_MULTI",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "sx=96,ix=224,pal=0",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 105,
+      "metadata_raw": "Candle Multi@!,!;!,!;!;;sx=96,ix=224,pal=0",
+      "name": "Candle Multi",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_SUNRISE",
+      "colors_raw": [],
+      "defaults_raw": "pal=35,sx=60",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 106,
+      "metadata_raw": "Sunrise@Time [min],Width;;!;;pal=35,sx=60",
+      "name": "Sunrise",
+      "palette_raw": "!",
+      "params_raw": [
+        "Time [min]",
+        "Width"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_PHASED",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 107,
+      "metadata_raw": "Phased@!,!;!,!;!",
+      "name": "Phased",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_TWINKLEUP",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=0",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 108,
+      "metadata_raw": "Twinkleup@!,Intensity;!,!;!;;m12=0",
+      "name": "Twinkleup",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Intensity"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_NOISEPAL",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 109,
+      "metadata_raw": "Noise Pal@!,Scale;;!",
+      "name": "Noise Pal",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Scale"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_SINEWAVE",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 110,
+      "metadata_raw": "Sine@!,Scale;;!",
+      "name": "Sine",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Scale"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_PHASEDNOISE",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 111,
+      "metadata_raw": "Phased Noise@!,!;!,!;!",
+      "name": "Phased Noise",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_FLOW",
+      "colors_raw": [],
+      "defaults_raw": "m12=1",
+      "dimension": 1,
+      "flags_raw": "",
+      "index": 112,
+      "metadata_raw": "Flow@!,Zones;;!;;m12=1",
+      "name": "Flow",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Zones"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_CHUNCHUN",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 113,
+      "metadata_raw": "Chunchun@!,Gap size;!,!;!",
+      "name": "Chunchun",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Gap size"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_WASHING_MACHINE",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 114,
+      "metadata_raw": "Washing Machine@!,!;;!",
+      "name": "Washing Machine",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_BLENDS",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 115,
+      "metadata_raw": "Blends@Shift speed,Blend speed;;!",
+      "name": "Blends",
+      "palette_raw": "!",
+      "params_raw": [
+        "Shift speed",
+        "Blend speed"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_TV_SIMULATOR",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": "01",
+      "index": 116,
+      "metadata_raw": "TV Simulator@!,!;;!;01",
+      "name": "TV Simulator",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_DYNAMIC_SMOOTH",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 117,
+      "metadata_raw": "Dynamic Smooth@!,!;;!",
+      "name": "Dynamic Smooth",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_PACMAN",
+      "colors_raw": [],
+      "defaults_raw": "m12=0,sx=192,ix=64,c1=64,c2=0,c3=12,o1=1,o2=0",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 118,
+      "metadata_raw": "PacMan@Speed,# of PowerDots,Blink distance,Blur,# of Ghosts,Dots,Smear,Compact;;!;1;m12=0,sx=192,ix=64,c1=64,c2=0,c3=12,o1=1,o2=0",
+      "name": "PacMan",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "# of PowerDots",
+        "Blink distance",
+        "Blur",
+        "# of Ghosts",
+        "Dots",
+        "Smear",
+        "Compact"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_SLOW_TRANSITION",
+      "colors_raw": [
+        "!"
+      ],
+      "defaults_raw": "pal=2,sx=0,ix=0",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 119,
+      "metadata_raw": "Slow Transition@Time (min),,,,,,Sweep;!;!;1;pal=2,sx=0,ix=0",
+      "name": "Slow Transition",
+      "palette_raw": "!",
+      "params_raw": [
+        "Time (min)",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "Sweep"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_XMASTWINKLE",
+      "colors_raw": [],
+      "defaults_raw": "m12=0,c1=43,c2=255,c3=0",
+      "dimension": 1,
+      "flags_raw": "01",
+      "index": 120,
+      "metadata_raw": "Xmas Twinkle@!,Density,Duty Cycle,Pattern,Glow,Random;;!;01;m12=0,c1=43,c2=255,c3=0",
+      "name": "Xmas Twinkle",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Density",
+        "Duty Cycle",
+        "Pattern",
+        "Glow",
+        "Random"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_PIXELS",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=0,si=0",
+      "dimension": 1,
+      "flags_raw": "1v",
+      "index": 121,
+      "metadata_raw": "Pixels@Fade rate,# of pixels;!,!;!;1v;m12=0,si=0",
+      "name": "Pixels",
+      "palette_raw": "!",
+      "params_raw": [
+        "Fade rate",
+        "# of pixels"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_PIXELWAVE",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "ix=64,m12=2,si=0",
+      "dimension": 1,
+      "flags_raw": "1v",
+      "index": 122,
+      "metadata_raw": "Pixelwave@!,Sensitivity;!,!;!;1v;ix=64,m12=2,si=0",
+      "name": "Pixelwave",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Sensitivity"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_JUGGLES",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=0,si=0",
+      "dimension": 1,
+      "flags_raw": "01v",
+      "index": 123,
+      "metadata_raw": "Juggles@!,# of balls;!,!;!;01v;m12=0,si=0",
+      "name": "Juggles",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "# of balls"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_MATRIPIX",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "ix=64,m12=2,si=1",
+      "dimension": 1,
+      "flags_raw": "1v",
+      "index": 124,
+      "metadata_raw": "Matripix@!,Brightness;!,!;!;1v;ix=64,m12=2,si=1",
+      "name": "Matripix",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Brightness"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_GRAVIMETER",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "ix=128,m12=2,si=0",
+      "dimension": 1,
+      "flags_raw": "1v",
+      "index": 125,
+      "metadata_raw": "Gravimeter@Rate of fall,Sensitivity;!,!;!;1v;ix=128,m12=2,si=0",
+      "name": "Gravimeter",
+      "palette_raw": "!",
+      "params_raw": [
+        "Rate of fall",
+        "Sensitivity"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_PLASMOID",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "sx=128,ix=128,m12=0,si=0",
+      "dimension": 1,
+      "flags_raw": "01v",
+      "index": 126,
+      "metadata_raw": "Plasmoid@Phase,# of pixels;!,!;!;01v;sx=128,ix=128,m12=0,si=0",
+      "name": "Plasmoid",
+      "palette_raw": "!",
+      "params_raw": [
+        "Phase",
+        "# of pixels"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_PUDDLES",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=0,si=0",
+      "dimension": 1,
+      "flags_raw": "1v",
+      "index": 127,
+      "metadata_raw": "Puddles@Fade rate,Puddle size;!,!;!;1v;m12=0,si=0",
+      "name": "Puddles",
+      "palette_raw": "!",
+      "params_raw": [
+        "Fade rate",
+        "Puddle size"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_MIDNOISE",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "ix=128,m12=1,si=0",
+      "dimension": 1,
+      "flags_raw": "1v",
+      "index": 128,
+      "metadata_raw": "Midnoise@Fade rate,Max. length;!,!;!;1v;ix=128,m12=1,si=0",
+      "name": "Midnoise",
+      "palette_raw": "!",
+      "params_raw": [
+        "Fade rate",
+        "Max. length"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_NOISEMETER",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "ix=128,m12=2,si=0",
+      "dimension": 1,
+      "flags_raw": "1v",
+      "index": 129,
+      "metadata_raw": "Noisemeter@Fade rate,Width;!,!;!;1v;ix=128,m12=2,si=0",
+      "name": "Noisemeter",
+      "palette_raw": "!",
+      "params_raw": [
+        "Fade rate",
+        "Width"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_FREQWAVE",
+      "colors_raw": [],
+      "defaults_raw": "m12=2,si=0",
+      "dimension": 1,
+      "flags_raw": "01f",
+      "index": 130,
+      "metadata_raw": "Freqwave@Speed,Sound effect,Low bin,High bin,Pre-amp;;;01f;m12=2,si=0",
+      "name": "Freqwave",
+      "palette_raw": "",
+      "params_raw": [
+        "Speed",
+        "Sound effect",
+        "Low bin",
+        "High bin",
+        "Pre-amp"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_FREQMATRIX",
+      "colors_raw": [],
+      "defaults_raw": "m12=3,si=0",
+      "dimension": 1,
+      "flags_raw": "01f",
+      "index": 131,
+      "metadata_raw": "Freqmatrix@Speed,Sound effect,Low bin,High bin,Sensitivity;;;01f;m12=3,si=0",
+      "name": "Freqmatrix",
+      "palette_raw": "",
+      "params_raw": [
+        "Speed",
+        "Sound effect",
+        "Low bin",
+        "High bin",
+        "Sensitivity"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_WATERFALL",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "c2=0,m12=2,si=0",
+      "dimension": 1,
+      "flags_raw": "01f",
+      "index": 132,
+      "metadata_raw": "Waterfall@!,Adjust color,Select bin,Volume (min);!,!;!;01f;c2=0,m12=2,si=0",
+      "name": "Waterfall",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Adjust color",
+        "Select bin",
+        "Volume (min)"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_FREQPIXELS",
+      "colors_raw": [
+        "!",
+        "!",
+        ""
+      ],
+      "defaults_raw": "m12=0,si=0",
+      "dimension": 1,
+      "flags_raw": "1f",
+      "index": 133,
+      "metadata_raw": "Freqpixels@Fade rate,Starting color and # of pixels;!,!,;!;1f;m12=0,si=0",
+      "name": "Freqpixels",
+      "palette_raw": "!",
+      "params_raw": [
+        "Fade rate",
+        "Starting color and # of pixels"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_NOISEFIRE",
+      "colors_raw": [],
+      "defaults_raw": "m12=2,si=0",
+      "dimension": 1,
+      "flags_raw": "01v",
+      "index": 134,
+      "metadata_raw": "Noisefire@!,!;;;01v;m12=2,si=0",
+      "name": "Noisefire",
+      "palette_raw": "",
+      "params_raw": [
+        "!",
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_PUDDLEPEAK",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "c2=0,m12=0,si=0",
+      "dimension": 1,
+      "flags_raw": "1v",
+      "index": 135,
+      "metadata_raw": "Puddlepeak@Fade rate,Puddle size,Select bin,Volume (min);!,!;!;1v;c2=0,m12=0,si=0",
+      "name": "Puddlepeak",
+      "palette_raw": "!",
+      "params_raw": [
+        "Fade rate",
+        "Puddle size",
+        "Select bin",
+        "Volume (min)"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_NOISEMOVE",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=0,si=0",
+      "dimension": 1,
+      "flags_raw": "01f",
+      "index": 136,
+      "metadata_raw": "Noisemove@Move speed,Fade rate;!,!;!;01f;m12=0,si=0",
+      "name": "Noisemove",
+      "palette_raw": "!",
+      "params_raw": [
+        "Move speed",
+        "Fade rate"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_PERLINMOVE",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 137,
+      "metadata_raw": "Perlin Move@!,# of pixels,Fade rate;!,!;!",
+      "name": "Perlin Move",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "# of pixels",
+        "Fade rate"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_RIPPLEPEAK",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "c2=0,m12=0,si=0",
+      "dimension": 1,
+      "flags_raw": "1v",
+      "index": 138,
+      "metadata_raw": "Ripple Peak@Fade rate,Max # of ripples,Select bin,Volume (min);!,!;!;1v;c2=0,m12=0,si=0",
+      "name": "Ripple Peak",
+      "palette_raw": "!",
+      "params_raw": [
+        "Fade rate",
+        "Max # of ripples",
+        "Select bin",
+        "Volume (min)"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_FREQMAP",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=0,si=0",
+      "dimension": 1,
+      "flags_raw": "1f",
+      "index": 139,
+      "metadata_raw": "Freqmap@Fade rate,Starting color;!,!;!;1f;m12=0,si=0",
+      "name": "Freqmap",
+      "palette_raw": "!",
+      "params_raw": [
+        "Fade rate",
+        "Starting color"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_GRAVCENTER",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "ix=128,m12=2,si=0",
+      "dimension": 1,
+      "flags_raw": "1v",
+      "index": 140,
+      "metadata_raw": "Gravcenter@Rate of fall,Sensitivity;!,!;!;1v;ix=128,m12=2,si=0",
+      "name": "Gravcenter",
+      "palette_raw": "!",
+      "params_raw": [
+        "Rate of fall",
+        "Sensitivity"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_GRAVCENTRIC",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "ix=128,m12=3,si=0",
+      "dimension": 1,
+      "flags_raw": "1v",
+      "index": 141,
+      "metadata_raw": "Gravcentric@Rate of fall,Sensitivity;!,!;!;1v;ix=128,m12=3,si=0",
+      "name": "Gravcentric",
+      "palette_raw": "!",
+      "params_raw": [
+        "Rate of fall",
+        "Sensitivity"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_GRAVFREQ",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "ix=128,m12=0,si=0",
+      "dimension": 1,
+      "flags_raw": "1f",
+      "index": 142,
+      "metadata_raw": "Gravfreq@Rate of fall,Sensitivity;!,!;!;1f;ix=128,m12=0,si=0",
+      "name": "Gravfreq",
+      "palette_raw": "!",
+      "params_raw": [
+        "Rate of fall",
+        "Sensitivity"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_DJLIGHT",
+      "colors_raw": [],
+      "defaults_raw": "m12=2,si=0",
+      "dimension": 1,
+      "flags_raw": "01f",
+      "index": 143,
+      "metadata_raw": "DJ Light@Speed;;;01f;m12=2,si=0",
+      "name": "DJ Light",
+      "palette_raw": "",
+      "params_raw": [
+        "Speed"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_BLURZ",
+      "colors_raw": [
+        "!",
+        "Color mix"
+      ],
+      "defaults_raw": "m12=0,si=0",
+      "dimension": 1,
+      "flags_raw": "1f",
+      "index": 144,
+      "metadata_raw": "Blurz@Fade rate,Blur;!,Color mix;!;1f;m12=0,si=0",
+      "name": "Blurz",
+      "palette_raw": "!",
+      "params_raw": [
+        "Fade rate",
+        "Blur"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_FLOWSTRIPE",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": null,
+      "flags_raw": "pal=11",
+      "index": 145,
+      "metadata_raw": "Flow Stripe@Hue speed,Effect speed;;!;pal=11",
+      "name": "Flow Stripe",
+      "palette_raw": "!",
+      "params_raw": [
+        "Hue speed",
+        "Effect speed"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_WAVESINS",
+      "colors_raw": [
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 1,
+      "flags_raw": null,
+      "index": 146,
+      "metadata_raw": "Wavesins@!,Brightness variation,Starting color,Range of colors,Color variation;!;!",
+      "name": "Wavesins",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Brightness variation",
+        "Starting color",
+        "Range of colors",
+        "Color variation"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_ROCKTAVES",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "m12=1,si=0",
+      "dimension": 1,
+      "flags_raw": "01f",
+      "index": 147,
+      "metadata_raw": "Rocktaves@;!,!;!;01f;m12=1,si=0",
+      "name": "Rocktaves",
+      "palette_raw": "!",
+      "params_raw": []
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_SHIMMER",
+      "colors_raw": [
+        "Fx",
+        "Bg",
+        "Cx"
+      ],
+      "defaults_raw": "pal=15,sx=220,ix=10,c2=0,c3=0",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 148,
+      "metadata_raw": "Shimmer@Speed,Interval,Size,Granular,Flow,Zebra,Reverse,Sporadic;Fx,Bg,Cx;!;1;pal=15,sx=220,ix=10,c2=0,c3=0",
+      "name": "Shimmer",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "Interval",
+        "Size",
+        "Granular",
+        "Flow",
+        "Zebra",
+        "Reverse",
+        "Sporadic"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_MORSECODE",
+      "colors_raw": [],
+      "defaults_raw": "sx=192,c3=0,o2=1",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 149,
+      "metadata_raw": "Morse Code@!,,,,Color,Flash,Punctuation,EndOfMessage;;!;1;sx=192,c3=0,o2=1",
+      "name": "Morse Code",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "",
+        "",
+        "",
+        "Color",
+        "Flash",
+        "Punctuation",
+        "EndOfMessage"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DPLASMAROTOZOOM",
+      "colors_raw": [],
+      "defaults_raw": "pal=54",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 150,
+      "metadata_raw": "Rotozoomer@!,Scale,,,,Alt;;!;2;pal=54",
+      "name": "Rotozoomer",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Scale",
+        "",
+        "",
+        "",
+        "Alt"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DSPACESHIPS",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 151,
+      "metadata_raw": "Spaceships@!,Blur,,,,Smear;;!;2",
+      "name": "Spaceships",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Blur",
+        "",
+        "",
+        "",
+        "Smear"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DCRAZYBEES",
+      "colors_raw": [],
+      "defaults_raw": "pal=11,ix=0",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 152,
+      "metadata_raw": "Crazy Bees@!,Blur,,,,Smear;;!;2;pal=11,ix=0",
+      "name": "Crazy Bees",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Blur",
+        "",
+        "",
+        "",
+        "Smear"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DGHOSTRIDER",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 153,
+      "metadata_raw": "Ghost Rider@Fade rate,Blur;;!;2",
+      "name": "Ghost Rider",
+      "palette_raw": "!",
+      "params_raw": [
+        "Fade rate",
+        "Blur"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DBLOBS",
+      "colors_raw": [
+        "!"
+      ],
+      "defaults_raw": "c1=8",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 154,
+      "metadata_raw": "Blobs@!,# blobs,Blur,Trail;!;!;2;c1=8",
+      "name": "Blobs",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "# blobs",
+        "Blur",
+        "Trail"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DSCROLLTEXT",
+      "colors_raw": [
+        "!",
+        "!",
+        "Gradient"
+      ],
+      "defaults_raw": "ix=128,c1=0,rev=0,mi=0,rY=0,mY=0",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 155,
+      "metadata_raw": "Scrolling Text@!,Y Offset,Trail,Font size,Rotate,Gradient,Custom Font,Reverse;!,!,Gradient;!;2;ix=128,c1=0,rev=0,mi=0,rY=0,mY=0",
+      "name": "Scrolling Text",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Y Offset",
+        "Trail",
+        "Font size",
+        "Rotate",
+        "Gradient",
+        "Custom Font",
+        "Reverse"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DDRIFTROSE",
+      "colors_raw": [],
+      "defaults_raw": "pal=11",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 156,
+      "metadata_raw": "Drift Rose@Fade,Blur,,,,Smear;;!;2;pal=11",
+      "name": "Drift Rose",
+      "palette_raw": "!",
+      "params_raw": [
+        "Fade",
+        "Blur",
+        "",
+        "",
+        "",
+        "Smear"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DDISTORTIONWAVES",
+      "colors_raw": [],
+      "defaults_raw": "pal=0",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 157,
+      "metadata_raw": "Distortion Waves@!,Scale,,,,Fill,Zoom,Alt;;!;2;pal=0",
+      "name": "Distortion Waves",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Scale",
+        "",
+        "",
+        "",
+        "Fill",
+        "Zoom",
+        "Alt"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DGEQ",
+      "colors_raw": [
+        "!",
+        "",
+        "Peaks"
+      ],
+      "defaults_raw": "c1=255,c2=64,pal=11,si=0,c3=0",
+      "dimension": 2,
+      "flags_raw": "2f",
+      "index": 158,
+      "metadata_raw": "GEQ@Fade speed,Ripple decay,# of bands,,Bin,Color bars;!,,Peaks;!;2f;c1=255,c2=64,pal=11,si=0,c3=0",
+      "name": "GEQ",
+      "palette_raw": "!",
+      "params_raw": [
+        "Fade speed",
+        "Ripple decay",
+        "# of bands",
+        "",
+        "Bin",
+        "Color bars"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DANALOGCLOCK",
+      "colors_raw": [
+        "Hour",
+        "Minute",
+        "Second"
+      ],
+      "defaults_raw": "o1=1,o2=1",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 159,
+      "metadata_raw": "Analog Clock 2D@,,,,,Seconds,Soft;Hour,Minute,Second;;2;o1=1,o2=1",
+      "name": "Analog Clock 2D",
+      "palette_raw": "",
+      "params_raw": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "Seconds",
+        "Soft"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DNOISE",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 160,
+      "metadata_raw": "Noise2D@!,Scale;;!;2",
+      "name": "Noise2D",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Scale"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DFIRENOISE",
+      "colors_raw": [],
+      "defaults_raw": "pal=66",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 161,
+      "metadata_raw": "Firenoise@X scale,Y scale,,,,Palette;;!;2;pal=66",
+      "name": "Firenoise",
+      "palette_raw": "!",
+      "params_raw": [
+        "X scale",
+        "Y scale",
+        "",
+        "",
+        "",
+        "Palette"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DSQUAREDSWIRL",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 162,
+      "metadata_raw": "Squared Swirl@,Fade,,,Blur;;!;2",
+      "name": "Squared Swirl",
+      "palette_raw": "!",
+      "params_raw": [
+        "",
+        "Fade",
+        "",
+        "",
+        "Blur"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DDNA",
+      "colors_raw": [],
+      "defaults_raw": "ix=0",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 163,
+      "metadata_raw": "DNA@Scroll speed,Blur,,,,Smear;;!;2;ix=0",
+      "name": "DNA",
+      "palette_raw": "!",
+      "params_raw": [
+        "Scroll speed",
+        "Blur",
+        "",
+        "",
+        "",
+        "Smear"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DMATRIX",
+      "colors_raw": [
+        "Spawn",
+        "Trail"
+      ],
+      "defaults_raw": null,
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 164,
+      "metadata_raw": "Matrix@!,Spawning rate,Trail,,,Custom color;Spawn,Trail;;2",
+      "name": "Matrix",
+      "palette_raw": "",
+      "params_raw": [
+        "!",
+        "Spawning rate",
+        "Trail",
+        "",
+        "",
+        "Custom color"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DMETABALLS",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 165,
+      "metadata_raw": "Metaballs@!;;!;2",
+      "name": "Metaballs",
+      "palette_raw": "!",
+      "params_raw": [
+        "!"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DFUNKYPLANK",
+      "colors_raw": [],
+      "defaults_raw": "si=0",
+      "dimension": 2,
+      "flags_raw": "2f",
+      "index": 166,
+      "metadata_raw": "Funky Plank@Scroll speed,,# of bands;;;2f;si=0",
+      "name": "Funky Plank",
+      "palette_raw": "",
+      "params_raw": [
+        "Scroll speed",
+        "",
+        "# of bands"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DPULSER",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 167,
+      "metadata_raw": "Pulser@!,Blur;;!;2",
+      "name": "Pulser",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Blur"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DDRIFT",
+      "colors_raw": [],
+      "defaults_raw": "ix=0",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 168,
+      "metadata_raw": "Drift@Rotation speed,Blur,,,,Twin,Smear;;!;2;ix=0",
+      "name": "Drift",
+      "palette_raw": "!",
+      "params_raw": [
+        "Rotation speed",
+        "Blur",
+        "",
+        "",
+        "",
+        "Twin",
+        "Smear"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DWAVERLY",
+      "colors_raw": [],
+      "defaults_raw": "ix=64,si=0",
+      "dimension": 2,
+      "flags_raw": "2v",
+      "index": 169,
+      "metadata_raw": "Waverly@Amplification,Sensitivity,,,,,Blur;;!;2v;ix=64,si=0",
+      "name": "Waverly",
+      "palette_raw": "!",
+      "params_raw": [
+        "Amplification",
+        "Sensitivity",
+        "",
+        "",
+        "",
+        "",
+        "Blur"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DSUNRADIATION",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 170,
+      "metadata_raw": "Sun Radiation@Variance,Brightness;;;2",
+      "name": "Sun Radiation",
+      "palette_raw": "",
+      "params_raw": [
+        "Variance",
+        "Brightness"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DCOLOREDBURSTS",
+      "colors_raw": [],
+      "defaults_raw": "c3=16",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 171,
+      "metadata_raw": "Colored Bursts@Speed,# of lines,,,Blur,Gradient,Smear,Dots;;!;2;c3=16",
+      "name": "Colored Bursts",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "# of lines",
+        "",
+        "",
+        "Blur",
+        "Gradient",
+        "Smear",
+        "Dots"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DJULIA",
+      "colors_raw": [
+        "!"
+      ],
+      "defaults_raw": "ix=24,c1=128,c2=128,c3=16",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 172,
+      "metadata_raw": "Julia@,Max iterations per pixel,X center,Y center,Area size, Blur;!;!;2;ix=24,c1=128,c2=128,c3=16",
+      "name": "Julia",
+      "palette_raw": "!",
+      "params_raw": [
+        "",
+        "Max iterations per pixel",
+        "X center",
+        "Y center",
+        "Area size",
+        " Blur"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DGAMEOFLIFE",
+      "colors_raw": [
+        "!",
+        "!"
+      ],
+      "defaults_raw": "pal=11,sx=128",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 173,
+      "metadata_raw": "Game Of Life@!,,Blur,,,,,Mutation;!,!;!;2;pal=11,sx=128",
+      "name": "Game Of Life",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "",
+        "Blur",
+        "",
+        "",
+        "",
+        "",
+        "Mutation"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DTARTAN",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 174,
+      "metadata_raw": "Tartan@X scale,Y scale,,,Sharpness;;!;2",
+      "name": "Tartan",
+      "palette_raw": "!",
+      "params_raw": [
+        "X scale",
+        "Y scale",
+        "",
+        "",
+        "Sharpness"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DPOLARLIGHTS",
+      "colors_raw": [],
+      "defaults_raw": "pal=71",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 175,
+      "metadata_raw": "Polar Lights@!,Scale,,,,Flip Palette;;!;2;pal=71",
+      "name": "Polar Lights",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Scale",
+        "",
+        "",
+        "",
+        "Flip Palette"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DSWIRL",
+      "colors_raw": [
+        "",
+        "Bg Swirl"
+      ],
+      "defaults_raw": "ix=64,si=0",
+      "dimension": 2,
+      "flags_raw": "2v",
+      "index": 176,
+      "metadata_raw": "Swirl@!,Sensitivity,Blur;,Bg Swirl;!;2v;ix=64,si=0",
+      "name": "Swirl",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Sensitivity",
+        "Blur"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DLISSAJOUS",
+      "colors_raw": [
+        "!"
+      ],
+      "defaults_raw": "c1=0",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 177,
+      "metadata_raw": "Lissajous@X frequency,Fade rate,Blur,,Speed,Smear;!;!;2;c1=0",
+      "name": "Lissajous",
+      "palette_raw": "!",
+      "params_raw": [
+        "X frequency",
+        "Fade rate",
+        "Blur",
+        "",
+        "Speed",
+        "Smear"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DFRIZZLES",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 178,
+      "metadata_raw": "Frizzles@X frequency,Y frequency,Blur,,,Smear;;!;2",
+      "name": "Frizzles",
+      "palette_raw": "!",
+      "params_raw": [
+        "X frequency",
+        "Y frequency",
+        "Blur",
+        "",
+        "",
+        "Smear"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DPLASMABALL",
+      "colors_raw": [],
+      "defaults_raw": null,
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 179,
+      "metadata_raw": "Plasma Ball@Speed,,Fade,Blur;;!;2",
+      "name": "Plasma Ball",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "",
+        "Fade",
+        "Blur"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DHIPHOTIC",
+      "colors_raw": [
+        "!"
+      ],
+      "defaults_raw": null,
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 180,
+      "metadata_raw": "Hiphotic@X scale,Y scale,,,Speed;!;!;2",
+      "name": "Hiphotic",
+      "palette_raw": "!",
+      "params_raw": [
+        "X scale",
+        "Y scale",
+        "",
+        "",
+        "Speed"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DSINDOTS",
+      "colors_raw": [],
+      "defaults_raw": "",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 181,
+      "metadata_raw": "Sindots@!,Dot distance,Fade rate,Blur,,Smear;;!;2;",
+      "name": "Sindots",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Dot distance",
+        "Fade rate",
+        "Blur",
+        "",
+        "Smear"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DDNASPIRAL",
+      "colors_raw": [],
+      "defaults_raw": "c1=0",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 182,
+      "metadata_raw": "DNA Spiral@Scroll speed,Y frequency,Blur,,,Smear;;!;2;c1=0",
+      "name": "DNA Spiral",
+      "palette_raw": "!",
+      "params_raw": [
+        "Scroll speed",
+        "Y frequency",
+        "Blur",
+        "",
+        "",
+        "Smear"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DBLACKHOLE",
+      "colors_raw": [
+        "!"
+      ],
+      "defaults_raw": "pal=11",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 183,
+      "metadata_raw": "Black Hole@Fade rate,Outer Y freq.,Outer X freq.,Inner X freq.,Inner Y freq.,Solid,,Blur;!;!;2;pal=11",
+      "name": "Black Hole",
+      "palette_raw": "!",
+      "params_raw": [
+        "Fade rate",
+        "Outer Y freq.",
+        "Outer X freq.",
+        "Inner X freq.",
+        "Inner Y freq.",
+        "Solid",
+        "",
+        "Blur"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DSOAP",
+      "colors_raw": [],
+      "defaults_raw": "pal=11",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 184,
+      "metadata_raw": "Soap@!,Smoothness,Density;;!;2;pal=11",
+      "name": "Soap",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Smoothness",
+        "Density"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DOCTOPUS",
+      "colors_raw": [],
+      "defaults_raw": "",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 185,
+      "metadata_raw": "Octopus@!,,Offset X,Offset Y,Legs,fasttan;;!;2;",
+      "name": "Octopus",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "",
+        "Offset X",
+        "Offset Y",
+        "Legs",
+        "fasttan"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DWAVINGCELL",
+      "colors_raw": [],
+      "defaults_raw": "ix=0",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 186,
+      "metadata_raw": "Waving Cell@!,Blur,Amplitude 1,Amplitude 2,Amplitude 3,,Flow;;!;2;ix=0",
+      "name": "Waving Cell",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Blur",
+        "Amplitude 1",
+        "Amplitude 2",
+        "Amplitude 3",
+        "",
+        "Flow"
+      ]
+    },
+    {
+      "category": "standard",
+      "code": "FX_MODE_2DAKEMI",
+      "colors_raw": [
+        "Head palette",
+        "Arms & Legs",
+        "Eyes & Mouth"
+      ],
+      "defaults_raw": "si=0",
+      "dimension": 2,
+      "flags_raw": "2f",
+      "index": 187,
+      "metadata_raw": "Akemi@Color speed,Dance;Head palette,Arms & Legs,Eyes & Mouth;Face palette;2f;si=0",
+      "name": "Akemi",
+      "palette_raw": "Face palette",
+      "params_raw": [
+        "Color speed",
+        "Dance"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PARTICLEVOLCANO",
+      "colors_raw": [],
+      "defaults_raw": "pal=35,sx=100,ix=190,c1=0,c2=160,c3=6,o1=1",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 188,
+      "metadata_raw": "PS Volcano@Speed,Intensity,Move,Bounce,Spread,AgeColor,Walls,Collide;;!;2;pal=35,sx=100,ix=190,c1=0,c2=160,c3=6,o1=1",
+      "name": "PS Volcano",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "Intensity",
+        "Move",
+        "Bounce",
+        "Spread",
+        "AgeColor",
+        "Walls",
+        "Collide"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PARTICLEFIRE",
+      "colors_raw": [],
+      "defaults_raw": "pal=35,sx=110,c1=110,c2=50,c3=31,o1=1",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 189,
+      "metadata_raw": "PS Fire@Speed,Intensity,Flame Height,Wind,Spread,Smooth,Cylinder,Turbulence;;!;2;pal=35,sx=110,c1=110,c2=50,c3=31,o1=1",
+      "name": "PS Fire",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "Intensity",
+        "Flame Height",
+        "Wind",
+        "Spread",
+        "Smooth",
+        "Cylinder",
+        "Turbulence"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PARTICLEFIREWORKS",
+      "colors_raw": [],
+      "defaults_raw": "pal=11,ix=50,c1=40,c2=0,c3=12",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 190,
+      "metadata_raw": "PS Fireworks@Launches,Explosion Size,Fuse,Blur,Gravity,Cylinder,Ground,Fast;;!;2;pal=11,ix=50,c1=40,c2=0,c3=12",
+      "name": "PS Fireworks",
+      "palette_raw": "!",
+      "params_raw": [
+        "Launches",
+        "Explosion Size",
+        "Fuse",
+        "Blur",
+        "Gravity",
+        "Cylinder",
+        "Ground",
+        "Fast"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PARTICLEVORTEX",
+      "colors_raw": [],
+      "defaults_raw": "pal=27,c1=200,c2=0,c3=0",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 191,
+      "metadata_raw": "PS Vortex@Rotation Speed,Particle Speed,Arms,Flip,Nozzle,Smear,Direction,Random Flip;;!;2;pal=27,c1=200,c2=0,c3=0",
+      "name": "PS Vortex",
+      "palette_raw": "!",
+      "params_raw": [
+        "Rotation Speed",
+        "Particle Speed",
+        "Arms",
+        "Flip",
+        "Nozzle",
+        "Smear",
+        "Direction",
+        "Random Flip"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PARTICLEPERLIN",
+      "colors_raw": [],
+      "defaults_raw": "pal=64,sx=50,ix=200,c1=130,c2=30,c3=5",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 192,
+      "metadata_raw": "PS Fuzzy Noise@Speed,Particles,Bounce,Friction,Scale,Cylinder,Smear,Collide;;!;2;pal=64,sx=50,ix=200,c1=130,c2=30,c3=5",
+      "name": "PS Fuzzy Noise",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "Particles",
+        "Bounce",
+        "Friction",
+        "Scale",
+        "Cylinder",
+        "Smear",
+        "Collide"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PARTICLEPIT",
+      "colors_raw": [],
+      "defaults_raw": "pal=11,sx=100,ix=220,c1=70,c2=180,c3=31,o3=1",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 193,
+      "metadata_raw": "PS Ballpit@Speed,Intensity,Size,Hardness,Saturation,Cylinder,Walls,Ground;;!;2;pal=11,sx=100,ix=220,c1=70,c2=180,c3=31,o3=1",
+      "name": "PS Ballpit",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "Intensity",
+        "Size",
+        "Hardness",
+        "Saturation",
+        "Cylinder",
+        "Walls",
+        "Ground"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PARTICLEBOX",
+      "colors_raw": [],
+      "defaults_raw": "pal=53,ix=50,c3=1,o1=1",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 194,
+      "metadata_raw": "PS Box@!,Particles,Tilt,Hardness,Size,Random,Washing Machine,Sloshing;;!;2;pal=53,ix=50,c3=1,o1=1",
+      "name": "PS Box",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Particles",
+        "Tilt",
+        "Hardness",
+        "Size",
+        "Random",
+        "Washing Machine",
+        "Sloshing"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PARTICLEATTRACTOR",
+      "colors_raw": [],
+      "defaults_raw": "pal=9,sx=100,ix=82,c1=2,c2=0",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 195,
+      "metadata_raw": "PS Attractor@Mass,Particles,Size,Collide,Friction,AgeColor,Move,Swallow;;!;2;pal=9,sx=100,ix=82,c1=2,c2=0",
+      "name": "PS Attractor",
+      "palette_raw": "!",
+      "params_raw": [
+        "Mass",
+        "Particles",
+        "Size",
+        "Collide",
+        "Friction",
+        "AgeColor",
+        "Move",
+        "Swallow"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PARTICLEIMPACT",
+      "colors_raw": [],
+      "defaults_raw": "pal=0,sx=32,ix=85,c1=70,c2=130,c3=0,o3=1",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 196,
+      "metadata_raw": "PS Impact@Launches,!,Force,Hardness,Blur,Cylinder,Walls,Collide;;!;2;pal=0,sx=32,ix=85,c1=70,c2=130,c3=0,o3=1",
+      "name": "PS Impact",
+      "palette_raw": "!",
+      "params_raw": [
+        "Launches",
+        "!",
+        "Force",
+        "Hardness",
+        "Blur",
+        "Cylinder",
+        "Walls",
+        "Collide"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PARTICLEWATERFALL",
+      "colors_raw": [],
+      "defaults_raw": "pal=9,sx=15,ix=200,c1=32,c2=160,o3=1",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 197,
+      "metadata_raw": "PS Waterfall@Speed,Intensity,Variation,Collide,Position,Cylinder,Walls,Ground;;!;2;pal=9,sx=15,ix=200,c1=32,c2=160,o3=1",
+      "name": "PS Waterfall",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "Intensity",
+        "Variation",
+        "Collide",
+        "Position",
+        "Cylinder",
+        "Walls",
+        "Ground"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PARTICLESPRAY",
+      "colors_raw": [],
+      "defaults_raw": "pal=0,sx=150,ix=150,c1=220,c2=30,c3=21",
+      "dimension": 2,
+      "flags_raw": "2v",
+      "index": 198,
+      "metadata_raw": "PS Spray@Speed,!,Left/Right,Up/Down,Angle,Gravity,Cylinder/Square,Collide;;!;2v;pal=0,sx=150,ix=150,c1=220,c2=30,c3=21",
+      "name": "PS Spray",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "!",
+        "Left/Right",
+        "Up/Down",
+        "Angle",
+        "Gravity",
+        "Cylinder/Square",
+        "Collide"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PARTICLESGEQ",
+      "colors_raw": [],
+      "defaults_raw": "pal=0,sx=155,ix=200,c1=0",
+      "dimension": 2,
+      "flags_raw": "2f",
+      "index": 199,
+      "metadata_raw": "PS GEQ 2D@Speed,Intensity,Diverge,Bounce,Gravity,Cylinder,Walls,Floor;;!;2f;pal=0,sx=155,ix=200,c1=0",
+      "name": "PS GEQ 2D",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "Intensity",
+        "Diverge",
+        "Bounce",
+        "Gravity",
+        "Cylinder",
+        "Walls",
+        "Floor"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PARTICLECENTERGEQ",
+      "colors_raw": [],
+      "defaults_raw": "pal=13,ix=180,c1=0,c2=0,c3=8",
+      "dimension": 2,
+      "flags_raw": "2f",
+      "index": 200,
+      "metadata_raw": "PS GEQ Nova@Speed,Intensity,Rotation Speed,Color Change,Nozzle,,Direction;;!;2f;pal=13,ix=180,c1=0,c2=0,c3=8",
+      "name": "PS GEQ Nova",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "Intensity",
+        "Rotation Speed",
+        "Color Change",
+        "Nozzle",
+        "",
+        "Direction"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PARTICLEGHOSTRIDER",
+      "colors_raw": [],
+      "defaults_raw": "pal=1,sx=70,ix=0,c1=220,c2=30,c3=21,o1=1",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 201,
+      "metadata_raw": "PS Ghost Rider@Speed,Spiral,Blur,Color Cycle,Spread,AgeColor,Walls;;!;2;pal=1,sx=70,ix=0,c1=220,c2=30,c3=21,o1=1",
+      "name": "PS Ghost Rider",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "Spiral",
+        "Blur",
+        "Color Cycle",
+        "Spread",
+        "AgeColor",
+        "Walls"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PARTICLEBLOBS",
+      "colors_raw": [],
+      "defaults_raw": "sx=30,ix=64,c1=200,c2=130,c3=0,o3=1",
+      "dimension": 2,
+      "flags_raw": "2v",
+      "index": 202,
+      "metadata_raw": "PS Blobs@Speed,Blobs,Size,Life,Blur,Wobble,Collide,Pulsate;;!;2v;sx=30,ix=64,c1=200,c2=130,c3=0,o3=1",
+      "name": "PS Blobs",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "Blobs",
+        "Size",
+        "Life",
+        "Blur",
+        "Wobble",
+        "Collide",
+        "Pulsate"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PARTICLEGALAXY",
+      "colors_raw": [],
+      "defaults_raw": "pal=59,sx=80,c1=1,c3=4",
+      "dimension": 2,
+      "flags_raw": "2",
+      "index": 203,
+      "metadata_raw": "PS Galaxy@!,!,Size,,Color,,Starfield,Trace;;!;2;pal=59,sx=80,c1=1,c3=4",
+      "name": "PS Galaxy",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!",
+        "Size",
+        "",
+        "Color",
+        "",
+        "Starfield",
+        "Trace"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PSDRIP",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": "pal=0,sx=150,ix=25,c1=220,c2=30,c3=21",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 204,
+      "metadata_raw": "PS DripDrop@Speed,!,Splash,Blur,Gravity,Rain,PushSplash,Smooth;,!;!;1;pal=0,sx=150,ix=25,c1=220,c2=30,c3=21",
+      "name": "PS DripDrop",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "!",
+        "Splash",
+        "Blur",
+        "Gravity",
+        "Rain",
+        "PushSplash",
+        "Smooth"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PSPINBALL",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": "pal=0,ix=220,c2=0,c3=8,o1=1",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 205,
+      "metadata_raw": "PS Pinball@Speed,!,Size,Blur,Gravity,Collide,Rolling,Position Color;,!;!;1;pal=0,ix=220,c2=0,c3=8,o1=1",
+      "name": "PS Pinball",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "!",
+        "Size",
+        "Blur",
+        "Gravity",
+        "Collide",
+        "Rolling",
+        "Position Color"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PSDANCINGSHADOWS",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": "sx=100,ix=180,c1=0,c2=0",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 206,
+      "metadata_raw": "PS Dancing Shadows@Speed,!,Blur,Color Cycle,,Smear,Position Color,Smooth;,!;!;1;sx=100,ix=180,c1=0,c2=0",
+      "name": "PS Dancing Shadows",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "!",
+        "Blur",
+        "Color Cycle",
+        "",
+        "Smear",
+        "Position Color",
+        "Smooth"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PSFIREWORKS1D",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": "c2=30,o1=1",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 207,
+      "metadata_raw": "PS Fireworks 1D@Gravity,Explosion,Firing side,Blur,Color,Colorful,Trail,Smooth;,!;!;1;c2=30,o1=1",
+      "name": "PS Fireworks 1D",
+      "palette_raw": "!",
+      "params_raw": [
+        "Gravity",
+        "Explosion",
+        "Firing side",
+        "Blur",
+        "Color",
+        "Colorful",
+        "Trail",
+        "Smooth"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PSSPARKLER",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": "pal=0,sx=255,c1=0,c2=0,c3=6",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 208,
+      "metadata_raw": "PS Sparkler@Move,!,Saturation,Blur,Sparklers,Slide,Bounce,Large;,!;!;1;pal=0,sx=255,c1=0,c2=0,c3=6",
+      "name": "PS Sparkler",
+      "palette_raw": "!",
+      "params_raw": [
+        "Move",
+        "!",
+        "Saturation",
+        "Blur",
+        "Sparklers",
+        "Slide",
+        "Bounce",
+        "Large"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PSHOURGLASS",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": "pal=34,sx=5,ix=200,c1=140,c2=80,c3=4,o1=1,o2=1,o3=1",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 209,
+      "metadata_raw": "PS Hourglass@Interval,!,Color,Blur,Gravity,Colorflip,Start,Fast Reset;,!;!;1;pal=34,sx=5,ix=200,c1=140,c2=80,c3=4,o1=1,o2=1,o3=1",
+      "name": "PS Hourglass",
+      "palette_raw": "!",
+      "params_raw": [
+        "Interval",
+        "!",
+        "Color",
+        "Blur",
+        "Gravity",
+        "Colorflip",
+        "Start",
+        "Fast Reset"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PS1DSPRAY",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": "sx=200,ix=220,c1=0,c2=0",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 210,
+      "metadata_raw": "PS Spray 1D@Speed(+/-),!,Position,Blur,Gravity(+/-),AgeColor,Bounce,Position Color;,!;!;1;sx=200,ix=220,c1=0,c2=0",
+      "name": "PS Spray 1D",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed(+/-)",
+        "!",
+        "Position",
+        "Blur",
+        "Gravity(+/-)",
+        "AgeColor",
+        "Bounce",
+        "Position Color"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PSBALANCE",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": "pal=18,c2=0,c3=4,o1=1",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 211,
+      "metadata_raw": "PS 1D Balance@!,!,Hardness,Blur,Tilt,Position Color,Wrap,Random;,!;!;1;pal=18,c2=0,c3=4,o1=1",
+      "name": "PS 1D Balance",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!",
+        "Hardness",
+        "Blur",
+        "Tilt",
+        "Position Color",
+        "Wrap",
+        "Random"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PSCHASE",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": "pal=11,sx=50,c2=5,c3=0",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 212,
+      "metadata_raw": "PS Chase@!,Density,Size,Hue,Blur,Playful,,Position Color;,!;!;1;pal=11,sx=50,c2=5,c3=0",
+      "name": "PS Chase",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "Density",
+        "Size",
+        "Hue",
+        "Blur",
+        "Playful",
+        "",
+        "Position Color"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PSSTARBURST",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": "pal=52,sx=150,ix=150,c1=120,c2=0,c3=21",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 213,
+      "metadata_raw": "PS Starburst@Chance,Fragments,Size,Blur,Cooling,Gravity,Colorful,Push;,!;!;1;pal=52,sx=150,ix=150,c1=120,c2=0,c3=21",
+      "name": "PS Starburst",
+      "palette_raw": "!",
+      "params_raw": [
+        "Chance",
+        "Fragments",
+        "Size",
+        "Blur",
+        "Cooling",
+        "Gravity",
+        "Colorful",
+        "Push"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PS1DGEQ",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": "pal=0,sx=50,ix=200,c1=0,c2=0,c3=0,o1=1,o2=1",
+      "dimension": 1,
+      "flags_raw": "1f",
+      "index": 214,
+      "metadata_raw": "PS GEQ 1D@Speed,!,Size,Blur,,,,;,!;!;1f;pal=0,sx=50,ix=200,c1=0,c2=0,c3=0,o1=1,o2=1",
+      "name": "PS GEQ 1D",
+      "palette_raw": "!",
+      "params_raw": [
+        "Speed",
+        "!",
+        "Size",
+        "Blur",
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PSFIRE1D",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": "pal=35,sx=100,ix=50,c1=80,c2=100,c3=28,o1=1,o2=1",
+      "dimension": 1,
+      "flags_raw": "1",
+      "index": 215,
+      "metadata_raw": "PS Fire 1D@!,!,Cooling,Blur;,!;!;1;pal=35,sx=100,ix=50,c1=80,c2=100,c3=28,o1=1,o2=1",
+      "name": "PS Fire 1D",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!",
+        "Cooling",
+        "Blur"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PS1DSONICSTREAM",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": "c3=0,o2=1",
+      "dimension": 1,
+      "flags_raw": "1f",
+      "index": 216,
+      "metadata_raw": "PS Sonic Stream@!,!,Color,Blur,Bin,Mod,Filter,Push;,!;!;1f;c3=0,o2=1",
+      "name": "PS Sonic Stream",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!",
+        "Color",
+        "Blur",
+        "Bin",
+        "Mod",
+        "Filter",
+        "Push"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PS1DSONICBOOM",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": "c2=63,c3=0,o2=1",
+      "dimension": 1,
+      "flags_raw": "1f",
+      "index": 217,
+      "metadata_raw": "PS Sonic Boom@!,!,Color,Position,Bin,Mod,Filter,Blur;,!;!;1f;c2=63,c3=0,o2=1",
+      "name": "PS Sonic Boom",
+      "palette_raw": "!",
+      "params_raw": [
+        "!",
+        "!",
+        "Color",
+        "Position",
+        "Bin",
+        "Mod",
+        "Filter",
+        "Blur"
+      ]
+    },
+    {
+      "category": "particle",
+      "code": "FX_MODE_PS1DSPRINGY",
+      "colors_raw": [
+        "",
+        "!"
+      ],
+      "defaults_raw": "pal=54,c2=0,c3=23",
+      "dimension": 1,
+      "flags_raw": "1f",
+      "index": 218,
+      "metadata_raw": "PS Springy@Stiffness,Damping,Density,Hue,Mode,Smear,XL,AR;,!;!;1f;pal=54,c2=0,c3=23",
+      "name": "PS Springy",
+      "palette_raw": "!",
+      "params_raw": [
+        "Stiffness",
+        "Damping",
+        "Density",
+        "Hue",
+        "Mode",
+        "Smear",
+        "XL",
+        "AR"
+      ]
+    }
+  ],
+  "reference_commit": "8122976c6c2acfe03bd150af198edee12ea3be12",
+  "reference_repository": "wled/WLED"
+}

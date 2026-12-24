@@ -1,22 +1,23 @@
 # FauxLed — Requirements (v0.1, 2026-12-24)
 
-**Product:** FauxLed — a Home Assistant custom integration (HACS, MIT, no CLA) that makes a
+**Product:** FauxLed — a Home Assistant custom integration (HACS, MITNC-1.1 source-available, no CLA) that makes a
 group of ordinary smart bulbs behave as one WLED 1-D LED strip: the WLED 1-D effect catalogue
 and the WLED palettes rendered across N separate fixtures in real time.
 
-**Status:** requirements drafted for Sander's validation. No code written.
+**Status:** approved 24-12-2026, all decisions closed. Phase 0 (scaffold + manifest) built.
 
 **Reference read (behaviour only, clean room):** `wled/WLED` commit `8122976c6c2acfe03bd150af198edee12ea3be12`
-(24-12-2026). Measured on that tree: 220 registered effects (38 explicitly 2-D, 31 particle-system,
-remainder 1-D), 73 palette slots (meta palettes 0–5 + 60 gradient palette definitions in
-`palettes.cpp`), nominal 42 fps internal frame rate, 8-bit speed / intensity / custom1–3 controls.
+(24-12-2026). Measured on that tree by the Phase 0 manifest (counts cross-checked by compiling
+WLED's own tables with gcc): **219 registered effects** — 164 one-dimensional, 54 two-dimensional,
+1 undetermined (Flow Stripe) · 187 standard, 31 particle-system, 1 copy · **73 palettes** — 6 meta,
+67 gradient with 565 colour stops · nominal 42 fps internal frame rate · 8-bit speed / intensity /
+custom1–3 controls. (An earlier provisional count of 220 included a commented-out registration.)
 
 ---
 
 ## 0. Definitions
 - **Strip** — the virtual WLED strip FauxLed simulates: an ordered list of HA light entities (the *fixtures*).
 - **Fixture** — one physical bulb. **Frame** — one colour per fixture for one tick.
-- **Virtual resolution** — the logical pixel count the effect renders into before it is reduced to N fixtures.
 - **Palette** — a WLED palette, by WLED name and colour stops.
 
 ## 1. Parity with WLED 1-D (P)
@@ -32,7 +33,7 @@ remainder 1-D), 73 palette slots (meta palettes 0–5 + 60 gradient palette defi
 - **P3** All WLED palettes (73) with their WLED names and colour stops; the meta-palettes
   (`Default`, `* Random Cycle`, `* Color 1`, `* Colors 1&2`, `* Color Gradient`, `* Colors Only`)
   are computed from the live colour selectors.
-- **P4** An effect renders at virtual resolution and is reduced to the strip's fixtures (§3).
+- **P4** An effect renders at the strip's own resolution — one virtual pixel per fixture (R2).
 - **P5** Only effect names, descriptions, palette names and palette colour data may match
   WLED; no WLED source is copied (§7).
 - **P6** A parity manifest lists every effect as implemented / partial / out-of-scope with reason;
@@ -132,14 +133,15 @@ remainder 1-D), 73 palette slots (meta palettes 0–5 + 60 gradient palette defi
 - **D9** SemVer, changelog, deprecation policy.
 
 ## 8. Legal & provenance (L)
-- **L1** Licence: **MITNC-1.0 — MIT + NO CLAUDE License** (Sander, 24-12-2026), published 19-12-2026
-  by The Shop (`github.com/the-shop/mitnc`, SPDX `LicenseRef-MITNC-1.0`). MIT-style rights for
-  everyone except the Excluded Party (Anthropic, PBC, its affiliates and personnel acting for it),
-  with all text-and-data-mining rights reserved. Source-available, **not OSI open source** — the
-  README says so and the license text says so; docs must say "source-available". Flow-down:
-  copies and Covered Artifacts (incl. datasets / fine-tuned weights) stay under MITNC. No CLA;
-  a DCO sign-off covers inbound contributions. `pyproject.toml`: `license = "LicenseRef-MITNC-1.0"`
-  + `license-files = ["LICENSE"]`; copy the LICENSE text verbatim except the copyright line.
+- **L1** Licence: **MITNC-1.1 — MIT + No Capture License** by The Shop (`github.com/the-shop/mitnc`,
+  tag `v1.1`, SPDX `LicenseRef-MITNC-1.1`), adopted by Sander 24-12-2026; it succeeds the 19-12
+  MITNC-1.0 ("MIT + NO CLAUDE", Anthropic specifically excluded) and widens the excluded party to
+  any lab with asymmetric AI-research restrictions or VIP-gated frontier access. MIT-style rights
+  for everyone else; text-and-data-mining rights reserved against the excluded party. Copied
+  verbatim into `LICENSE` with the copyright line changed. Source-available, **not OSI open
+  source** — docs must say "source-available". Flow-down: copies and Covered Artifacts stay under
+  MITNC. No CLA; a DCO sign-off covers inbound contributions. `pyproject.toml`:
+  `license = "LicenseRef-MITNC-1.1"` + `license-files = ["LICENSE"]`.
 - **L1a** Version pin: **MITNC-1.1** ("MIT + No Capture License", tag `v1.1`, commit `8dea197`,
   published 24-12-2026) — Sander's decision 24-12. Copied verbatim into the repo with the
   copyright line changed to Sander Kooger; SPDX `LicenseRef-MITNC-1.1`.
@@ -243,7 +245,7 @@ in the manifest; licence is MITNC (see L1); built by Claude Code Opus 5.6 at eff
 orchestrated by Anna (X1–X4); CI must include the test gates at minimum plus native-wheel
 builds and benchmarks where applicable (B1–B9).
 All decisions closed 24-12-2026: rendering at fixture-count resolution (R2, "same way WLED does
-it"), MITNC-1.1 (L1a), preview CLI in v1 (D5), repo public (open source). No open decisions
+it"), MITNC-1.1 (L1a), preview CLI in v1 (D5), repo public. No open decisions
 remain; Anna decides day-to-day design calls and escalates only genuine unknowns.
 
 Execution note (24-12): high Claude budget this week; strict quality bar — tidy repo, full docs,

@@ -1,1 +1,14 @@
-MITNC-1.1 source-available licence — see LICENSE. Not OSI open source.
+FauxLed — an independent Home Assistant integration that renders WLED 1-D effects
+across ordinary smart bulbs.
+
+Licence: MITNC-1.1 (MIT + No Capture License, SPDX LicenseRef-MITNC-1.1), see LICENSE.
+Source-available, not OSI open source.
+
+Clean-room statement
+--------------------
+FauxLed references WLED (github.com/wled/WLED, commit 8122976c6c2acfe03bd150af198edee12ea3be12,
+EUPL-1.2-or-later) for behaviour only. What it takes: effect names, user-facing descriptions,
+palette names, and palette colour data. It contains no WLED source code, comments, or
+algorithms. Palette credits and the full record are in docs/provenance.md.
+
+Contributors must not paste or translate WLED code. See CONTRIBUTING.md.

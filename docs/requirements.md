@@ -1,0 +1,251 @@
+# FauxLed — Requirements (v0.1, 2026-12-24)
+
+**Product:** FauxLed — a Home Assistant custom integration (HACS, MIT, no CLA) that makes a
+group of ordinary smart bulbs behave as one WLED 1-D LED strip: the WLED 1-D effect catalogue
+and the WLED palettes rendered across N separate fixtures in real time.
+
+**Status:** requirements drafted for Sander's validation. No code written.
+
+**Reference read (behaviour only, clean room):** `wled/WLED` commit `8122976c6c2acfe03bd150af198edee12ea3be12`
+(24-12-2026). Measured on that tree: 220 registered effects (38 explicitly 2-D, 31 particle-system,
+remainder 1-D), 73 palette slots (meta palettes 0–5 + 60 gradient palette definitions in
+`palettes.cpp`), nominal 42 fps internal frame rate, 8-bit speed / intensity / custom1–3 controls.
+
+---
+
+## 0. Definitions
+- **Strip** — the virtual WLED strip FauxLed simulates: an ordered list of HA light entities (the *fixtures*).
+- **Fixture** — one physical bulb. **Frame** — one colour per fixture for one tick.
+- **Virtual resolution** — the logical pixel count the effect renders into before it is reduced to N fixtures.
+- **Palette** — a WLED palette, by WLED name and colour stops.
+
+## 1. Parity with WLED 1-D (P)
+- **P1** Every WLED 1-D effect is available, under its exact WLED name; the 31 particle-system
+  effects included if they fit the performance budget (Sander, 24-12), else deferred and marked
+  partial in the manifest.
+- **P2** Each effect exposes the controls WLED exposes for it — speed, intensity, palette,
+  colour 1/2/3, custom 1–3, checkboxes — with the same meaning and the same 0–255 scale, and
+  the WLED metadata defaults.
+- **P2a** Animation speed is controllable: a strip-level master speed control (live, persisted,
+  e.g. 0–255 or 0.1×–5×) that scales effect time uniformly, in addition to each effect's own
+  WLED speed parameter. Speed changes apply mid-animation — no jump, no restart, no state reset.
+- **P3** All WLED palettes (73) with their WLED names and colour stops; the meta-palettes
+  (`Default`, `* Random Cycle`, `* Color 1`, `* Colors 1&2`, `* Color Gradient`, `* Colors Only`)
+  are computed from the live colour selectors.
+- **P4** An effect renders at virtual resolution and is reduced to the strip's fixtures (§3).
+- **P5** Only effect names, descriptions, palette names and palette colour data may match
+  WLED; no WLED source is copied (§7).
+- **P6** A parity manifest lists every effect as implemented / partial / out-of-scope with reason;
+  published in docs and enforced in CI (a missing entry fails the build).
+
+## 2. Fixture compatibility (C)
+- **C1** Works with every colour mode HA reports: `rgb`, `rgbw`, `rgbww`, `hs`, `xy`, `color_temp`
+  and brightness-only.
+- **C2** Capabilities probed at setup and re-probed on change: `supported_color_modes`,
+  `supported_features` (TRANSITION, FLASH), mired range.
+- **C3** Colour mapping layer: strip colour → nearest device target; RGBW white channel used when
+  it is the better rendering; CCT-only fixtures render the effect as white (colour → CCT, or
+  luminance-only when hue is out of range); gamut clipping is surfaced, never silent.
+- **C4** Mixed fixtures in one strip (colour + CCT + dimmable) are supported.
+- **C5** Per-fixture calibration overrides (brightness scalar, min/max level, colour correction,
+  transition capability), stored in the config entry.
+- **C6** No dependence on anything beyond the HA light API — no device-specific entities.
+
+## 3. Rendering model (R)
+- **R1** Effects are pure functions `(state, x, t) -> colour`; no I/O, no HA objects.
+- **R2** The strip length **is** the fixture count, exactly as WLED renders a strip of N pixels:
+  effect pixel `i` maps to fixture `i`, one colour each. No virtual resolution, no reduction
+  step (Sander, 24-12: "same way as WLED does it"). A 5-fixture strip is a 5-pixel WLED strip;
+  effect speed, widths and segment semantics therefore scale with the strip length as in WLED.
+- **R3** WLED's own mapping helpers (`ledmap`/reversal/segment options) are honoured where the
+  effect metadata uses them; the fixture order in the config entry is the pixel order.
+- **R4** Deterministic: seeded PRNG per effect instance; same seed + same inputs = same frame.
+  (Property test.)
+- **R5** Effect state advances per tick from a monotonic clock; time-based effects are independent
+  of the tick rate.
+
+## 4. Smoothness (S) — the primary quality bar
+- **S1** No visible steps, no flash at a mode change, no desync, no pop on (re)join.
+- **S2** Tick scheduler on a monotonic clock; each frame sent with a transition ≈ tick length,
+  so the displayed change is continuous; per-fixture transition adapted to the fixture's measured
+  latency and capabilities.
+- **S3** Colour interpolation is done in a perceptual space (Oklab / CIELAB), never linear RGB;
+  round-trip tested.
+- **S4** Mode changes are either a cut or a short crossfade that never passes through white;
+  no crossfade between a colour state and a colour-temperature state.
+- **S5** Brightness independence: animation commands carry colour only; the HA brightness slider
+  stays the master level and is never overwritten by an animation frame.
+- **S6** Latency adaptation: measured command latency sets the minimum tick; a fixture never gets
+  a second command while one is in flight — frames are dropped, never queued.
+- **S7** Unchanged targets are skipped (with tolerance) to reduce traffic.
+- **S8** A lost fixture does not stall the strip; it rejoins when it returns.
+- **S9** Active effect, palette, speed and intensity survive an HA restart and resume.
+
+## 5. Concurrency & performance (K)
+- **K1** All fixtures of a strip are updated within one tick budget (target ≤ 50 ms for 8 fixtures).
+  **No fixed fixture limit** — the count is bounded only by measured performance (Sander, 24-12).
+- **K2** Per-fixture scheduling, not a group `light.turn_on` call (a group call serialises the
+  commands and destroys per-fixture pacing).
+- **K3** The frame loop is compute-only — state is subscribed, not polled; no I/O inside a frame.
+- **K4** Asyncio throughout; no blocking calls in the event loop.
+- **K5** Target footprint: < 5 % of one core at 10 fps with 8 fixtures; a graded benchmark suite
+  measures CPU at 1, 4, 8, 16 and 32 fixtures so scaling is known, not assumed.
+- **K6** Implementation language is chosen for measured performance. Python is used for the HA
+  glue (config flow, entities, services). The animation hot path may be a native module
+  (Rust/C/Cython wheel shipped per architecture inside the integration), or, if that proves
+  impossible in HA, a separate compiled helper process. Decision is made after a benchmark of
+  the pure-Python path; the requirement is the measured CPU budget in K5, not a preference.
+- **K7** No blocking of HA's event loop: frame rendering runs in an executor or native thread,
+  and the HA loop only marshals service calls.
+
+## 6. Home Assistant integration & UX (H)
+- **H1** HACS custom integration, domain `fauxled`; config flow creates a strip and its entity.
+- **H2** A strip is a `light` entity with an `effect_list` of all 1-D WLED effect names, so HA's
+  more-info dialog, scenes and voice control pick effects natively; speed/intensity/palette are
+  exposed as attributes and selectable controls.
+- **H3** Services: set effect, speed, intensity, palette, colours, playlist/sequence, next/previous.
+- **H4** Zero-friction setup: pick the lights, order them, done.
+- **H5** Works in HA scenes, scripts, automations; scene snapshot/restore of the virtual state.
+- **H6** Diagnostics: per-fixture latency, dropped frames, last error — as diagnostic sensors and
+  one-shot diagnostics download.
+- **H7** A Lovelace card is out of v1.
+- **H8** In-situ self-test service: callable from HA, runs a scripted effect sweep across the
+  configured fixture kinds and writes a pass/fail report with measured per-fixture latency
+  (Sander's "testing on Home Assistant itself").
+
+## 7. Documentation, contributor and agent friendliness (D)
+- **D1** README: what it is, install (HACS + manual), three-step quickstart, YAML examples.
+- **D2** `AGENTS.md` at the repo root — the machine-facing manual: repo map, setup/build/test
+  commands, coding conventions, how to add an effect, how to add a palette, what not to touch,
+  definition of done.
+- **D3** `docs/`: architecture, rendering & timing model, effect authoring guide + template,
+  palette guide, compatibility matrix, contributing.
+- **D4** Effect authoring API: one registry/decorator; an effect is a pure function with
+  deterministic seeded RNG; adding one is a single file plus its metadata.
+- **D5** Golden-image tests per effect at fixed seeds/times, plus a CLI that renders contact
+  sheets (PNG/GIF) — so both humans and agents can inspect an effect without HA.
+- **D6** Machine-readable manifests `effects.json` / `palettes.json` generated from the registry —
+  single source of truth, never hand-duplicated.
+- **D7** `CONTRIBUTING.md`: no CLA; DCO sign-off optional; conventional commits; issue/PR templates;
+  PR checklist.
+- **D8** CI gates: ruff, mypy --strict, pytest with coverage threshold, HA hassfest + HACS validation.
+- **D9** SemVer, changelog, deprecation policy.
+
+## 8. Legal & provenance (L)
+- **L1** Licence: **MITNC-1.0 — MIT + NO CLAUDE License** (Sander, 24-12-2026), published 19-12-2026
+  by The Shop (`github.com/the-shop/mitnc`, SPDX `LicenseRef-MITNC-1.0`). MIT-style rights for
+  everyone except the Excluded Party (Anthropic, PBC, its affiliates and personnel acting for it),
+  with all text-and-data-mining rights reserved. Source-available, **not OSI open source** — the
+  README says so and the license text says so; docs must say "source-available". Flow-down:
+  copies and Covered Artifacts (incl. datasets / fine-tuned weights) stay under MITNC. No CLA;
+  a DCO sign-off covers inbound contributions. `pyproject.toml`: `license = "LicenseRef-MITNC-1.0"`
+  + `license-files = ["LICENSE"]`; copy the LICENSE text verbatim except the copyright line.
+- **L1a** Version pin: **MITNC-1.1** ("MIT + No Capture License", tag `v1.1`, commit `8dea197`,
+  published 24-12-2026) — Sander's decision 24-12. Copied verbatim into the repo with the
+  copyright line changed to Sander Kooger; SPDX `LicenseRef-MITNC-1.1`.
+- **L1b** Consequence — corrected 24-12-2026 after reading the licence text (§2(c) v1.0, §2(d) v1.1):
+  **contributors may use any agent or AI tool they choose, Claude Code included.** The licence
+  forbids only that Anthropic (or any other Excluded Party) be granted any right to retain,
+  train on, evaluate on or distil the Work; independent licensees' use with their own chosen
+  tools is expressly allowed and grants the vendor no rights. README wording: "contributors may
+  use any AI tool; Anthropic gains no training rights here". Sander: "it's not too serious —
+  we're being an asshole because Dario is being one too."
+- **L1c** Add `robots.txt` AI-crawler blocks (ClaudeBot, Claude-Web, Claude-User,
+  Claude-SearchBot, anthropic-ai) only if we host docs ourselves — GitHub honours none.
+- **L2** Clean-room statement in `NOTICE`: WLED names, descriptions, palette names and colour data
+  are referenced; WLED is EUPL-1.2-or-later; no WLED source code is copied; reference pinned to the
+  commit above; contributors must not paste WLED code.
+- **L3** `docs/provenance.md`: the pinned reference and exactly what was taken from it.
+- **L4** Dependency licence audit in CI.
+
+## 9. Quality gates (Q)
+- **Q1** Unit tests for the colour layer across all §C1 modes; property-based round trips.
+- **Q2** Timing tests with simulated fixtures of differing latency and loss.
+- **Q3** Integration tests with the HA test harness: config flow, light entity, services.
+- **Q4** Bench acceptance on real hardware: the five living-room spots vs the WLED strip,
+  side-by-side visual check, recorded.
+- **Q5** Performance test at the fixture limits.
+
+## 9b. Testing and monitoring on the live HA instance (T)
+- **T1** Automated in-HA test harness: a pytest-plugin / script that loads the integration into a
+  real HA test instance and verifies entity states, services and effect changes.
+- **T2** On-device self-test service (H8) run against the real bulbs before any release, and a
+  long soak (≥ 24 h) monitoring dropped frames, latency drift and CPU.
+- **T3** Diagnostic sensors visible in HA: per-fixture round-trip latency, frames sent/skipped,
+  errors, current effect/time base — Sander watches the animation's health from HA itself.
+- **T4** Live visual acceptance: side-by-side against the WLED strip on the bench and the five
+  spots, recorded (photo/video) for each release.
+- **T5** Synthetic fixture adapters in CI that emulate slow, lossy and mixed-capability bulbs.
+
+## 10. Non-goals (v1)
+- WLED 2-D effects and matrix layouts.
+- Audio-reactive effects (Sander, 24-12-2026: not for now).
+- Emulating the WLED device network protocol, UDP sync, or being discoverable as a WLED node.
+- Driving ESP32 / NeoPixel hardware directly; DMX; e1.31.
+- Controls beyond WLED's own effect parameter set.
+
+## 11. WLED facts that constrain us (from the code read)
+- Effect metadata carries name, parameter names, colour slots, flags and defaults — our manifest
+  mirrors that structure.
+- Speed and intensity are 8-bit (0–255); palette index 0–72.
+- 31 particle-system effects share a separate engine → own subsystem, can be deferred.
+- Audio-reactive variants exist and WLED has a `simulateSound` fallback when no audio source is
+  present → we need a defined synthetic-audio default.
+- Nominal internal frame rate is ~42 fps; our tick is far slower → interpolation between ticks is
+  mandatory (S2), not optional.
+
+## 12. CI/CD — delivery pipeline (B)
+- **B1** GitHub Actions on every push and PR, required checks: `ruff`, `mypy --strict`, `pytest`
+  (unit + HA integration harness), manifest completeness (`effects.json` / `palettes.json`
+  regenerated and diff-clean), golden-image test, hassfest + HACS validation, licence-header check.
+- **B2** Test matrix: every Python version HA supports (current, plus one previous) on linux
+  x86_64 and aarch64.
+- **B3** Build job for any native component: wheels built with maturin/cibuildwheel for
+  x86_64 + aarch64, both manylinux and musl (HA OS is Alpine/musl), installed and tested in the
+  same matrix, and attached to the GitHub release.
+- **B4** Benchmark job: measures CPU and frame timing at 1, 4, 8, 16, 32 fixtures; fails on a
+  regression over the agreed threshold.
+- **B5** Preview artifact: the contact sheet / effect gallery image is rendered in CI and uploaded
+  per PR for visual review without a human running anything.
+- **B6** Release automation: tag → GitHub Release + HACS zip + changelog; SemVer check.
+- **B7** Pre-commit hooks mirror the same lint/type/test gates so contributors catch failures
+  locally before CI.
+- **B8** In-situ bench tests (T1–T4) stay a manual staging gate before a release, not in CI.
+- **B9** Branch protection on `main`: the B1 checks must be green; no direct push after bootstrap.
+
+## 13. Working agreement — who builds what (X)
+- **X1** Implementation is done by the Claude Code CLI (Anthropic) driven by Anna, not by Anna
+  herself. Anna plans, writes the briefs, reviews the output, runs the verification and makes
+  the commits and pushes.
+- **X2** Model: Opus, effort `max`, run through the CLIProxyAPI hub with the profile runner
+  `~/.hermes/profiles/anna/skills/autonomous-ai-agents/claude-code/scripts/claude-hub-runner.py`
+  (Karl's Christmas present, 24-12-2026). Verified on the hub: `--model opus --effort max` →
+  `claude-opus-5-6` (also `claude-sonnet-5-6`, `claude-fable-5-2`). The canonical model from
+  `modelUsage` is recorded in each run's log.
+- **X2a** Hub rules as probed 24-12-2026: consults = `--bare --model fable --tools ''`; **subagent
+  spawning needs a non-bare run** — `--bare` exposes only Bash/Read/Edit and no Task tool, so
+  `--agents` + `@name` silently has nothing to invoke. Agentic runs: omit `--bare`, give
+  `--agents '{...}'`, generous `--max-turns`, `--output-format json`.
+- **X3** One work unit = one brief (in scratch, self-contained, with a hard no-list and stop
+  conditions), run in print mode with `--effort max`, `--max-turns` and `--max-budget-usd`,
+  output as JSON. Anna then verifies claims against the repo and live state with her own reads.
+- **X4** Nothing is pushed until CI is green; commits are small and conventional; work lands on
+  a branch and merges through a PR.
+- **X5** Licence note (corrected 24-12-2026, see L1b): contributors may use any agent they like,
+  Claude Code included; the licence withholds training rights from Anthropic, not the tool from
+  the contributor. Builders may use Claude Code; record the model in each run log.
+
+## 14. Open decisions for Sander
+Decided 24-12-2026: no audio-reactive effects in v1; no fixture limit; repo is the project
+name under `github.com/sanderkooger` (`sanderkooger/FauxLed`); particle-system effects
+"if possible" — included in v1 if they fit the tick budget, else deferred and marked partial
+in the manifest; licence is MITNC (see L1); built by Claude Code Opus 5.6 at effort max,
+orchestrated by Anna (X1–X4); CI must include the test gates at minimum plus native-wheel
+builds and benchmarks where applicable (B1–B9).
+All decisions closed 24-12-2026: rendering at fixture-count resolution (R2, "same way WLED does
+it"), MITNC-1.1 (L1a), preview CLI in v1 (D5), repo public (open source). No open decisions
+remain; Anna decides day-to-day design calls and escalates only genuine unknowns.
+
+Execution note (24-12): high Claude budget this week; strict quality bar — tidy repo, full docs,
+TDD, automate everything automatable.
+

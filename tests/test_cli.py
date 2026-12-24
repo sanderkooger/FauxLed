@@ -1,0 +1,240 @@
+"""The ``fauxled`` command: the lists, and pictures that show exactly what the engine renders."""
+
+import errno
+import json
+import os
+import subprocess
+import sys
+from dataclasses import replace
+from importlib.metadata import entry_points
+from io import StringIO
+from pathlib import Path
+
+import pytest
+from PIL import Image, ImageSequence
+
+from fauxled.cli import main
+from fauxled.effects import EFFECTS
+from fauxled.engine import Strip
+
+type Pixels = list[tuple[int, int, int]]
+
+
+def film(strip: Strip, count: int, step_ms: float) -> list[Pixels]:
+    return [[*strip.advance(step_ms if i else 0).colors] for i in range(count)]
+
+
+def rainbow(length: int = 5) -> Strip:
+    strip = Strip([str(i) for i in range(length)])
+    strip.select("FX_MODE_RAINBOW_CYCLE")
+    return strip
+
+
+def flat(frames: list[Pixels]) -> Pixels:
+    return [color for frame in frames for color in frame]
+
+
+def preview(out: Path, *options: str, effect: str = "Rainbow") -> Path:
+    assert main(["preview", "--effect", effect, "--out", str(out), *options]) == 0
+    return out
+
+
+def pixels(image: Image.Image) -> Pixels:
+    rgb = image.convert("RGB")
+    return [
+        (color[0], color[1], color[2])
+        for y in range(rgb.height)
+        for x in range(rgb.width)
+        if isinstance(color := rgb.getpixel((x, y)), tuple)
+    ]
+
+
+# --- list -----------------------------------------------------------------------------------------
+
+
+def test_the_command_is_installed() -> None:
+    (command,) = entry_points(group="console_scripts", name="fauxled")
+
+    assert command.load() is main
+
+
+def test_list_shows_the_strip_effects_and_marks_the_ones_that_work(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["list"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+
+    assert f"{len(EFFECTS)} of WLED's 164" in lines[0]
+    assert sum(line.startswith("* ") for line in lines) == len(EFFECTS)
+    assert any(line.startswith("* Blink ") and "Duty cycle" in line for line in lines)
+    assert any(line.startswith("  Aurora ") for line in lines)
+    assert any(line.split() == ["11", "Rainbow"] for line in lines)
+
+
+def test_list_as_json_has_the_whole_manifest(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["list", "--json"]) == 0
+    listed = json.loads(capsys.readouterr().out)
+
+    assert (len(listed["effects"]), len(listed["palettes"])) == (219, 73)
+    assert {e["code"] for e in listed["effects"] if e["implemented"]} == set(EFFECTS)
+    assert listed["palettes"][11] == {"id": 11, "name": "Rainbow"}
+    assert next(e for e in listed["effects"] if e["name"] == "Fireworks") == {
+        "code": "FX_MODE_FIREWORKS",
+        "name": "Fireworks",
+        "dimension": 1,
+        "implemented": True,
+        "controls": {
+            "intensity": "Frequency",
+            "color1": "Fx",
+            "color2": "Bg",
+            "palette": "Color palette",
+        },
+        "defaults": {"intensity": 192, "palette": 11},
+    }
+
+
+def test_the_reader_of_a_list_may_stop_early() -> None:
+    reader, writer = os.pipe()
+    os.close(reader)
+    code = "from fauxled.cli import main; main(['list'])"
+    done = subprocess.run(
+        [sys.executable, "-c", code], stdout=writer, stderr=subprocess.PIPE, check=True
+    )
+    os.close(writer)
+
+    assert done.stderr == b""
+
+
+def test_a_list_that_cannot_be_written_is_an_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    class Full(StringIO):
+        def flush(self) -> None:
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(sys, "stdout", Full())
+
+    with pytest.raises(SystemExit) as stopped:
+        main(["list"])
+    assert stopped.value.code == 2
+    assert "No space left" in capsys.readouterr().err
+
+
+# --- preview --------------------------------------------------------------------------------------
+
+
+def test_a_png_has_a_column_for_each_fixture_and_a_row_for_each_frame(tmp_path: Path) -> None:
+    out = preview(tmp_path / "a.png", "--fixtures", "5", "--seconds", "3", "--scale", "1")
+
+    with Image.open(out) as image:
+        assert image.size == (5, 30)
+        assert pixels(image) == flat(film(rainbow(), 30, 100))
+
+
+def test_a_png_can_be_enlarged(tmp_path: Path) -> None:
+    with Image.open(preview(tmp_path / "a.png", "--seconds", "1", "--scale", "8")) as image:
+        assert image.size == (5 * 8, 10 * 2)
+        small = image.resize((5, 10), Image.Resampling.NEAREST)
+        assert pixels(small) == flat(film(rainbow(), 10, 100))
+
+
+def test_a_gif_plays_the_frames_in_real_time(tmp_path: Path) -> None:
+    out = preview(tmp_path / "a.gif", "--seconds", "2", "--fps", "30", "--scale", "1")
+
+    with Image.open(out) as image:
+        assert image.size == (5, 1)
+        assert image.info["loop"] == 0  # for ever
+        shown = [(pixels(f), f.info["duration"]) for f in ImageSequence.Iterator(image)]
+    assert [colors for colors, _ in shown] == film(rainbow(), 60, 1000 / 30)
+    assert sum(duration for _, duration in shown) == 2000
+    assert {duration for _, duration in shown} == {30, 40}  # GIF counts in steps of 10 ms
+
+
+def test_a_gif_of_a_still_effect_lasts_as_long(tmp_path: Path) -> None:
+    with Image.open(preview(tmp_path / "a.gif", "--seconds", "2", effect="Solid")) as image:
+        assert sum(f.info["duration"] for f in ImageSequence.Iterator(image)) == 2000
+
+
+def test_the_options_reach_the_engine(tmp_path: Path) -> None:
+    strip = Strip(["a", "b", "c"], seed=7)
+    strip.select("FX_MODE_COLORCLOUDS")
+    strip.settings = replace(strip.settings, palette=9)
+    strip.master_speed = 2.5
+
+    options = "--fixtures 3 --seconds 1 --fps 20 --seed 7 --palette 9 --speed 2.5 --scale 1"
+    out = preview(tmp_path / "a.png", *options.split(), effect="color clouds")
+    with Image.open(out) as image:
+        assert pixels(image) == flat(film(strip, 20, 50))
+
+
+@pytest.mark.parametrize("suffix", [".png", ".gif"])
+def test_only_the_seed_changes_a_picture(tmp_path: Path, suffix: str) -> None:
+    one, same, other = (
+        preview(tmp_path / f"{i}{suffix}", "--seed", seed, effect="Fireworks").read_bytes()
+        for i, seed in enumerate("112")
+    )
+
+    assert one == same != other
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        ("--effect Rainbwo --out a.png", 'did you mean "Rainbow"'),
+        ("--effect Aurora --out a.png", "Aurora is not implemented yet"),
+        ("--effect Rainbow --out a.jpg", ".png or .gif"),
+        ("--effect Rainbow --out nowhere/a.png", "nowhere"),
+        ("--effect Rainbow --out a.png --fixtures 0", "from 1 to 256"),
+        ("--effect Rainbow --out a.png --fps 51", "from 1 to 50"),
+        ("--effect Rainbow --out a.png --palette 73", "from 0 to 72"),
+        ("--effect Rainbow --out a.png --speed 9", "from 0.1 to 5"),
+        ("--effect Rainbow --out a.png --seconds nan", "from 0.1 to 600"),
+    ],
+)
+def test_a_mistake_is_explained(
+    options: str,
+    message: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(SystemExit) as stopped:
+        main(["preview", *options.split()])
+    assert stopped.value.code == 2
+    assert message in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_only_the_pictures_need_pillow(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setitem(sys.modules, "PIL", None)
+
+    assert main(["list"]) == 0
+    with pytest.raises(SystemExit) as stopped:
+        main(["gallery", "--out", "a.png"])
+    assert stopped.value.code == 2
+    assert "Pillow" in capsys.readouterr().err
+
+
+# --- gallery --------------------------------------------------------------------------------------
+
+
+def test_the_gallery_shows_every_effect(tmp_path: Path) -> None:
+    out = tmp_path / "gallery.png"
+    assert main(["gallery", "--out", str(out)]) == 0
+
+    with Image.open(out) as image:
+        shown = set(pixels(image))
+    for code in EFFECTS:
+        strip = Strip([str(i) for i in range(8)])
+        strip.select(code)
+        assert set(flat(film(strip, 200, 100))) <= shown, code
+
+
+def test_the_gallery_is_a_png(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        main(["gallery", "--out", "gallery.gif"])
+    assert ".png" in capsys.readouterr().err

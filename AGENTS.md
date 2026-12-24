@@ -1,21 +1,29 @@
 # AGENTS.md
 
 The working manual for coding agents and people. [docs/requirements.md](docs/requirements.md) is the
-specification. FauxLed is in Phase 0: no effects, colour maths or integration code yet.
+specification. FauxLed is in Phase 1: the core package draws effects, and there is no Home Assistant
+integration yet.
 
 ## Repo map
 
 | Path | What it is |
 |---|---|
-| `src/fauxled/` | Core package. Must never import `homeassistant`. |
+| `src/fauxled/` | Core package. Must never import `homeassistant`; standard library only. |
+| `src/fauxled/engine.py` | `Strip`: time, crossfades, skipped targets, saved state |
+| `src/fauxled/effect.py` | The effect API: `Settings`, `Context`, the `@effect` registry, `render()` |
+| `src/fauxled/effects/` | The effects, one file each |
+| `src/fauxled/palette.py`, `color.py`, `rng.py` | Palettes, colour conversions and blending, seeded randomness |
+| `src/fauxled/cli.py` | The `fauxled` command. Its pictures need Pillow, the `cli` extra. |
 | `src/fauxled/manifest.py` | Typed loaders: `load_effects()`, `load_palettes()` |
 | `src/fauxled/data/` | `effects.json`, `palettes.json`. Generated; never edit by hand. |
 | `data` | Symlink to `src/fauxled/data` |
 | `tools/build_manifest.py` | Generates the manifests from a WLED clone (standard library only) |
 | `tools/PARSE_NOTES.md` | How every manifest field was derived, and what is undetermined |
-| `tests/` | The test suite |
-| `docs/architecture.md` | Target design for the later phases |
-| `docs/provenance.md` | What was taken from WLED and what was not |
+| `tools/bench_frame.py` | Measures the processor time per frame |
+| `tests/` | The test suite; `golden_frames.json` holds a hash of what each effect draws |
+| `docs/architecture.md` | How it is built, and what comes next |
+| `docs/adr/` | Decisions, with their reasons and measurements |
+| `docs/provenance.md` | What was taken from WLED, what was read, and what is undetermined |
 
 ## Commands
 
@@ -29,7 +37,17 @@ uv run mypy src                                       # strict typing
 uv run pytest -q                                      # tests
 uv run pytest -q --cov=fauxled --cov-fail-under=90    # tests as CI runs them
 uvx pre-commit run --all-files                        # all gates at once
+
+uv run fauxled list                                   # effects (* marks the built ones), palettes
+uv run fauxled preview --effect "Wipe" --out wipe.png # a row for each frame; .gif for an animation
+uv run fauxled gallery --seed 4 --out docs/images/gallery.png  # the picture in the README
+uv run python tests/test_golden.py                    # store new golden hashes
+uv run python tools/bench_frame.py                    # processor time per frame, in 10 seconds
 ```
+
+If a golden test fails, the pictures changed. Only if that was the plan, look at a preview and store
+the new hashes. The numbers in [ADR 0001](docs/adr/0001-engine-design-and-language.md) come from the
+benchmark; run it again after a change to the frame path.
 
 ### Regenerating the manifest
 
@@ -56,20 +74,35 @@ the checks in `tools/PARSE_NOTES.md`.
 - **Strict typing.** `mypy --strict` stays clean on `src/fauxled`.
 - **No guessing.** A rule for reading WLED data must hold on at least three entries checked by hand.
   Otherwise keep the raw string, store null and add it to "Undetermined" in `tools/PARSE_NOTES.md`.
+  What you cannot find out about an effect goes to "Undetermined" in `docs/provenance.md`.
 - **Licence wording.** Write "source-available, MIT-style terms except the excluded party". Never
   call the project "open source". Do not edit `LICENSE`.
 
-## Adding an effect (from Phase 1)
+## Adding an effect
 
-The registry does not exist yet. The intended steps are:
-
-1. Pick an entry with `dimension` 1 from `effects.json`. Its name, controls and defaults come from
-   there; do not repeat them in code.
-2. Write the golden-image test first, with a fixed seed and fixed times.
-3. Add one file in `src/fauxled/effects/` with a pure function of state, position and time: no I/O,
-   no clock reads, no global randomness. Register it under its `FX_MODE_*` code.
-4. Work from WLED's documentation and from how the effect looks, never from its source.
-5. Render a contact sheet with the preview CLI and look at it before you call it done.
+1. **Pick one** that `uv run fauxled list` does not mark with `*`. `--json` shows its code, controls
+   and defaults. They come from `effects.json`; do not repeat them in code.
+2. **Find out how it looks** from [WLED's effect list](https://kno.wled.ge/features/effects/) and
+   the preview there, never from its source.
+3. **Write tests** in `tests/test_effects.py` for what makes it recognisable. The tests at the top
+   of that file check every effect by themselves. Two of them name the effects that flash and the
+   ones that use chance; add yours if it does.
+4. **Write the effect** in `src/fauxled/effects/`, in a file named after it. It is found and
+   registered by itself. [`blink.py`](src/fauxled/effects/blink.py) is a complete, small example.
+   - The docstring starts with the name and has one line `Source: …` that says where the behaviour
+     comes from.
+   - `ctx.t` is the time in ms with both speed controls already applied, so do not use `ctx.speed`
+     for motion. `ctx.strip_t` leaves out the speed slider, for motion that another slider controls.
+   - `ctx.palette(position)` takes 0–1. Pass `moving=True` if the palette slides along the strip.
+     Name the palette that "Default" stands for if it is not the first colour:
+     `@effect("FX_MODE_…", default_palette="Rainbow")`.
+   - `ctx.random(1, 7)` always gives the same number for a seed, and `ctx.random.noise()` is smooth.
+     Use nothing from `random` or `time`, and keep nothing between calls.
+   - `mix` is for levels of light, `crossfade` for going from one colour to another.
+5. **Look at it**, on very short strips too:
+   `uv run fauxled preview --effect "Blink" --fixtures 3 --out blink.png`.
+6. **Store its golden hash** with `uv run python tests/test_golden.py`. Only the line of your effect
+   may change. Then draw the README's gallery again and update the counts in the documents.
 
 ## Definition of done
 

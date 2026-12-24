@@ -75,6 +75,24 @@ The flags also show 37 audio-reactive effects (`v` or `f`), 28 of them 1-D.
   not possible.
 - `standard` (187): everything else, including the audio-reactive effects.
 
+## Reading controls and defaults
+
+The manifest keeps the fields as they are. `controls()` and `defaults()` in
+[`effect.py`](../src/fauxled/effect.py) read them, by the rules on WLED's
+[JSON API page](https://kno.wled.ge/interfaces/json-api/#effect-metadata).
+
+| Rule | Checked on |
+|---|---|
+| `sx ix c1 c2 c3 o1 o2 o3 pal` preset the speed, intensity, custom 1–3, checkboxes 1–3 and palette ID | Color Clouds, Fireworks, PacMan |
+| `m12 si rev mi rY mY` preset nothing that a strip has, and are ignored | Pixels, Twinkle, Scrolling Text |
+| `!` stands for WLED's own label: "Effect speed", "Custom 1", "Fx", "Color palette" and so on | Blink, Rainbow, Color Clouds |
+| an empty field hides its controls; a missing one shows the usual ones | Pride 2015, Solid Pattern Tri, Oscillate |
+
+- What an effect does not preset keeps its value. WLED's web interface starts with speed and
+  intensity at 128. Examples on the JSON API page have custom 1–3 at 128, 128 and 16, and the
+  colours orange, black and black.
+- Flow Stripe has its default in the wrong field (see "Undetermined"), so `defaults()` misses it.
+
 ## Palettes
 
 - **Names** come from WLED's palette name list: 73 names, in slot order. `index` is WLED's palette
@@ -93,8 +111,8 @@ The flags also show 37 audio-reactive effects (`v` or `f`), 28 of them 1-D.
   no positions, so `position` is null. Named colours are looked up in the reference's own colour
   table. Checked on Party, Cloud and Rainbow Bands.
 - **Colour values are as stored.** WLED's source says its palettes are tuned to look right after
-  WLED applies its default output gamma of 2.2. The manifest does not convert anything; the Phase 1
-  colour pipeline has to take this into account.
+  WLED applies its default output gamma of 2.2. The manifest does not convert anything, and neither
+  does the engine ([ADR 0001](../docs/adr/0001-engine-design-and-language.md#palettes) says why).
 - Some effects, such as Pacifica, have private colour tables in their code. Those are not palette
   slots and are not in the manifest.
 

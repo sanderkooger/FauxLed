@@ -12,18 +12,25 @@ license = "LicenseRef-MITNC-1.1"
 license-files = ["LICENSE"]
 authors = [{ name = "Sander Kooger" }]
 classifiers = [
-  "Development Status :: 1 - Planning",
+  "Development Status :: 2 - Pre-Alpha",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
   "Typing :: Typed",
 ]
 dependencies = []
 
+[project.optional-dependencies]
+cli = ["pillow>=13.0"] # draws the previews; `fauxled list` works without it
+
+[project.scripts]
+fauxled = "fauxled.cli:main"
+
 [project.urls]
 Repository = "https://github.com/sanderkooger/FauxLed"
 
 [dependency-groups]
 dev = [
+  "hypothesis>=6.178", # property tests: colour round trips, effect contracts, saved state
   "mypy>=2.5",
   "pytest>=9.2",
   "pytest-cov>=7.1",
@@ -82,7 +89,7 @@ python_version = "3.13"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["tools"] # lets the tests import build_manifest
+pythonpath = ["tools"] # lets the tests import the tools
 addopts = ["-ra", "--strict-config", "--strict-markers"]
 filterwarnings = ["error"]
 xfail_strict = true

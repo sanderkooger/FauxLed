@@ -1,7 +1,9 @@
 """The repository's own deliverables exist and agree with each other."""
 
+import ast
 import hashlib
 import re
+import sys
 from importlib.metadata import metadata, version
 from pathlib import Path
 from typing import Any
@@ -10,15 +12,34 @@ import pytest
 import yaml
 
 import fauxled
+from fauxled.effects import EFFECTS
 
 ROOT = Path(__file__).parents[1]
+PACKAGE = ROOT / "src" / "fauxled"
 GATES = ("ruff check", "ruff format --check", "mypy src", "pytest -q")
+EFFECT_COUNT = f"{len(EFFECTS)} of WLED's 164"
 DOCUMENTS = {
-    "README.md": ("Phase 0", "source-available", "MITNC-1.1", "docs/requirements.md"),
-    "AGENTS.md": ("uv sync", *GATES, "build_manifest.py", "Definition of done", "source-available"),
+    "README.md": ("Phase 1", EFFECT_COUNT, "source-available", "MITNC-1.1", "fauxled preview"),
+    "AGENTS.md": (
+        "uv sync",
+        *GATES,
+        "build_manifest.py",
+        "tests/test_golden.py",
+        "tools/bench_frame.py",
+        "Adding an effect",
+        "Definition of done",
+        "source-available",
+    ),
     "CONTRIBUTING.md": ("MITNC-1.1", "not OSI", "any AI tool", "git commit -s", "pre-commit"),
-    "docs/provenance.md": ("8122976c6c2acfe03bd150af198edee12ea3be12", "wled/WLED", "EUPL"),
-    "docs/architecture.md": ("Target design", "custom_components/fauxled", "monotonic", "R2"),
+    "docs/provenance.md": (
+        "8122976c6c2acfe03bd150af198edee12ea3be12",
+        "wled/WLED",
+        "EUPL",
+        "read in Phase 1",
+        "Undetermined",
+    ),
+    "docs/architecture.md": (EFFECT_COUNT, "custom_components/fauxled", "monotonic", "R2"),
+    "docs/adr/0001-engine-design-and-language.md": ("pure Python", "K5", "seam", "ms per frame"),
     "tools/PARSE_NOTES.md": ("219", "Flow Stripe", "Undetermined"),
 }
 
@@ -31,6 +52,34 @@ def load_yaml(name: str) -> dict[Any, Any]:
 def test_version_has_one_source() -> None:
     assert fauxled.__version__ == "0.1.0"
     assert version("fauxled") == fauxled.__version__
+
+
+def imports(path: Path) -> set[str]:
+    """Return the full names of all modules that a file imports, wherever it does so."""
+    names = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            names.add("." * node.level + (node.module or ""))
+    return names
+
+
+def test_the_core_needs_only_the_standard_library() -> None:
+    allowed = sys.stdlib_module_names | {"fauxled"}
+
+    for path in PACKAGE.rglob("*.py"):
+        others = {name for name in imports(path) if name.partition(".")[0] not in allowed}
+        assert others == ({"PIL"} if path.name == "cli.py" else set()), path
+    assert all("extra ==" in needed for needed in metadata("fauxled").get_all("Requires-Dist", []))
+
+
+def test_an_effect_has_no_way_to_do_more_than_compute() -> None:
+    allowed = re.compile(r"math|fauxled\.(color|effect|effects\.\w+)")
+
+    for path in (PACKAGE / "effects").glob("[!_]*.py"):
+        assert all(allowed.fullmatch(name) for name in imports(path)), path
+        assert not re.search(r"\b(open|print|input|global)\b[ (]", path.read_text("utf-8")), path
 
 
 def test_licence_is_declared_and_unaltered() -> None:
@@ -71,7 +120,7 @@ def test_pre_commit_mirrors_ci() -> None:
 def test_generated_and_private_files_are_ignored() -> None:
     ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
 
-    assert {".venv/", "__pycache__/", ".env", "dist/", ".wled-ref"} <= set(ignored)
+    assert {".venv/", "__pycache__/", ".hypothesis/", ".env", "dist/", ".wled-ref"} <= set(ignored)
 
 
 @pytest.mark.parametrize("name", DOCUMENTS)

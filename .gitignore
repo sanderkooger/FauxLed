@@ -11,6 +11,7 @@ __pycache__/
 # Tool caches and reports
 .coverage
 .coverage.*
+.hypothesis/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/

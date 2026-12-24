@@ -1,0 +1,98 @@
+# Where FauxLed stands on Home Assistant's quality scale. Home Assistant only grades its own
+# integrations, so this is our own judgement: https://developers.home-assistant.io/docs/core/integration-quality-scale
+rules:
+  # Bronze
+  action-setup: done
+  appropriate-polling:
+    status: done
+    comment: Only the diagnostic sensors poll, and what they read is already in memory.
+  brands: done
+  common-modules: done
+  config-flow: done
+  config-flow-test-coverage: done
+  dependency-transparency:
+    status: done
+    comment: The core is part of the release. There are no other requirements.
+  docs-actions: done
+  docs-conditions:
+    status: exempt
+    comment: There are no conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers:
+    status: exempt
+    comment: There are no triggers.
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure:
+    status: exempt
+    comment: There is nothing to connect to. The form checks that the lights exist and can be dimmed.
+  test-before-setup:
+    status: exempt
+    comment: There is nothing to connect to. Lights that are missing join in when they appear.
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions: done
+  config-entry-unloading: done
+  docs-configuration-parameters: done
+  docs-installation-parameters: done
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable:
+    status: done
+    comment: Home Assistant itself shows lights that are away. A light that refuses commands is logged once.
+  parallel-updates: done
+  reauthentication-flow:
+    status: exempt
+    comment: There is nothing to log in to.
+  test-coverage: done
+
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery:
+    status: exempt
+    comment: A strip is a choice of the user, not something that can be found.
+  discovery-update-info:
+    status: exempt
+    comment: There is no discovery.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: todo
+  dynamic-devices:
+    status: exempt
+    comment: A strip is one device.
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default:
+    status: exempt
+    comment: The sensors are there to watch the strip, so they are of no use while they are disabled.
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow:
+    status: exempt
+    comment: Everything can be changed in the options.
+  repair-issues:
+    status: exempt
+    comment: There is nothing yet that only the user can repair.
+  stale-devices:
+    status: exempt
+    comment: The device goes away with the strip.
+
+  # Platinum
+  async-dependency:
+    status: exempt
+    comment: The core does no I/O.
+  inject-websession:
+    status: exempt
+    comment: There are no web requests.
+  strict-typing: done

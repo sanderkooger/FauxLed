@@ -1,36 +1,53 @@
 # Architecture
 
-How FauxLed is built, and why the core is the way it is in short;
-[ADR 0001](adr/0001-engine-design-and-language.md) has the reasons and the measurements. Codes such
-as R2 refer to [requirements.md](requirements.md), the specification.
+How FauxLed is built. The reasons and the measurements are in three decision records:
+[ADR 0001](adr/0001-engine-design-and-language.md) about the engine,
+[ADR 0002](adr/0002-shipping-the-core.md) about packaging, and
+[ADR 0003](adr/0003-driving-real-lights.md) about driving lights. Codes such as R2 refer to
+[requirements.md](requirements.md), the specification.
 
 ## Two packages, one direction
 
 ```text
 Home Assistant
-  custom_components/fauxled     config flow, light entity, services, diagnostics
+  custom_components/fauxled     config flow, light entity, services, frame loop, diagnostics
         │  imports
         ▼
-  fauxled                       effects, palettes, colour, frame loop; no Home Assistant imports
+  fauxled                       effects, palettes, colour, engine; no Home Assistant imports
 ```
 
 The core never imports `homeassistant` and needs only the standard library. That keeps effects
-testable without Home Assistant and lets the CLI draw them.
+testable without Home Assistant and lets the CLI draw them. A release packs both into one zip, with
+the core inside the integration. In a checkout, the integration uses the installed core.
+
+**The core**, in `src/fauxled/`:
 
 | Part | Location | Status |
 |---|---|---|
-| Effect and palette manifests, and their loaders | `src/fauxled/data/`, `manifest.py` | built |
-| Colour types, conversions and blending | `src/fauxled/color.py` | built |
-| Palettes | `src/fauxled/palette.py` | built |
-| Seeded randomness | `src/fauxled/rng.py` | built |
-| Effect API and registry | `src/fauxled/effect.py` | built |
-| Effects, one file each | `src/fauxled/effects/` | 10 of WLED's 164 |
-| Strip: time, crossfades, skipped targets, saved state | `src/fauxled/engine.py` | built |
-| Lists and previews (D5) | `src/fauxled/cli.py` | built |
-| Fixture mapping: strip colour to what each light supports (C1–C5) | not decided | Phase 2 |
-| Home Assistant integration | `custom_components/fauxled/` | Phase 2 |
+| Effect and palette manifests, and their loaders | `data/`, `manifest.py` | built |
+| Colour types, conversions and blending | `color.py` | built |
+| Palettes | `palette.py` | built |
+| Seeded randomness | `rng.py` | built |
+| Effect API and registry | `effect.py` | built |
+| Effects, one file each | `effects/` | 10 of WLED's 164 |
+| Strip: time, crossfades, skipped targets, saved state | `engine.py` | built |
+| Lists and previews (D5) | `cli.py` | built |
 
-Phase 2 also adds hassfest and HACS validation to CI. What belongs in Phase 3 is not specified yet.
+**The integration**, in `custom_components/fauxled/`:
+
+| Part | Location | Status |
+|---|---|---|
+| Finding the core, in a release or a checkout | `_core.py` | built |
+| Frame loop, worker thread and saved state of a strip | `runtime.py` | built |
+| Pace, latency and failures of one light (S6–S8, K2) | `fixture.py` | built |
+| Fixture mapping: strip colour to what each light supports (C1–C5) | `adapters.py` | built, but see C5 below |
+| The strip as a light (H2, S9) | `light.py` | built |
+| Services (H3) and the self-test (H8) | `services.py`, `self_test.py` | the six of Phase 2 |
+| Setting up and changing a strip (H1, H4) | `config_flow.py` | built |
+| Sensors and the file for bug reports (H6) | `sensor.py`, `diagnostics.py` | built |
+
+CI runs the tests of both, hassfest and the HACS validation. A tag makes a release. What belongs in
+Phase 3 is not specified yet.
 
 ## The strip
 
@@ -40,7 +57,8 @@ resolution and no reduction step; R2 replaces the older wording in §0 and P4 of
 
 ## One frame
 
-`Strip.tick()` reads a monotonic clock and calls `Strip.advance(elapsed_ms)`, which does no I/O:
+`Strip.advance(elapsed_ms)` draws a frame, without any I/O. The integration calls it with the time
+that passed on a monotonic clock:
 
 1. **Time.** Add the elapsed time, multiplied by the master speed, to the strip time. Multiply it by
    the effect's speed slider as well and add that to the effect time. Time is added up, so a change
@@ -54,23 +72,31 @@ resolution and no reduction step; R2 replaces the older wording in §0 and P4 of
 
 ```text
 effect ─► palette ─► strip colour ─► crossfade ─► target │ ─► fixture mapping ─► light service call
-                    fauxled (built)                      │        Home Assistant (Phase 2)
+                        fauxled                          │        custom_components/fauxled
 ```
 
 Colours are blended in Oklab (S3). A conversion that cannot hold a colour says so (C3).
 
-## What Phase 2 adds
+## From a frame to the lights
 
-- **Sending.** Each target is sent with a transition of about one tick, so the light moves smoothly
-  between frames (S2). Fixtures are scheduled one by one, not as a group (K2). A fixture never gets
-  a second command while one is in flight: frames are dropped, never queued (S6). `Strip.resend()`
-  makes sure that a dropped target is made up for, and that a lost fixture is brought up to date
-  when it returns (S8).
-- **Threads.** Frames are drawn outside Home Assistant's event loop (K7). A `Strip` has no locks, so
-  all calls to it belong in one worker thread.
-- **State.** `Strip.snapshot()` and `restore()` carry the animation over a restart or a scene (S9,
-  H5).
-- **Brightness** stays with the user's slider (S5).
+`Runtime` does this ten times a second, for one strip:
+
+```text
+event loop      Fixture.order: is the light free?                      Fixture.take: send, measure
+                               │                                                    ▲
+worker thread                  └─► Strip.advance ─► Adapter.command, if it is free ─┘
+```
+
+- **Threads.** The event loop only keeps time and sends. Everything that computes, and every change
+  of the strip, happens in the one worker thread of the strip (K7), because a `Strip` has no locks.
+- **Sending.** Each command has a transition that lasts until the next one, so the light moves
+  smoothly between frames (S2). Lights are told one by one, not as a group (K2). A light never gets
+  a second command while one is under way: frames are dropped, never queued (S6). `Strip.resend()`
+  makes up for a dropped target, and brings a lost light up to date when it returns (S8).
+- **State.** `Strip.snapshot()` goes into Home Assistant's memory for restored entities, and
+  `Strip.restore()` lets the animation go on after a restart (S9).
+- **Brightness.** The strip's own stays with the user's slider. Frames darken single lights through
+  their brightness (S5).
 
 ## Effects and the manifest
 
@@ -81,9 +107,16 @@ does not exist yet. [AGENTS.md](../AGENTS.md) has the steps for adding an effect
 
 ## Open questions
 
-- **Shipping the core.** HACS installs only `custom_components/fauxled`, so the core package must be
-  published as a dependency or bundled into the release. To be decided in Phase 2.
-- **Effects with a memory.** Fire and the particle systems build on their previous frame, and the
-  effect API has no place for that yet.
-- [ADR 0001](adr/0001-engine-design-and-language.md#left-open) lists the questions about darkness,
-  flashing and the load on Home Assistant.
+| Question | Status |
+|---|---|
+| How does the core get into Home Assistant? | **Settled** in Phase 2: inside the release, [ADR 0002](adr/0002-shipping-the-core.md) |
+| Darkness against S5, flashing, RGBWW conversion | **Settled** in Phase 2, [ADR 0003](adr/0003-driving-real-lights.md) |
+| Do real bulbs keep up, and does it look right (Q4, T2, T4)? | **Open.** Everything was tested with simulated lights. |
+| Does it stay below 5 % of a core (K5)? | **Measured: no.** 5.3–5.5 % with the work of Home Assistant itself, and more with the recorder. Open: a lower frame rate for slow servers. |
+| Which colours can a colour light not show (C3)? | **Undetermined.** Home Assistant does not say. Clipping is only reported for white lights. |
+| Controls without a service: colours 2 and 3, custom sliders, checkboxes (P2, H3) | **Open.** The core has them, and the state keeps them. |
+| Entities for speed, intensity and palette (H2) | **Open.** They are attributes and services so far. |
+| Scenes (H5) | **Partly.** Home Assistant brings back effect, brightness and the first colour, and an integration cannot add to that. |
+| Lowest and highest level, colour correction of a light (C5) | **Open.** Brightness and transitions can be calibrated. |
+| Playlists and the previous effect (H3) | **Open** |
+| Where do effects with a memory keep it? Fire and the particle systems build on their previous frame. | **Open.** The effect API has no place for it. |

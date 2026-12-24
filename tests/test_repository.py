@@ -2,8 +2,10 @@
 
 import ast
 import hashlib
+import json
 import re
 import sys
+import tomllib
 from importlib.metadata import metadata, version
 from pathlib import Path
 from typing import Any
@@ -16,17 +18,29 @@ from fauxled.effects import EFFECTS
 
 ROOT = Path(__file__).parents[1]
 PACKAGE = ROOT / "src" / "fauxled"
-GATES = ("ruff check", "ruff format --check", "mypy src", "pytest -q")
+INTEGRATION = ROOT / "custom_components" / "fauxled"
+GATES = ("ruff check", "ruff format --check", "mypy src custom_components", "pytest -q")
 EFFECT_COUNT = f"{len(EFFECTS)} of WLED's 164"
 DOCUMENTS = {
-    "README.md": ("Phase 1", EFFECT_COUNT, "source-available", "MITNC-1.1", "fauxled preview"),
+    "README.md": (
+        "Phase 2",
+        EFFECT_COUNT,
+        "source-available",
+        "MITNC-1.1",
+        "fauxled preview",
+        "Custom repositories",
+        "fauxled.zip",
+    ),
     "AGENTS.md": (
         "uv sync",
         *GATES,
         "build_manifest.py",
         "tests/test_golden.py",
         "tools/bench_frame.py",
+        "tools/build_bundle.py",
+        "tests/ha",
         "Adding an effect",
+        "Adding a service or an entity",
         "Definition of done",
         "source-available",
     ),
@@ -36,10 +50,14 @@ DOCUMENTS = {
         "wled/WLED",
         "EUPL",
         "read in Phase 1",
+        "read in Phase 2",
         "Undetermined",
     ),
     "docs/architecture.md": (EFFECT_COUNT, "custom_components/fauxled", "monotonic", "R2"),
+    "docs/guide.md": ("Lights that work", "Calibrat", "recorder", "flash", "Remove"),
     "docs/adr/0001-engine-design-and-language.md": ("pure Python", "K5", "seam", "ms per frame"),
+    "docs/adr/0002-shipping-the-core.md": ("fauxled.zip", "PyPI", "HACS", "pytest-homeassistant"),
+    "docs/adr/0003-driving-real-lights.md": ("S5", "K5", "recorder", "three flashes", "Left open"),
     "tools/PARSE_NOTES.md": ("219", "Flow Stripe", "Undetermined"),
 }
 
@@ -49,9 +67,15 @@ def load_yaml(name: str) -> dict[Any, Any]:
     return document
 
 
+def load_json(name: str) -> dict[str, Any]:
+    document: dict[str, Any] = json.loads((ROOT / name).read_text(encoding="utf-8"))
+    return document
+
+
 def test_version_has_one_source() -> None:
     assert fauxled.__version__ == "0.1.0"
     assert version("fauxled") == fauxled.__version__
+    assert load_json("custom_components/fauxled/manifest.json")["version"] == fauxled.__version__
 
 
 def imports(path: Path) -> set[str]:
@@ -97,16 +121,76 @@ def test_data_directory_is_the_packaged_one() -> None:
     assert (ROOT / "data").resolve() == ROOT / "src" / "fauxled" / "data"
 
 
+def test_the_integration_holds_no_copy_of_the_core() -> None:
+    assert not (INTEGRATION / "core").exists()
+
+
+def test_the_texts_are_the_same_in_both_places() -> None:
+    texts = (INTEGRATION / "strings.json").read_bytes()
+
+    assert (INTEGRATION / "translations" / "en.json").read_bytes() == texts
+
+
+def test_hacs_installs_the_release_on_every_tested_home_assistant() -> None:
+    hacs = load_json("hacs.json")
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    tested = [
+        package["version"] for package in lock["package"] if package["name"] == "homeassistant"
+    ]
+    decision = (ROOT / "docs/adr/0002-shipping-the-core.md").read_text(encoding="utf-8")
+
+    assert (hacs["zip_release"], hacs["filename"]) == (True, "fauxled.zip")
+    assert hacs["hide_default_branch"] is True  # it would arrive without the core
+    assert hacs["homeassistant"] == min(tested, key=lambda v: [int(n) for n in v.split(".")])
+    assert all(f"| {release}" in decision for release in tested)
+
+
 def test_ci_runs_every_gate_on_every_supported_python() -> None:
     workflow = load_yaml(".github/workflows/ci.yml")
     job = workflow["jobs"]["test"]
     commands = [step["run"] for step in job["steps"] if "run" in step]
 
-    assert set(workflow[True]) == {"push", "pull_request"}  # YAML 1.1 reads the key `on` as true
+    # YAML 1.1 reads the key `on` as true.
+    assert set(workflow[True]) == {"push", "pull_request", "workflow_call"}
     assert job["runs-on"] == "ubuntu-latest"
     assert job["strategy"]["matrix"]["python-version"] == ["3.13", "3.14"]
-    for gate in ("uv sync --all-extras", *GATES, "--cov=fauxled --cov-fail-under=90"):
+    coverage = [
+        f"--cov={name} --cov-fail-under=90" for name in ("fauxled", "custom_components.fauxled")
+    ]
+    for gate in ("uv sync --all-extras", *GATES, *coverage):
         assert any(gate in command for command in commands), gate
+
+
+def test_ci_has_the_integration_validated() -> None:
+    jobs = load_yaml(".github/workflows/ci.yml")["jobs"]
+    hassfest, hacs = (jobs[name]["steps"][-1] for name in ("hassfest", "hacs"))
+
+    assert hassfest["uses"].startswith("home-assistant/actions/hassfest@")
+    assert hacs["uses"].startswith("hacs/action@")
+    assert hacs["with"]["category"] == "integration"
+    assert hacs["with"]["ignore"] == "license"  # the only check that FauxLed cannot pass
+
+
+def test_a_tag_releases_the_zip_after_all_checks() -> None:
+    workflow = load_yaml(".github/workflows/release.yml")
+    release = workflow["jobs"]["release"]
+    commands = "\n".join(step["run"] for step in release["steps"] if "run" in step)
+
+    assert workflow[True] == {"push": {"tags": ["v*"]}}
+    assert workflow["jobs"]["checks"]["uses"] == "./.github/workflows/ci.yml"
+    assert release["needs"] == "checks"
+    assert release["permissions"] == {"contents": "write"}
+    assert 'tools/build_bundle.py --tag "$GITHUB_REF_NAME"' in commands
+    assert 'gh release create "$GITHUB_REF_NAME" dist/fauxled.zip' in commands
+
+
+@pytest.mark.parametrize("name", ["ci", "release"])
+def test_actions_are_pinned_to_commits(name: str) -> None:
+    jobs = load_yaml(f".github/workflows/{name}.yml")["jobs"].values()
+    actions = [step["uses"] for job in jobs for step in job.get("steps", ()) if "uses" in step]
+
+    assert actions
+    assert all(re.fullmatch(r"[\w/-]+@[0-9a-f]{40}", action) for action in actions), actions
 
 
 def test_pre_commit_mirrors_ci() -> None:
@@ -121,6 +205,13 @@ def test_generated_and_private_files_are_ignored() -> None:
     ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
 
     assert {".venv/", "__pycache__/", ".hypothesis/", ".env", "dist/", ".wled-ref"} <= set(ignored)
+
+
+def test_the_guide_describes_every_service() -> None:
+    guide = (ROOT / "docs/guide.md").read_text(encoding="utf-8")
+
+    for service in load_yaml("custom_components/fauxled/services.yaml"):
+        assert f"`fauxled.{service}`" in guide, service
 
 
 @pytest.mark.parametrize("name", DOCUMENTS)

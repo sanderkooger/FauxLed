@@ -1,0 +1,13 @@
+{
+  "domain": "fauxled",
+  "name": "FauxLed",
+  "categories": ["lighting.led_strips_controllers"],
+  "codeowners": ["@sanderkooger"],
+  "config_flow": true,
+  "documentation": "https://github.com/sanderkooger/FauxLed",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/sanderkooger/FauxLed/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

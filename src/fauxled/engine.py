@@ -62,14 +62,15 @@ class Strip:
         """Start with WLED's defaults: the effect Solid in orange.
 
         ``crossfade_ms`` is how long a visible change takes; the default is WLED's, and 0 makes it a
-        cut. ``tolerance`` is the largest difference per colour channel that is not worth sending.
+        cut. It is an attribute too, and a new value counts from the next change. ``tolerance`` is
+        the largest difference per colour channel that is not worth sending.
         """
         self.fixtures = tuple(fixtures)
         if not self.fixtures or len(set(self.fixtures)) < len(self.fixtures):
             raise ValueError("a strip needs at least one fixture, and each fixture only once")
         self._seed = seed
         self._wrap = wrap
-        self._crossfade_ms = crossfade_ms
+        self.crossfade_ms = crossfade_ms
         self._tolerance = tolerance
         self._clock = clock
 
@@ -123,7 +124,7 @@ class Strip:
         before = self._draw()
         self._spec, self._settings, self._effect_ms = spec, settings, effect_ms
         if self._draw() != before:
-            self._fade_left_ms = self._crossfade_ms
+            self._fade_left_ms = self.crossfade_ms
 
     # --- frames -----------------------------------------------------------------------------------
 
@@ -218,7 +219,7 @@ class Strip:
 
         self._spec, self._settings, self._master_speed = spec, settings, master_speed
         self._effect_ms, self._strip_ms, self._seed = effect_ms, strip_ms, seed
-        self._fade_left_ms = self._crossfade_ms
+        self._fade_left_ms = self.crossfade_ms
         self._sent.clear()
 
 

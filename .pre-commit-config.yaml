@@ -15,8 +15,8 @@ repos:
         pass_filenames: false
         always_run: true
       - id: mypy
-        name: mypy src
-        entry: uv run mypy src
+        name: mypy src custom_components
+        entry: uv run mypy src custom_components
         language: system
         pass_filenames: false
         always_run: true

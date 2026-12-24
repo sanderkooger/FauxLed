@@ -1,0 +1,195 @@
+# Using FauxLed
+
+Everything about FauxLed in Home Assistant, once it is [installed](../README.md#install). The
+examples are for a strip called Shelf, whose light is `light.shelf`.
+
+## Lights that work
+
+Every light that Home Assistant can dim can be a pixel, whatever its make. Kinds can be mixed.
+
+| Home Assistant says the light supports | What it shows |
+|---|---|
+| colour: `rgbww`, `rgbw`, `rgb`, `xy` or `hs` | the colours of the effect. White LEDs take over the white that is in a colour. |
+| colour temperature only | whites as whites, colours by their lightness |
+| brightness only | how light the effect is at that point |
+| on and off only | nothing: it cannot be in a strip |
+
+- **A light group counts as one light.** So three bulbs in one lamp can be one pixel.
+- A light that is unavailable is left out, and joins in when it returns.
+- A light that takes long to answer gets fewer frames. It does not slow down the others.
+- A strip can have any number of lights. Sending gets more expensive with each of them; see
+  [the measurements](adr/0003-driving-real-lights.md#what-it-costs).
+
+FauxLed has not been tried on real bulbs yet, only on simulated ones.
+
+## Options
+
+Choose **Configure** at the strip, in **Settings → Devices & services → FauxLed**:
+
+- **Lights and their order.** Effects run from the first light to the last.
+- **Calibrate a light**, which corrects one light at a time:
+
+| Option | Default | Meaning |
+|---|---|---|
+| Brightness | 100 % | How bright this light gets compared with the rest of the strip |
+| Fade between frames | on | Turn it off if the light flickers or lags behind. It then jumps from frame to frame. |
+
+## The light of the strip
+
+A strip is a light like any other, with effects:
+
+- **Brightness** is the level of the whole strip. Effects never change it.
+- **Colour** is the first colour of the effect. It matters if the effect uses its first colour and
+  the palette does not replace it, as in Solid or Breathe with the palette `Default`. The strip
+  offers colour only if one of its lights can show it.
+- **Transition** is how long the change takes. Without one, changes take 0.75 seconds, as in WLED.
+- **Switching off** switches all lights of the strip off.
+
+After a restart the strip goes on where it was. While it is on, its lights belong to it: if you
+change one of them by hand, it stays that way until the strip has something new to show on it.
+
+| Attribute | Meaning |
+|---|---|
+| `effect`, `effect_list` | The effect, and those to choose from |
+| `speed` | The speed slider of the effect, 0–255 |
+| `master_speed` | How fast time runs for the strip, 0.1–5 |
+| `intensity` | The second slider of the effect, 0–255. Its meaning depends on the effect. |
+| `palette`, `palette_list` | The palette, and those to choose from |
+| `colors` | The three colours of WLED. Only the first can be changed yet. |
+
+## Services
+
+Home Assistant's user interface calls services actions. FauxLed's own all need a strip as their
+target. They change what it shows, but never switch it on or off.
+
+| Service | Fields | What it does |
+|---|---|---|
+| `fauxled.set_effect` | `effect` | Shows another effect |
+| `fauxled.next_effect` | | Shows the effect that follows in the list |
+| `fauxled.set_speed` | `speed` 0–255, `master_speed` 0.1–5, or both | Changes the speed without a jump or a restart |
+| `fauxled.set_intensity` | `intensity` 0–255 | Changes the second slider |
+| `fauxled.set_palette` | `palette`: a name, or WLED's number | Changes the palette |
+| `fauxled.self_test` | | Tests the strip, [see below](#self-test) |
+
+Capitals do not matter in the names of effects and palettes. An effect may bring its own settings
+when it is chosen, so set speed, intensity and palette after it.
+
+An evening light, as a complete automation:
+
+```yaml
+alias: Calm colours after sunset
+triggers:
+  - trigger: sun
+    event: sunset
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: light.shelf
+    data:
+      effect: Color Clouds
+      brightness_pct: 40
+      transition: 10
+  - action: fauxled.set_palette
+    target:
+      entity_id: light.shelf
+    data:
+      palette: Sunset
+```
+
+Half speed for whatever is playing, for example in a script:
+
+```yaml
+- action: fauxled.set_speed
+  target:
+    entity_id: light.shelf
+  data:
+    master_speed: 0.5
+```
+
+## Self-test
+
+The self-test plays every effect for two seconds, about 20 seconds in all, and then goes on with
+what the strip was doing. Switching the strip on or off stops it.
+
+```yaml
+- action: fauxled.self_test
+  target:
+    entity_id: light.shelf
+```
+
+A light passes if it could be reached, answered during every effect and refused nothing. For each
+light, the response tells how many commands were sent, answered and failed, how many frames were
+dropped, the usual and the highest latency, and whether it can show all colours. The last report is
+also in the diagnostics.
+
+## Sensors and diagnostics
+
+Each strip has five diagnostic sensors, which are updated every 30 seconds:
+
+| Sensor | Meaning |
+|---|---|
+| Frames sent | Commands to all lights together |
+| Frames skipped | Not sent because nothing had changed |
+| Frames dropped | Not sent because the light was still busy. Normal for a slow light. |
+| Tick rate | Frames a second; 10 while the strip is on, 0 while it is off |
+| Highest latency | The longest that a light took to answer lately. Its attribute `lights` has the usual latency of each light. |
+
+**Download diagnostics**, in the menu of the strip, gives a file for bug reports. It leaves out the
+names of the strip and its lights.
+
+## Keep the lights out of the history
+
+While an effect runs, Home Assistant records every change of every light. In
+[our measurement](adr/0003-driving-real-lights.md#what-it-costs), eight lights filled the database
+with about 6 GB a day and nearly doubled the load on the processor. So exclude the lights of a strip
+in `configuration.yaml`:
+
+```yaml
+recorder:
+  exclude:
+    entities:
+      - light.shelf_left
+      - light.shelf_middle
+      - light.shelf_right
+```
+
+If you already have a `recorder:` section, add to that one. The strip's own light can stay: it
+changes only when you change it.
+
+## Flashing
+
+**Blink and Fireworks flash.** With the speed and the master speed turned up, Blink can pass three
+flashes a second, which may trigger seizures in people with photosensitive epilepsy. FauxLed does
+not limit this. The self-test plays all effects, at their default speeds.
+
+## Limitations
+
+- 10 of WLED's 164 strip effects are built.
+- WLED's second and third colour, and the extra sliders and checkboxes of some effects, keep their
+  defaults. No service changes them yet.
+- A scene brings back the effect, the brightness and the first colour. Speeds, intensity and palette
+  need a call of their own.
+- Two strips with a light in common both send to it. Switch one off first.
+- Lights of the Z-Wave.Me integration ignore a brightness that comes with a colour, so dark parts of
+  an effect are too bright on them.
+
+## Troubleshooting
+
+| What you see | What it means |
+|---|---|
+| "The FauxLed core is missing" in the log | The source code was installed instead of `fauxled.zip`. [Install the zip.](../README.md#install) |
+| A light flickers or lags behind | Turn off **Fade between frames** for it. |
+| A light moves in steps | It answers slowly. The sensor "Highest latency" shows how slowly. |
+| One light is brighter than the others | Lower its brightness under **Calibrate a light**. |
+| "… cannot show all colours …" in the log | It is a white light, and shows what it can. |
+| "… does not take commands …" in the log | Home Assistant reports errors for this light. FauxLed keeps trying, at most 30 seconds apart. |
+| The colour of the strip changes nothing | The palette decides the colours. Choose the palette `* Color 1`. |
+
+If that does not help, run the self-test, download the diagnostics and
+[open an issue](https://github.com/sanderkooger/FauxLed/issues).
+
+## Remove FauxLed
+
+Delete the strips in **Settings → Devices & services → FauxLed**. Their lights stay as they are.
+Then remove FauxLed in HACS, or delete the directory `custom_components/fauxled`, and restart Home
+Assistant.

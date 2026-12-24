@@ -20,7 +20,7 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-cli = ["pillow>=13.0"] # draws the previews; `fauxled list` works without it
+cli = ["pillow>=12.0"] # draws the previews; `fauxled list` works without it
 
 [project.scripts]
 fauxled = "fauxled.cli:main"
@@ -32,10 +32,14 @@ Repository = "https://github.com/sanderkooger/FauxLed"
 dev = [
   "hypothesis>=6.178", # property tests: colour round trips, effect contracts, saved state
   "mypy>=2.5",
-  "pytest>=9.2",
-  "pytest-cov>=7.1",
-  "pyyaml>=6.0.5", # tests/test_repository.py parses the CI and pre-commit files
+  "pytest>=9.0",
+  "pytest-cov>=7.0",
+  "pyyaml>=6.0.3", # tests/test_repository.py parses the CI and pre-commit files
   "ruff>=0.17.8",
+  # Home Assistant and its test harness, one pair for each Python version; see docs/adr/0002. They
+  # pin many versions exactly, which is why the lower bounds above are not the newest releases.
+  "pytest-homeassistant[bluetooth]>=2026.12.3; python_full_version >= '3.14.2'",
+  "pytest-homeassistant-custom-component==0.13.316; python_full_version >= '3.13.2' and python_version < '3.14'",
 ]
 
 [tool.uv]
@@ -56,6 +60,7 @@ only-include = ["src", "NOTICE"]
 [tool.ruff]
 target-version = "py313"
 line-length = 100
+src = [".", "src", "tests/ha"]
 
 [tool.ruff.lint]
 select = [
@@ -78,20 +83,41 @@ select = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["D103"] # test names say what they check
+"tests/*" = ["D102", "D103", "D105", "D107"] # the names of tests and fakes say what they do
+"custom_components/*" = ["ARG"] # Home Assistant decides what its callbacks are given
 
 [tool.ruff.lint.pydocstyle]
 convention = "pep257"
 
 [tool.mypy]
 strict = true
-python_version = "3.13"
+# Both packages are called `fauxled`, so mypy has to know where each of them starts.
+mypy_path = ["src", "."]
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = "voluptuous.*" # new versions of Home Assistant bring a replacement under this name
+ignore_missing_imports = true
+follow_imports = "skip"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["tools"] # lets the tests import the tools
-addopts = ["-ra", "--strict-config", "--strict-markers"]
-filterwarnings = ["error"]
+pythonpath = [".", "tools"] # lets the tests import the integration and the tools
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = [
+  "-ra",
+  "--strict-config",
+  "--strict-markers",
+  "-p", "no:respx", # Home Assistant 2026.12 has to patch httpx before respx is loaded
+]
+filterwarnings = [
+  "error",
+  # Home Assistant's own.
+  "ignore:It is recommended to use web.(App|Request)Key instances for keys:UserWarning",
+  "ignore:Inheritance class HomeAssistantApplication:DeprecationWarning",
+  "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning",
+]
 xfail_strict = true
 
 [tool.coverage.run]

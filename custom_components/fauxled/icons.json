@@ -1,0 +1,22 @@
+{
+  "entity": {
+    "light": {
+      "strip": { "default": "mdi:led-strip-variant" }
+    },
+    "sensor": {
+      "frames_sent": { "default": "mdi:check" },
+      "frames_skipped": { "default": "mdi:debug-step-over" },
+      "frames_dropped": { "default": "mdi:close" },
+      "tick_rate": { "default": "mdi:metronome" },
+      "max_latency": { "default": "mdi:timer-sand" }
+    }
+  },
+  "services": {
+    "set_effect": { "service": "mdi:creation" },
+    "next_effect": { "service": "mdi:skip-next" },
+    "set_speed": { "service": "mdi:speedometer" },
+    "set_intensity": { "service": "mdi:tune-variant" },
+    "set_palette": { "service": "mdi:palette" },
+    "self_test": { "service": "mdi:stethoscope" }
+  }
+}

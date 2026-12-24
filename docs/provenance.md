@@ -65,6 +65,11 @@ its docstring where its behaviour comes from.
   palettes in the changelog.
 - No effect implementation, and none of WLED's code for colours, palettes or timing.
 
+## What was read in Phase 2
+
+Nothing from WLED. The integration uses what the core already had, and the names of its effects and
+palettes come from the manifests.
+
 ## Other sources
 
 - The conversion to and from Oklab uses the numbers published by its author,
@@ -73,7 +78,11 @@ its docstring where its behaviour comes from.
   1985, as quoted in Wikipedia's article "Planckian locus".
 - Home Assistant 2026.12.3 (Apache-2.0): we read parts of its colour helpers and compared our
   results with theirs. The chromaticities in `color.py` that match its lamps were measured, not
-  copied.
+  copied. For the integration, we read its light integration and how other integrations carry out
+  light commands. FauxLed calls Home Assistant and copies nothing from it.
+- [HACS](https://github.com/hacs/integration) (MIT licence): we read how it installs an integration
+  and what it checks.
+- The picture in `custom_components/fauxled/brand/` was drawn for FauxLed.
 - The random numbers use the published constants of SplitMix64.
 
 ## Undetermined

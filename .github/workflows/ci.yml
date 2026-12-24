@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
+    branches: ["**"] # a tag starts release.yml, which runs these jobs as well
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -14,6 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Each version of Python comes with its own Home Assistant, see docs/adr/0002.
         python-version: ["3.13", "3.14"]
     steps:
       # Actions are pinned to commits; setup-uv publishes no moving major tag.
@@ -26,7 +29,29 @@ jobs:
       - run: uv sync --all-extras --locked
       - run: uv run ruff check
       - run: uv run ruff format --check
-      - run: uv run mypy src
-      - run: uv run pytest -q --cov=fauxled --cov-fail-under=90
+      - run: uv run mypy src custom_components
+      # Each package has to reach the limit by itself.
+      - run: uv run pytest -q --ignore=tests/ha --cov=fauxled --cov-fail-under=90
+      - run: uv run pytest -q tests/ha --cov=custom_components.fauxled --cov-fail-under=90
 
-  # Phase 2 adds `hassfest` and `HACS` validation jobs here, once custom_components/fauxled exists.
+  hassfest:
+    name: hassfest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Runs the newest hassfest, whatever the version of the action.
+      - uses: home-assistant/actions/hassfest@07f46fd2e19967768b5fd3000f91f857452b767c # 2026.11.0
+
+  hacs:
+    name: HACS
+    runs-on: ubuntu-latest
+    steps:
+      # Asks GitHub for the repository, so there is nothing to check out. It has no recent releases.
+      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main, 8 June 2026
+        with:
+          category: integration
+          comment: false
+          # HACS wants a licence that the OSI approved, and MITNC-1.1 is not one (docs/adr/0002).
+          ignore: license

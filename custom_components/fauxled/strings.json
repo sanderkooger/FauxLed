@@ -1,0 +1,173 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "New strip",
+        "description": "A strip shows WLED effects on lights you already have. Each light is one pixel.",
+        "data": {
+          "name": "Name",
+          "fixtures": "Lights"
+        },
+        "data_description": {
+          "name": "The name of the strip and of its light.",
+          "fixtures": "Drag the lights into the order in which they hang. Effects run from the first to the last."
+        }
+      }
+    },
+    "error": {
+      "duplicate": "A light can be in the strip only once: {lights}.",
+      "is_a_strip": "A strip cannot be a light of another strip: {lights}.",
+      "no_lights": "Choose at least one light.",
+      "not_found": "Home Assistant does not know this: {lights}.",
+      "only_switches": "This can only be switched on and off, so it cannot show an effect: {lights}."
+    },
+    "abort": {
+      "already_configured": "There already is a strip with these lights in this order."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Change the strip",
+        "menu_options": {
+          "lights": "Lights and their order",
+          "calibrate": "Calibrate a light"
+        }
+      },
+      "lights": {
+        "title": "Lights and their order",
+        "data": {
+          "fixtures": "Lights"
+        },
+        "data_description": {
+          "fixtures": "Add or remove lights, or drag them into another order. Effects run from the first to the last."
+        }
+      },
+      "calibrate": {
+        "title": "Calibrate a light",
+        "description": "For a light that is brighter than the others or does not fade well.",
+        "data": {
+          "entity_id": "Light"
+        },
+        "data_description": {
+          "entity_id": "The light to calibrate."
+        }
+      },
+      "calibrate_light": {
+        "title": "Calibrate {light}",
+        "data": {
+          "brightness": "Brightness",
+          "transition": "Fade between frames"
+        },
+        "data_description": {
+          "brightness": "How bright this light gets compared with the rest of the strip.",
+          "transition": "Turn this off if the light flickers or lags behind. It then jumps from frame to frame."
+        }
+      }
+    },
+    "error": {
+      "duplicate": "A light can be in the strip only once: {lights}.",
+      "is_a_strip": "A strip cannot be a light of another strip: {lights}.",
+      "no_lights": "Choose at least one light.",
+      "not_found": "Home Assistant does not know this: {lights}.",
+      "only_switches": "This can only be switched on and off, so it cannot show an effect: {lights}."
+    }
+  },
+  "entity": {
+    "light": {
+      "strip": {
+        "state_attributes": {
+          "speed": { "name": "Effect speed" },
+          "master_speed": { "name": "Master speed" },
+          "intensity": { "name": "Effect intensity" },
+          "palette": { "name": "Palette" },
+          "colors": { "name": "Colors" },
+          "palette_list": { "name": "Available palettes" }
+        }
+      }
+    },
+    "sensor": {
+      "frames_sent": { "name": "Frames sent" },
+      "frames_skipped": { "name": "Frames skipped" },
+      "frames_dropped": { "name": "Frames dropped" },
+      "tick_rate": { "name": "Tick rate" },
+      "max_latency": {
+        "name": "Highest latency",
+        "state_attributes": {
+          "lights": { "name": "Usual latency per light, in milliseconds" }
+        }
+      }
+    }
+  },
+  "services": {
+    "set_effect": {
+      "name": "Set effect",
+      "description": "Shows another effect on a strip. A strip that is off stays off and shows the effect once it is switched on. Some effects flash.",
+      "fields": {
+        "effect": {
+          "name": "Effect",
+          "description": "The name of an effect from the effect list of the strip."
+        }
+      }
+    },
+    "next_effect": {
+      "name": "Next effect",
+      "description": "Shows the effect that follows in the effect list of the strip. Some effects flash."
+    },
+    "set_speed": {
+      "name": "Set speed",
+      "description": "Changes how fast a strip moves, without a jump or a restart. Give at least one of the two speeds.",
+      "fields": {
+        "speed": {
+          "name": "Effect speed",
+          "description": "The speed slider of the effect, as in WLED. 128 is normal, and every 64 steps up double the speed. Choosing an effect can reset it."
+        },
+        "master_speed": {
+          "name": "Master speed",
+          "description": "How fast time runs for the whole strip, whatever the effect. 1 is normal."
+        }
+      }
+    },
+    "set_intensity": {
+      "name": "Set intensity",
+      "description": "Changes the intensity slider of the effect. What it does depends on the effect.",
+      "fields": {
+        "intensity": {
+          "name": "Effect intensity",
+          "description": "The value of the slider, as in WLED."
+        }
+      }
+    },
+    "set_palette": {
+      "name": "Set palette",
+      "description": "Lets an effect take its colors from another palette.",
+      "fields": {
+        "palette": {
+          "name": "Palette",
+          "description": "The name of a WLED palette from the list of available palettes of the strip, or its number in WLED."
+        }
+      }
+    },
+    "self_test": {
+      "name": "Self-test",
+      "description": "Plays every effect for two seconds and reports how the lights coped, with the latency of each. Afterwards the strip goes on with what it was doing. Some effects flash."
+    }
+  },
+  "exceptions": {
+    "no_speed": {
+      "message": "Give an effect speed, a master speed or both."
+    },
+    "test_running": {
+      "message": "A self-test of this strip is already running."
+    },
+    "test_stopped": {
+      "message": "The self-test was stopped before it was finished."
+    },
+    "unknown_effect": {
+      "message": "FauxLed has no effect called {effect}."
+    },
+    "unknown_palette": {
+      "message": "WLED has no palette called {palette}."
+    }
+  }
+}

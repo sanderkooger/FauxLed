@@ -1,0 +1,130 @@
+# ADR 0003: driving real lights
+
+Date: 24 December 2026 · Status: accepted · Scope: Phase 2, `custom_components/fauxled`
+
+## Decision
+
+1. **Colour and darkness are sent separately.** A light is told its colour at full strength, and how
+   dark it is goes into its brightness. Each of the two is sent only when it changes.
+2. **Every light has its own pace.** It gets one command at a time. What it has no time for is
+   dropped.
+3. **The event loop keeps time and sends; a thread computes**, one for each strip.
+4. **White lights show whites as whites, and colours by their lightness.**
+5. **Effects that flash get a warning, not a limit.**
+
+This settles what [ADR 0001](0001-engine-design-and-language.md#left-open) left for Phase 2. Codes
+such as S5 refer to [requirements.md](../requirements.md).
+
+## Darkness
+
+S5 says that a frame carries colour only, so that it never overwrites the user's brightness. Blink,
+Wipe and Fireworks need lights that go dark. There are two ways to ask for a dark red:
+
+| Command | What speaks against it |
+|---|---|
+| `rgb_color: [64, 0, 0]` | Not every integration takes it literally. In Home Assistant 2026.12.3, Kuler Sky and some KNX lights multiply it by a brightness, and Z-Wave.Me turns black into white. The modes `xy` and `hs` cannot say it at all. |
+| `rgb_color: [255, 0, 0]` and `brightness: 64` | A frame changes the brightness of a light. |
+
+FauxLed does the second. The brightness that belongs to the user is the one of the strip, and no
+frame touches it. The brightness of a light is that level, times the level of its pixel, times its
+calibration. An effect that changes only colours still sends only colours. Black is `turn_off`.
+
+## Colour modes
+
+A light is driven in the first of these modes that it supports:
+
+| Mode | How it gets its colour |
+|---|---|
+| `rgbww` | Home Assistant's conversion, with the light's own range of whites |
+| `rgbw` | the white LED takes over the white that is in the colour |
+| `rgb`, `xy`, `hs` | converted by the core; `xy` comes before `hs` because it says exactly which colour is meant |
+| `color_temp` | see below |
+| `brightness` | the level that a white light would get |
+
+A light that can only be switched on and off cannot be a pixel, and the config flow refuses it.
+
+**A white light** looks for the nearest white it can show and measures how far away that is, in
+Oklab. Up to 0.04 the colour is a shade of white: it keeps its temperature and its level. From 0.2
+on it is a colour, of which only the lightness is shown, in the middle of the light's range. In
+between the two are mixed, so a smooth change stays smooth. The limits are our choice: WLED's orange
+is 0.03 away, pink 0.08, yellow 0.16 and green 0.35.
+
+A colour that a white light cannot show is reported once for each light in the log, and also in the
+diagnostics and the self-test (C3). For a colour light, Home Assistant does not tell which colours
+it can show, so FauxLed cannot tell either.
+
+## The pace of a light
+
+- **Ten frames a second**, each with a transition that lasts until the next command (S2). For a
+  light that takes 250 ms to answer that is 300 ms, and it gets every third frame.
+- **Busy until it answers** (S6). Hue, ZHA, Matter, Z-Wave JS and WiZ, for example, wait for the
+  answer to a request. ESPHome and MQTT only hand it over. So a command that returns within 10 ms
+  counts as answered once the light reports a state, or is given up on after a second.
+- **Trouble with one light does not reach the others** (S8). After an error, FauxLed tries again at
+  the next frame, then after pauses that grow from 1 to 30 seconds. A command may take 10 seconds. A
+  light that is unavailable gets no commands.
+- **Joining in** takes 0.75 seconds, WLED's default for a transition. The light is told everything,
+  since nobody knows what it shows (S1).
+
+## Threads and time
+
+A `Strip` belongs to one worker thread (K7). For each frame, the event loop notes which lights are
+free, has the thread draw the frame and turn it into commands, and sends them. If a frame is late,
+the next one is not hurried: the engine adds up time, not frames.
+
+After a restart, the animation goes on once Home Assistant has started, not earlier. Home Assistant
+waits at the end of its start until no command is under way, and a running animation always has
+some.
+
+## The strip as a light
+
+- It offers RGB if at least one of its lights shows colour, else a colour temperature, else only
+  brightness. RGB is what WLED's colour selectors hold, so no conversion changes what the user
+  chose.
+- While the first colour has no influence on what is shown, as in Rainbow, the strip reports the
+  mode `brightness` and no colour.
+- Choosing the effect that is already running changes nothing, because a scene does so every time.
+- FauxLed's services change what the strip shows. They never switch it on or off.
+
+## What it costs
+
+Measured on the machine of ADR 0001, in Home Assistant 2026.12.3 with the built `fauxled.zip`. Eight
+fake lamps of six kinds took 40–60 ms to answer. Rainbow at ten frames a second makes 80 commands a
+second. Processor time over 20 seconds, for all of Home Assistant:
+
+| | Share of a core |
+|---|---|
+| Strip off | 0.4 % or less |
+| Solid, which sends nothing once it is shown | 0.8–0.9 % |
+| The same number of commands without FauxLed | 4.0–4.1 % |
+| **Rainbow, without the recorder** | **5.3–5.5 %** |
+| Rainbow, recorder on, lamps excluded | 6.9 % |
+| Rainbow, recorder on | 9.0–9.8 % |
+
+- **The budget of 5 % (K5) is just missed.** FauxLed takes about 1.4 %. Of that, 0.4 % is for
+  drawing the frames and turning them into commands, and the rest for keeping time and sending. Home
+  Assistant takes the other 4 % to carry out the commands.
+- ADR 0001 expected 2.4 % together. Its fake lights answered at once, and its script did nothing but
+  send.
+- **The recorder is the bigger problem.** It stored 89 rows a second, which is about 6 GB a day. The
+  guide says how to [leave the lights out](../guide.md#keep-the-lights-out-of-the-history).
+
+## Flashing
+
+At its default speed, Blink flashes every 2.6 seconds. At full speed it reaches 1.5 flashes a
+second, and with the master speed at 2 as well the three flashes a second at which accessibility
+guidelines (WCAG 2.3.1) draw the line. Fireworks lights up single lights at random.
+
+A limit would have to know how often every effect flashes at every setting, and would take away
+values that WLED has. So the service descriptions, the README and the guide warn instead.
+
+## Left open
+
+- **Real bulbs.** Nothing in this document has been tried on real ones (Q4, T2, T4). Mesh networks
+  such as Zigbee may not carry 80 commands a second.
+- **The load.** It grows with the number of commands, so a lower frame rate would help slow servers.
+  The rate is fixed for now.
+- **Z-Wave.Me** ignores the brightness in a command that also has a colour. Its lights will be too
+  bright whenever both change.
+- **Lights that several hands control.** FauxLed does not notice if somebody else changes a light
+  while the strip is on.

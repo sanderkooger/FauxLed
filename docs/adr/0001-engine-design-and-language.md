@@ -169,7 +169,7 @@ pixels, since the bytes of a file depend on the version of Pillow.
 
 ## Left open
 
-For Phase 2:
+For Phase 2, which settled these points in [ADR 0003](0003-driving-real-lights.md):
 
 - **Darkness against S5.** Blink, Wipe and Fireworks need fixtures to go dark. S5 says that a frame
   carries colour only. The fixture mapping has to reconcile the two.

@@ -550,73 +550,73 @@
       "code": "FX_MODE_STARBURST",
       "name": "Fireworks Starburst",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_DANCING_SHADOWS",
       "name": "Dancing Shadows",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_CANDLE",
       "name": "Candle",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_BOUNCINGBALLS",
       "name": "Bouncing Balls",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_POPCORN",
       "name": "Popcorn",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_DRIP",
       "name": "Drip",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_SINELON",
       "name": "Sinelon",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_SINELON_DUAL",
       "name": "Sinelon Dual",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_SINELON_RAINBOW",
       "name": "Sinelon Rainbow",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PLASMA",
       "name": "Plasma",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PERCENT",
       "name": "Percent",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_RIPPLE_RAINBOW",
       "name": "Ripple Rainbow",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_HEARTBEAT",
@@ -628,13 +628,13 @@
       "code": "FX_MODE_PACIFICA",
       "name": "Pacifica",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_CANDLE_MULTI",
       "name": "Candle Multi",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_SUNRISE",

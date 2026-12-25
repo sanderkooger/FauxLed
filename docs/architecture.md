@@ -30,7 +30,7 @@ the core inside the integration. In a checkout, the integration uses the install
 | Palettes | `palette.py` | built |
 | Seeded randomness | `rng.py` | built |
 | Effect API and registry | `effect.py` | built |
-| Effects, one file each | `effects/` | 110 of WLED's 165 |
+| Effects, one file each | `effects/` | 124 of WLED's 165 |
 | Strip: time, crossfades, skipped targets, saved state | `engine.py` | built |
 | Lists and previews (D5) | `cli.py` | built |
 
@@ -127,4 +127,4 @@ if it is out of date or if an effect that counts as implemented does not draw it
 | Lowest and highest level, colour correction of a light (C5) | **Open.** Brightness and transitions can be calibrated. |
 | Playlists and the previous effect (H3) | **Open** |
 | Should Rainbow Runner use `cover`, like the later effects? Over a dark first colour, its block gets darker between two bulbs. | **Open.** It would change how a built effect looks. |
-| Where do effects with a memory keep it? The particle systems build on their previous frame. | **Open.** The effect API has no place for it, and the first 110 effects do without, even Fire 2012. Only Slow Transition needs one frame of the past, [ADR 0004](adr/0004-what-an-effect-knows-of-the-past.md). |
+| Where do effects with a memory keep it? The particle systems build on their previous frame. | **Open.** The effect API has no place for it, and the first 124 effects do without, even Fire 2012. Only Slow Transition and Percent need one frame of the past, [ADR 0004](adr/0004-what-an-effect-knows-of-the-past.md). |

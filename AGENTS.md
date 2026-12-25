@@ -148,7 +148,9 @@ the checks in `tools/PARSE_NOTES.md`.
      white where they meet.
    - At its default speed, an effect may not flash more than three times a second. If every pixel
      lights up by chance on its own, a few bulbs together sometimes do. `lit` in `colortwinkles.py`
-     is a timetable that prevents it.
+     is a timetable that prevents it. What is faint on a dark strip can flash on a light one: a
+     level of light of 0.5 is an eighth of white, but takes away seven eighths of it. Let something
+     faint `cover` a small part of a pixel, like the spark in `drip.py`.
 5. **Look at it**, on very short strips too:
    `uv run fauxled preview --effect "Blink" --fixtures 3 --out blink.png`.
 6. **Store its golden hash** with `uv run python tests/test_golden.py`. Only the line of your effect

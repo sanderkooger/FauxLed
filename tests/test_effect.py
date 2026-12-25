@@ -47,6 +47,10 @@ BATCHES = {
     "Sunrise", "Phased", "Twinkleup", "Noise Pal", "Sine", "Phased Noise", "Flow", "Chunchun",
     "Washing Machine", "Blends", "TV Simulator", "Dynamic Smooth", "PacMan", "Slow Transition",
     "Xmas Twinkle", "Perlin Move", "Flow Stripe", "Wavesins", "Shimmer", "Morse Code",
+    # Phase 3, the 14 that no other batch had
+    "Fireworks Starburst", "Dancing Shadows", "Candle", "Bouncing Balls", "Popcorn", "Drip",
+    "Sinelon", "Sinelon Dual", "Sinelon Rainbow", "Plasma", "Percent", "Ripple Rainbow", "Pacifica",
+    "Candle Multi",
 }
 # fmt: on
 
@@ -265,13 +269,20 @@ def test_a_first_slider_that_is_named_after_a_speed_sets_the_pace() -> None:
     assert has_speed(BY_NAME["Colortwinkles"], Settings())  # "Fade speed"
     assert not has_speed(BY_NAME["Fireworks"], Settings())  # WLED hides the slider
     assert not has_speed(BY_NAME["Spots"], Settings())  # here the first slider is called "Spread"
-    assert not has_speed(BY_NAME["Bouncing Balls"], Settings())  # and here "Gravity"
+    assert not has_speed(BY_NAME["Plasma"], Settings())  # and here "Phase"
+    assert not has_speed(BY_NAME["Fireworks Starburst"], Settings())  # and here "Chance"
     assert not has_speed(BY_NAME["Frizzles"], Settings())  # and here "X frequency", of a pattern
 
 
 def test_the_spread_of_spots_fade_is_a_speed_with_the_wrong_name() -> None:
     assert controls(BY_NAME["Spots Fade"])["speed"] == "Spread"  # if this fails, WLED renamed it
     assert has_speed(BY_NAME["Spots Fade"], Settings())
+
+
+def test_gravity_is_a_speed_where_all_that_moves_falls() -> None:
+    assert has_speed(BY_NAME["Bouncing Balls"], Settings())
+    assert has_speed(BY_NAME["Drip"], Settings())
+    assert not has_speed(BY_NAME["Fireworks 1D"], Settings())  # its rockets climb first
 
 
 @pytest.mark.parametrize("animated", [False, True])

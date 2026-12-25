@@ -88,7 +88,7 @@ def test_the_status_goes_with_the_reason() -> None:
         ("Solid", "implemented", None),
         ("Aurora", "implemented", None),
         ("Lake", "implemented", None),
-        ("Image", "planned", None),  # it needs a picture file
+        ("Image", "planned", None),  # it shows a picture file, which FauxLed cannot be given
         ("Matrix", "out_of_scope", "2d"),
         ("Gravimeter", "out_of_scope", "audio"),
         ("PS Fire 1D", "partial", "particle"),
@@ -97,6 +97,7 @@ def test_the_status_goes_with_the_reason() -> None:
         ("Copy Segment", "out_of_scope", "copy-segment"),
         ("Flow Stripe", "implemented", None),
         ("Morse Code", "implemented", None),
+        ("Candle Multi", "implemented", None),
     ],
 )
 def test_an_effect_that_was_looked_up_by_hand(name: str, status: str, reason: str | None) -> None:

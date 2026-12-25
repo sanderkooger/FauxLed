@@ -120,38 +120,50 @@ guidelines (WCAG 2.3.1) draw the line. Fireworks lights up single lights at rand
 A limit would have to know how often every effect flashes at every setting, and would take away
 values that WLED has. So the service descriptions, the README and the guide warn instead.
 
-*Added in Phase 3:* Strobe, Lightning, Heartbeat and others flash too. Tests make sure that at its
-default speed no effect passes three flashes a second, on one light or on the whole strip, at its
-lowest, usual and highest intensity, with its default palette or a plain colour, and in the
-self-test. For that, some effects are slower or calmer than in WLED: Chase Flash, Fairy, Fill Noise,
-Noise 1 to Noise 4, Bpm, Colortwinkles, Fire 2012, Meteor with five meteors or more, Phased Noise,
-Chunchun, PacMan, and the waves of brightness in Pride 2015 and Colorwaves.
+*Added in Phase 3:* Strobe, Lightning, Heartbeat and others flash too. Tests with up to eight lights
+make sure that at its default speed no effect passes three flashes a second, on one light or on the
+whole strip, at its lowest, usual and highest intensity, with its default palette or a plain colour,
+and in the self-test. Another one tries a dark colour on a light strip of twelve. To pass them, some
+effects are slower or calmer than in WLED: Chase Flash, Fairy, Fill Noise, Noise 1 to Noise 4, Bpm,
+Colortwinkles, Fire 2012, Meteor with five meteors or more, Phased Noise, Chunchun, PacMan, Bouncing
+Balls, Popcorn, Sinelon Rainbow, and the waves of brightness in Pride 2015 and Colorwaves.
 
 Random lights need more than that. If each of a few bulbs lit up when it liked, four would do so
 within a second again and again: in a simulation of Colortwinkles and Twinklecat, up to once a
 minute at the default intensity and eight times a minute at the highest. So they follow a timetable
 that leaves room for one bulb of a group in each half of a second, and a short strip is one group.
 
-The user can still pass the limit in four ways, and the guide warns of each:
+A strip can still pass the limit in five ways, and the guide warns of each:
 
-- **More speed.** 56 of the 110 effects need no master speed for that. Bpm needs only a speed of
-  about 80, Chase 2 and Chase Flash one of about 130, Phased and Phased Noise one of about 140, and
-  Twinklecat one of about 150, at its highest intensity. PacMan is at the limit with the speed that
-  it presets, 192.
+- **More speed.** 63 of the 124 effects need no master speed for that. Bpm needs only a speed of
+  about 80, Chase 2 and Chase Flash one of about 130, Bouncing Balls, Phased and Phased Noise one of
+  about 140, and Twinklecat one of about 150, at its highest intensity. Candle and Candle Multi
+  preset 96, and pass the limit from about 105. PacMan is at the limit with the speed that it
+  presets, 192.
 - **A palette with many light and dark bands** that moves past the lights. We tried the 70 palettes
-  from 3 to 72 with each effect at its default speed. Nineteen effects pass the limit with some of
+  from 3 to 72 with each effect at its default speed. Twenty-one effects pass the limit with some of
   them: Noise 2 with 17, Washing Machine with 11, Noise 3 with ten, Fire 2012 with eight, Noise 4
   with seven, Glitter with five, Chase Rainbow, Rainbow, Rainbow Runner and Colorwaves with four
-  each, Noise 1, Lake and PacMan with three each, Flow and Noise Pal with two each, and Colorloop,
-  Fill Noise, Flow Stripe and Railway with Rainbow Bands only.
+  each, Noise 1, Lake, PacMan and Plasma with three each, Flow and Noise Pal with two each, and
+  Colorloop, Fill Noise, Flow Stripe, Railway and Sinelon Rainbow with Rainbow Bands only.
+- **Many lights.** The longer the strip, the more sparks, balls and spotlights there are in
+  Fireworks 1D, Rolling Balls and Dancing Shadows, and the more of them pass a light within a
+  second. In white, at their default speed and intensity, Fireworks 1D passes the limit from 11
+  lights on, Rolling Balls from 12 and Dancing Shadows from 16, once in three to five minutes. On 20
+  lights, it is about 25 times a minute, ten times and less than once. In their default colours, it
+  is about once in two minutes, twice a minute and never in nine minutes. We found that when we
+  merged the last 14 effects and tried all 124 on 9, 10, 12, 20, 30 and 50 lights. On ten, the first
+  two did not do it in an hour.
 - **Chance.** In Rain at its highest intensity, four drops pass one of eight lights within a second
   about once in two minutes. At its default intensity we saw that twice in five hours. We never saw
-  it in twelve random effects of [the fifth batch](../parity.md#the-fifth-batch), which we simulated
-  for more than two hours each, on one to eight lights.
+  it in twelve random effects of [the fifth batch](../parity.md#the-fifth-batch) and the seven of
+  [the last 14](../parity.md#the-last-14), which we simulated for two hours or more each, on one to
+  eight lights. On 20 and on 30 lights, Glitter did it twice in two hours at its highest intensity.
+  Apart from the three above, no other random effect did it on 20 lights within 20 minutes.
 - **Pixels in step.** In Saw at an intensity of 64, and in Two Dots on six lights at 255, all edges
   pass from one bulb to the next at the same moment. In white or yellow, the light of the whole
   strip then goes up and down by an eighth of white or a little more, three to four times a second.
-  We found that when we tried all 110 effects at 17 intensities on four, six and eight lights. No
+  We found that when we tried all 124 effects at 17 intensities on four, six and eight lights. No
   other one does it.
 
 ## Left open
@@ -162,5 +174,7 @@ The user can still pass the limit in four ways, and the guide warns of each:
   The rate is fixed for now.
 - **Z-Wave.Me** ignores the brightness in a command that also has a colour. Its lights will be too
   bright whenever both change.
+- **Long strips.** Fireworks 1D, Rolling Balls and Dancing Shadows can flash too often on more than
+  ten lights. With fewer sparks, balls and spotlights there, they would stay below the limit.
 - **Lights that several hands control.** FauxLed does not notice if somebody else changes a light
   while the strip is on.

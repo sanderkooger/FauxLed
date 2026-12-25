@@ -275,14 +275,15 @@ def has_speed(entry: Effect, settings: Settings) -> bool:
     """Return whether the effect's first slider is a speed.
 
     That is "Effect speed" for most, "Repeat speed" for Dissolve and "Frequency" for Blink Rainbow.
-    Some effects use the slider for something else, such as the "Gravity" of Bouncing Balls, or hide
-    it. The "Shift" of Palette is a speed as long as its option "Animate Shift" is on. The "Spread"
-    of Spots Fade is one with a wrong label, says WLED's pull request 5341.
+    Some effects use the slider for something else, such as the "Phase" of Plasma, or hide it. The
+    "Shift" of Palette is a speed as long as its option "Animate Shift" is on. The "Spread" of Spots
+    Fade is one with a wrong label, says WLED's pull request 5341. The "Gravity" of Bouncing Balls
+    and Drip is one too, because everything that moves in them falls.
     """
     shown = controls(entry)
     label = shown.get("speed", "")
     if shown.get("check1") == f"Animate {label}":
         return settings.check1
-    if entry.code == "FX_MODE_SPOTS_FADE":
+    if entry.code in ("FX_MODE_SPOTS_FADE", "FX_MODE_BOUNCINGBALLS", "FX_MODE_DRIP"):
         return True
     return "speed" in label.lower() or label == "Frequency"

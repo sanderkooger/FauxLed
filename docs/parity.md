@@ -14,8 +14,8 @@ How far FauxLed is with each of WLED's 219 effects. Programs find the same in
 
 | Status | Reason | Effects | Names |
 |---|---|---|---|
-| `implemented` |  | 110 | Solid, Blink, Breathe, Wipe, Wipe Random, Random Colors, Sweep, Dynamic, Colorloop, Rainbow, Scan, Scan Dual, Fade, Theater, Theater Rainbow, Running, Saw, Twinkle, Dissolve, Dissolve Rnd, Sparkle Dark, Sparkle+, Strobe, Strobe Rainbow, Strobe Mega, Blink Rainbow, Android, Chase, Chase Random, Chase Rainbow, Chase Flash, Chase Flash Rnd, Rainbow Runner, Colorful, Traffic Light, Sweep Random, Chase 2, Aurora, Color Clouds, Stream, Scanner, Rain, Pride 2015, Colorwaves, Fireworks, Tetrix, Fire Flicker, Gradient, Loading, Fairy, Two Dots, Fairytwinkle, Running Dual, Chase 3, Tri Wipe, Tri Fade, Lightning, ICU, Scanner Dual, Stream 2, Oscillate, Juggle, Palette, Bpm, Fill Noise, Noise 1, Noise 2, Noise 3, Noise 4, Colortwinkles, Lake, Meteor, Railway, Ripple, Twinklefox, Twinklecat, Halloween Eyes, Solid Pattern, Solid Pattern Tri, Spots, Spots Fade, Lighthouse, Fire 2012, Fireworks 1D, Sparkle, Glitter, Solid Glitter, Multi Comet, Rolling Balls, Heartbeat, Sunrise, Phased, Twinkleup, Noise Pal, Sine, Phased Noise, Flow, Chunchun, Washing Machine, Blends, TV Simulator, Dynamic Smooth, PacMan, Slow Transition, Xmas Twinkle, Perlin Move, Flow Stripe, Wavesins, Shimmer, Morse Code |
-| `planned` |  | 15 | Image, Fireworks Starburst, Dancing Shadows, Candle, Bouncing Balls, Popcorn, Drip, Sinelon, Sinelon Dual, Sinelon Rainbow, Plasma, Percent, Ripple Rainbow, Pacifica, Candle Multi |
+| `implemented` |  | 124 | Solid, Blink, Breathe, Wipe, Wipe Random, Random Colors, Sweep, Dynamic, Colorloop, Rainbow, Scan, Scan Dual, Fade, Theater, Theater Rainbow, Running, Saw, Twinkle, Dissolve, Dissolve Rnd, Sparkle Dark, Sparkle+, Strobe, Strobe Rainbow, Strobe Mega, Blink Rainbow, Android, Chase, Chase Random, Chase Rainbow, Chase Flash, Chase Flash Rnd, Rainbow Runner, Colorful, Traffic Light, Sweep Random, Chase 2, Aurora, Color Clouds, Stream, Scanner, Rain, Pride 2015, Colorwaves, Fireworks, Tetrix, Fire Flicker, Gradient, Loading, Fairy, Two Dots, Fairytwinkle, Running Dual, Chase 3, Tri Wipe, Tri Fade, Lightning, ICU, Scanner Dual, Stream 2, Oscillate, Juggle, Palette, Bpm, Fill Noise, Noise 1, Noise 2, Noise 3, Noise 4, Colortwinkles, Lake, Meteor, Railway, Ripple, Twinklefox, Twinklecat, Halloween Eyes, Solid Pattern, Solid Pattern Tri, Spots, Spots Fade, Lighthouse, Fire 2012, Fireworks 1D, Sparkle, Glitter, Solid Glitter, Multi Comet, Rolling Balls, Fireworks Starburst, Dancing Shadows, Candle, Bouncing Balls, Popcorn, Drip, Sinelon, Sinelon Dual, Sinelon Rainbow, Plasma, Percent, Ripple Rainbow, Heartbeat, Pacifica, Candle Multi, Sunrise, Phased, Twinkleup, Noise Pal, Sine, Phased Noise, Flow, Chunchun, Washing Machine, Blends, TV Simulator, Dynamic Smooth, PacMan, Slow Transition, Xmas Twinkle, Perlin Move, Flow Stripe, Wavesins, Shimmer, Morse Code |
+| `planned` |  | 1 | Image |
 | `partial` | `particle` | 11 | PS DripDrop, PS Pinball, PS Dancing Shadows, PS Fireworks 1D, PS Sparkler, PS Hourglass, PS Spray 1D, PS 1D Balance, PS Chase, PS Starburst, PS Fire 1D |
 | `out_of_scope` | `2d` | 54 | Rotozoomer, Spaceships, Crazy Bees, Ghost Rider, Blobs, Scrolling Text, Drift Rose, Distortion Waves, GEQ, Analog Clock 2D, Noise2D, Firenoise, Squared Swirl, DNA, Matrix, Metaballs, Funky Plank, Pulser, Drift, Waverly, Sun Radiation, Colored Bursts, Julia, Game Of Life, Tartan, Polar Lights, Swirl, Lissajous, Frizzles, Plasma Ball, Hiphotic, Sindots, DNA Spiral, Black Hole, Soap, Octopus, Waving Cell, Akemi, PS Volcano, PS Fire, PS Fireworks, PS Vortex, PS Fuzzy Noise, PS Ballpit, PS Box, PS Attractor, PS Impact, PS Waterfall, PS Spray, PS GEQ 2D, PS GEQ Nova, PS Ghost Rider, PS Blobs, PS Galaxy |
 | `out_of_scope` | `audio` | 28 | Pixels, Pixelwave, Juggles, Matripix, Gravimeter, Plasmoid, Puddles, Midnoise, Noisemeter, Freqwave, Freqmatrix, Waterfall, Freqpixels, Noisefire, Puddlepeak, Noisemove, Ripple Peak, Freqmap, Gravcenter, Gravcentric, Gravfreq, DJ Light, Blurz, Rocktaves, PS GEQ 1D, PS Sonic Stream, PS Sonic Boom, PS Springy |
@@ -204,3 +204,35 @@ particle engine. What lies between the fifth batch and Sunrise was left for a ba
 Slow Transition is the first effect that cannot work out its past. The engine keeps one frame for it
 ([ADR 0004](adr/0004-what-an-effect-knows-of-the-past.md)). The other 19 need nothing but the seed
 and the time. PacMan, for example, counts the steps since the start of the game.
+
+## The last 14
+
+These lie between Rolling Balls and Sunrise in WLED's order. Heartbeat, which is among them, came
+with the second batch.
+
+| Effect | What it brings |
+|---|---|
+| Fireworks Starburst | Stars that break into fragments, and a slider for chance |
+| Dancing Shadows | Spotlights that wander over a dark strip, each at a pace of its own |
+| Candle | A flame that flickers irregularly |
+| Bouncing Balls | Gravity: balls that bounce lower and lower |
+| Popcorn | Kernels that pop at uneven times, fly up and fall back |
+| Drip | Drops that swell, fall faster and faster, and splash |
+| Sinelon | A dot that swings like a pendulum, and a trail that fades behind it |
+| Sinelon Dual | Two of them, which cross each other's trail |
+| Sinelon Rainbow | A trail that keeps the colours that the dot had on its way |
+| Plasma | Bubbles that melt together and part again, in light and colour |
+| Percent | A bar that fills up from wherever it stands |
+| Ripple Rainbow | Waves that run to both sides from where they start |
+| Pacifica | Waves that run through each other, with white crests where they meet |
+| Candle Multi | A candle for every pixel |
+
+Percent is the second effect that needs the frame of the past, after Slow Transition. The other 13
+need nothing but the seed and the time. The bounces of a ball, for example, follow from how long ago
+it was let go. "Gravity" in Bouncing Balls and Drip counts as a speed: everything that moves there
+falls.
+
+So that a few bulbs can show them, and do not flash too often, some of them are calmer or smaller
+than in WLED. There are fewer balls and kernels, the waves of Ripple Rainbow are slower, and those
+of Plasma and Pacifica are shorter. [provenance.md](provenance.md#undetermined) lists what nothing
+explained.

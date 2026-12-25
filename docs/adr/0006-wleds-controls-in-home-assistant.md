@@ -26,7 +26,8 @@ stay as they are, as in `set_speed`. The fields are called `color1` to `color3`,
   default is 16. On a scale to 255, that would be 132, and no value from WLED would mean the same
   here (P2).
 - **The first colour** can be set in two ways, with `color1` and with the colour of the light. They
-  are the same thing.
+  are the same thing. A [temperature](0010-colour-temperature.md) is a third way, for the light
+  only.
 - **`previous_effect`** is the counterpart of `next_effect`. While a
   [playlist](0007-playlists.md) plays, both go through its entries.
 - **No service for everything at once.** It would be a second way to do what six services do.

@@ -10,14 +10,16 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, fields, replace
 from typing import Any, Literal
 
-from fauxled.color import BLACK, RGB, crossfade
+from fauxled.color import BLACK, RGB, ColorTemperature, crossfade, temperature_to_rgb
 from fauxled.effect import (
+    SOLID,
     EffectSpec,
     Memory,
     Settings,
     defaults,
     from_json,
     is_color,
+    plain_white,
     recall,
     render,
     to_json,
@@ -27,7 +29,6 @@ from fauxled.palette import Wrap
 from fauxled.particles import Particle
 from fauxled.playlist import Playlist
 
-SOLID = "FX_MODE_STATIC"  # the effect a strip starts with, as in WLED
 MIN_SPEED, MAX_SPEED = 0.1, 5.0  # the limits of the master speed (P2a)
 MAX_FLOAT = sys.float_info.max  # leaves out infinity
 MAX_PARTICLE = 1e12  # the most for each of the numbers that a particle is made of
@@ -47,6 +48,7 @@ class Frame:
     """The targets of all fixtures at one moment, in the order of the strip."""
 
     targets: tuple[Target, ...]
+    white: ColorTemperature | None = None  # what all of them show, if it is plain white light
 
     @property
     def colors(self) -> tuple[RGB, ...]:
@@ -69,14 +71,17 @@ class Strip:
         seed: int = 0,
         wrap: Wrap = Wrap.IF_MOVING,
         crossfade_ms: float = 750,
+        white_apart: bool = False,
         tolerance: int = 1,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         """Start with WLED's defaults: the effect Solid in orange.
 
         ``crossfade_ms`` is how long a visible change takes; the default is WLED's, and 0 makes it a
-        cut. It is an attribute too, and a new value counts from the next change. ``tolerance`` is
-        the largest difference per colour channel that is not worth sending.
+        cut. It is an attribute too, and a new value counts from the next change. So is
+        ``white_apart``, for lights that have one mode for colours and another for plain white. They
+        cannot fade from the one to the other, so such a change is always a cut (S4). ``tolerance``
+        is the largest difference per colour channel that is not worth sending.
         """
         self.fixtures = tuple(fixtures)
         if not self.fixtures or len(set(self.fixtures)) < len(self.fixtures):
@@ -84,6 +89,7 @@ class Strip:
         self._seed = seed
         self._wrap = wrap
         self.crossfade_ms = crossfade_ms
+        self.white_apart = white_apart
         self._tolerance = tolerance
         self._clock = clock
 
@@ -106,7 +112,9 @@ class Strip:
         self._last_tick: float | None = None
         self._fade_left_ms = 0.0
         self._shown: tuple[RGB, ...] | None = None
+        self._mired: float | None = None  # what is shown, as long as it is plain white light
         self._sent: dict[str, RGB] = {}
+        self._sent_white: ColorTemperature | None = None  # the temperature of the last frame
 
     # --- what it shows ----------------------------------------------------------------------------
 
@@ -242,18 +250,34 @@ class Strip:
             elapsed_ms = self._play_on(self._playlist, elapsed_ms)
         self._pass(elapsed_ms)
 
-        colors = self._draw()
-        if self._shown is None or elapsed_ms >= self._fade_left_ms:
+        colors, white = self._draw(), plain_white(self.effect, self._settings.color1)
+        cut = self.white_apart and (white is None) != (self._mired is None)
+        if self._shown is None or cut or elapsed_ms >= self._fade_left_ms:
             self._fade_left_ms = 0.0
+            self._mired = white and white.mired
         else:
             # The effect moves on during a crossfade, so each frame goes from what is shown now
             # towards what the effect wants now, for the part of the remaining time that passed.
             part = elapsed_ms / self._fade_left_ms
-            pairs = zip(self._shown, colors, strict=True)
-            colors = tuple(crossfade(shown, wanted, part) for shown, wanted in pairs)
             self._fade_left_ms -= elapsed_ms
+            if white is None or self._mired is None:
+                # Colours all the way, also to plain white light. For a light that has only whites,
+                # they are whites too, and in the end it is told the very temperature.
+                pairs = zip(self._shown, colors, strict=True)
+                colors = tuple(crossfade(shown, wanted, part) for shown, wanted in pairs)
+                white = self._mired = None
+            else:
+                # From white to white. Lights count in whole mireds, so each frame has a whole one,
+                # and what is left over counts for the next frame.
+                self._mired += (white.mired - self._mired) * part
+                white = ColorTemperature.from_mired(max(round(self._mired), 1))
+                colors = (temperature_to_rgb(white).color,) * len(colors)
         self._shown = colors
-        return Frame(tuple(map(self._target, self.fixtures, colors)))
+        if white != self._sent_white:
+            # Every light has to be told, even if its colour is still the same.
+            self._sent_white = white
+            self._sent.clear()
+        return Frame(tuple(map(self._target, self.fixtures, colors)), white)
 
     def _pass(self, elapsed_ms: float) -> None:
         """Let time pass for the effect and its particles."""

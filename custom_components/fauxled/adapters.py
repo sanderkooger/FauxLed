@@ -30,7 +30,7 @@ from homeassistant.components.light.const import (
     LightEntityFeature,
 )
 from homeassistant.const import ATTR_SUPPORTED_FEATURES, SERVICE_TURN_OFF, SERVICE_TURN_ON
-from homeassistant.util.color import color_rgb_to_rgbww
+from homeassistant.util.color import color_rgb_to_rgbww, color_temperature_to_rgbww
 
 from fauxled.color import (
     RGB,
@@ -50,6 +50,9 @@ from fauxled.color import (
 COLOR_MODES = (ColorMode.RGBWW, ColorMode.RGBW, ColorMode.RGB, ColorMode.XY, ColorMode.HS)
 # The modes FauxLed can drive. A light that can only be on or off cannot be a pixel.
 DRIVEN_MODES = (*COLOR_MODES, ColorMode.COLOR_TEMP, ColorMode.BRIGHTNESS)
+# The modes for plain white light, best first: a light that can be told the temperature knows its
+# own LEDs. Nobody knows which white that of an rgbw light is.
+WHITE_MODES = (ColorMode.COLOR_TEMP, ColorMode.RGBWW)
 
 # The attributes of a light that tell what it can do.
 ABILITIES = (
@@ -65,6 +68,8 @@ _TOLERANCE = 1
 # a shade of white, and from _FAR on as a colour of which a white light can show nothing. WLED's
 # orange is 0.03 away, pink 0.08, yellow 0.16 and green 0.35.
 _NEAR, _FAR = 0.04, 0.2
+# Whites that are no more mireds apart than this look the same.
+_SAME = 5
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,16 +77,27 @@ class Capabilities:
     """What a light can do, as its attributes tell (C2)."""
 
     mode: ColorMode | None  # the mode FauxLed drives it in; None if it can only be on or off
+    white: ColorMode | None  # the mode for plain white light, if it has whites of a temperature
     transition: bool  # it can change over a while by itself
     min_kelvin: int
     max_kelvin: int
+
+    @property
+    def white_apart(self) -> bool:
+        """Whether the light makes plain white light in another way than colours (S4)."""
+        return self.white is not None and self.mode in COLOR_MODES
 
     @classmethod
     def probe(cls, attributes: Mapping[str, Any]) -> Self:
         """Read the capabilities from the attributes of a light's state."""
         modes, features, min_kelvin, max_kelvin = map(attributes.get, ABILITIES)
+
+        def best(known: tuple[ColorMode, ...]) -> ColorMode | None:
+            return next((mode for mode in known if mode in (modes or ())), None)
+
         return cls(
-            mode=next((mode for mode in DRIVEN_MODES if mode in (modes or ())), None),
+            mode=best(DRIVEN_MODES),
+            white=best(WHITE_MODES),
             transition=bool((features or 0) & LightEntityFeature.TRANSITION),
             min_kelvin=min_kelvin or DEFAULT_MIN_KELVIN,
             max_kelvin=max_kelvin or DEFAULT_MAX_KELVIN,
@@ -125,17 +141,27 @@ class Adapter:
     def forget(self) -> None:
         """Assume nothing about the light, so that the next command tells it everything."""
         self._full: RGB | None = None  # the last colour, at full value
+        self._white: ColorTemperature | None = None  # and its temperature, if that was asked for
         self._look = _Look({}, 0, False)
         self._told: dict[str, Any] = {}
         self._off = False
 
-    def command(self, color: RGB, level: float, transition: float) -> Command | None:
+    def command(
+        self,
+        color: RGB,
+        level: float,
+        transition: float,
+        white: ColorTemperature | None = None,
+    ) -> Command | None:
         """Return what to tell the light to show a colour, or None if it already does.
 
         ``level`` is the master level of the strip, 0-1, and ``transition`` is in seconds. The
         colour is always sent at its full value, and how dark it is goes into the brightness. Each
         of the two is left out while it stays the same, so a frame that changes only the colour does
         not touch the brightness (S5).
+
+        ``white`` is the temperature of the colour if the strip is plain white light. Then the light
+        shows it with its white LEDs, if it has some that can (ADR 0010).
         """
         value = max(color)
         if value == 0:
@@ -147,12 +173,17 @@ class Adapter:
 
         # A dark colour is made of small whole numbers and gives only a rough idea of its hue. The
         # colour stays while it explains the target as well as whole numbers can.
-        if self._full is None or any(
-            abs(full * value / 255 - channel) > _TOLERANCE
-            for full, channel in zip(self._full, color, strict=True)
+        if (
+            self._full is None
+            or white != self._white
+            or any(
+                abs(full * value / 255 - channel) > _TOLERANCE
+                for full, channel in zip(self._full, color, strict=True)
+            )
         ):
             self._full = RGB(*(round(channel * 255 / value) for channel in color))
-            self._look = _translate(self._full, self._capabilities)
+            self._white = white
+            self._look = _translate(self._full, white, self._capabilities)
             self.clipped |= self._look.clipped
 
         share = value / 255 * self._look.level * level * self._share
@@ -167,8 +198,10 @@ class Adapter:
         return {**data, ATTR_TRANSITION: round(transition, 3)} if self.fades else data
 
 
-def _translate(color: RGB, light: Capabilities) -> _Look:
-    """Put a full colour in the terms of the light."""
+def _translate(color: RGB, white: ColorTemperature | None, light: Capabilities) -> _Look:
+    """Put a full colour in the terms of the light, or plain white light of a temperature."""
+    if white is not None and light.white is not None:
+        return _by_temperature(white, light)
     match light.mode:
         case ColorMode.RGB:
             return _Look({ATTR_RGB_COLOR: tuple(color)}, 1, False)
@@ -181,9 +214,25 @@ def _translate(color: RGB, light: Capabilities) -> _Look:
             return _Look({ATTR_XY_COLOR: _rounded(rgb_to_xy(color), 4)}, 1, False)
         case ColorMode.HS:
             return _Look({ATTR_HS_COLOR: _rounded(rgb_to_hs(color), 2)}, 1, False)
+        case ColorMode.BRIGHTNESS if white is not None:
+            return _Look({}, 1, False)  # it has only one white, and that is what was asked for
     kelvin, level, clipped = _white(color, light)
     data = {ATTR_COLOR_TEMP_KELVIN: kelvin} if light.mode == ColorMode.COLOR_TEMP else {}
     return _Look(data, level, clipped)
+
+
+def _by_temperature(white: ColorTemperature, light: Capabilities) -> _Look:
+    """Put plain white light in the terms of a light that has whites of a temperature."""
+    low, high = light.min_kelvin, light.max_kelvin
+    nearest = ColorTemperature(min(max(white.kelvin, low), high))
+    clipped = abs(nearest.mired - white.mired) > _SAME
+    if light.white == ColorMode.COLOR_TEMP:
+        return _Look({ATTR_COLOR_TEMP_KELVIN: nearest.kelvin}, 1, clipped)
+    # Home Assistant shares the light of one LED between the two kinds of white, so white would be
+    # darker than any colour. Here the brighter kind is at full, as the brightest channel always is.
+    *_, cold, warm = color_temperature_to_rgbww(nearest.kelvin, 255, low, high)
+    cold, warm = (round(255 * share / max(cold, warm)) for share in (cold, warm))
+    return _Look({ATTR_RGBWW_COLOR: (0, 0, 0, cold, warm)}, 1, clipped)
 
 
 def _rounded(values: tuple[float, ...], digits: int) -> tuple[float, ...]:

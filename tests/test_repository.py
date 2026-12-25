@@ -140,6 +140,7 @@ DOCUMENTS = {
         "1.0.0",
         "Left open",
     ),
+    "docs/adr/0010-colour-temperature.md": ("S4", "S5", "`color_temp`", "mireds", "Left open"),
     "tools/PARSE_NOTES.md": ("219", "Flow Stripe", "Undetermined"),
 }
 

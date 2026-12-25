@@ -12,7 +12,15 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from fauxled.color import BLACK, RGB, WHITE, rgb_to_hsv, rgb_to_oklab
+from fauxled.color import (
+    BLACK,
+    RGB,
+    WHITE,
+    ColorTemperature,
+    rgb_to_hsv,
+    rgb_to_oklab,
+    temperature_to_rgb,
+)
 from fauxled.effect import Settings
 from fauxled.effects import EFFECTS
 from fauxled.engine import Frame, Strip, Target
@@ -484,6 +492,217 @@ def test_the_particles_find_their_way_on_a_strip_of_another_length(name: str, le
     assert len({new.advance(500).colors for _ in range(40)}) > 1 or length == 1
 
 
+# --- plain white light ----------------------------------------------------------------------------
+
+
+WARM, COLD = ColorTemperature(2700), ColorTemperature(6000)
+
+
+def turn_white(changed: Strip, white: ColorTemperature) -> None:
+    changed.settings = replace(changed.settings, color1=white)
+
+
+def shown(white: ColorTemperature, length: int = 8) -> tuple[RGB, ...]:
+    return (temperature_to_rgb(white).color,) * length
+
+
+def test_a_strip_is_plain_white_with_solid_and_a_temperature() -> None:
+    white = strip()
+    assert white.advance(0).white is None  # orange
+
+    turn_white(white, WARM)
+    frame = white.advance(750)
+
+    assert (frame.white, frame.colors) == (WARM, shown(WARM))
+
+
+@pytest.mark.parametrize("name", sorted(CODES.keys() - {"Solid"}))
+def test_no_other_effect_is_plain_white(name: str) -> None:
+    moving = strip(name)
+    turn_white(moving, WARM)
+    moving.advance(0)
+
+    # It may show that very colour, but a light would have to go back and forth between its modes.
+    assert {moving.advance(250).white for _ in range(8)} == {None}
+
+
+@pytest.mark.parametrize("name", ["Solid", "Rainbow"])
+def test_lights_with_a_mode_for_white_change_to_it_and_back_at_once(name: str) -> None:
+    cut = strip(name, crossfade_ms=5000, white_apart=True)
+    cut.advance(0)
+
+    # There is no fade between a state of colour and one of colour temperature (S4).
+    cut.select(CODES["Solid"])
+    turn_white(cut, COLD)
+    frame = cut.advance(100)
+    assert (frame.white, frame.colors) == (COLD, shown(COLD))
+
+    cut.select(CODES[name])
+    cut.settings = replace(cut.settings, color1=BLUE)
+    twin = strip(name)
+    twin.settings = cut.settings
+    frame = cut.advance(100)
+    assert (frame.white, frame.colors) == (None, twin.advance(100).colors)
+
+    # All other changes still fade.
+    cut.settings = replace(cut.settings, color1=RGB(255, 0, 0), palette=2)
+    assert largest_step([frame, *(cut.advance(100) for _ in range(50))]) < 0.1
+
+
+def test_white_comes_at_once_whatever_was_set_on_the_way_to_it() -> None:
+    cut = strip("Rainbow", white_apart=True)
+    turn_white(cut, WARM)  # Rainbow does not show it
+    cut.advance(0)
+
+    cut.select(CODES["Solid"])
+    turn_white(cut, COLD)
+    assert cut.advance(100).white == COLD
+
+    # And white stays white, although there was an effect in between that nobody has seen.
+    cut.select(CODES["Rainbow"])
+    cut.select(CODES["Solid"])
+    turn_white(cut, WARM)
+    whites = [cut.advance(100).white for _ in range(8)]
+    assert None not in whites
+    assert whites[0] not in (COLD, WARM)
+    assert whites[-1] == WARM
+
+
+def test_a_change_of_mode_also_ends_a_fade_that_is_under_way() -> None:
+    cut = strip(crossfade_ms=5000, white_apart=True)
+    cut.advance(0)
+    cut.settings = replace(cut.settings, color1=shown(WARM)[0])
+    cut.advance(100)
+
+    turn_white(cut, WARM)  # which looks like the colour that it was fading to
+
+    frame = cut.advance(100)
+    assert (frame.white, frame.colors) == (WARM, shown(WARM))
+
+
+def test_a_fade_from_a_colour_to_white_ends_in_white() -> None:
+    fading = strip()  # of lights that have no other mode for it
+    fading.advance(0)
+    turn_white(fading, COLD)
+
+    frames = [fading.advance(150) for _ in range(6)]
+
+    assert [frame.white for frame in frames] == [None] * 4 + [COLD] * 2
+    assert largest_step(frames) < 0.1
+    assert len(frames[4].changed) == 8
+    assert not frames[5].changed
+
+
+def test_a_fade_from_white_to_a_colour_leaves_white_at_once() -> None:
+    fading = strip()
+    turn_white(fading, WARM)
+    fading.advance(0)
+    fading.settings = replace(fading.settings, color1=BLUE)
+
+    frames = [fading.advance(150) for _ in range(5)]
+
+    assert [frame.white for frame in frames] == [None] * 5
+    assert frames[-1].colors == (BLUE,) * 8
+
+
+def test_a_fade_from_white_to_white_stays_white() -> None:
+    fading = strip()
+    turn_white(fading, WARM)
+    fading.advance(0)
+    turn_white(fading, COLD)
+
+    frames = [fading.advance(150) for _ in range(5)]
+
+    whites = [frame.white for frame in frames]
+    assert whites[-1] == COLD
+    mireds = [white.mired for white in whites if white is not None]
+    assert len(mireds) == 5
+    # In equal steps on the scale on which equal steps look equal.
+    whole = WARM.mired - COLD.mired
+    assert [WARM.mired - mired for mired in mireds] == pytest.approx(
+        [whole * step / 5 for step in range(1, 6)], abs=1
+    )
+    assert [frame.colors for frame in frames] == [shown(white) for white in whites if white]
+
+
+def test_a_slow_fade_between_whites_skips_what_nobody_can_see() -> None:
+    fading = strip(crossfade_ms=600_000)
+    turn_white(fading, WARM)
+    fading.advance(0)
+    turn_white(fading, ColorTemperature(3000))  # 37 mireds away
+
+    frames = [fading.advance(100) for _ in range(6000)]
+
+    assert 37 <= sum(bool(frame.changed) for frame in frames) <= 39
+    assert frames[-1].white == ColorTemperature(3000)
+    # Steps that are too small to see add up. They are not made up for at the end.
+    half = frames[3000].white
+    assert half is not None
+    assert half.mired == pytest.approx((WARM.mired + 1e6 / 3000) / 2, abs=1)
+
+
+@pytest.mark.parametrize("kelvin", [2701, 2702, 2720])
+def test_the_chosen_temperature_arrives_however_close_it_was(kelvin: int) -> None:
+    fading = strip()
+    turn_white(fading, WARM)
+    fading.advance(0)
+
+    turn_white(fading, ColorTemperature(kelvin))
+    frames = [frame for _ in range(8) if (frame := fading.advance(100)).changed]
+
+    assert frames[-1].white == ColorTemperature(kelvin)
+
+
+def test_a_white_and_a_colour_that_look_the_same_are_not_the_same() -> None:
+    white = strip()
+    turn_white(white, WARM)
+    white.advance(0)
+
+    white.settings = replace(white.settings, color1=shown(WARM)[0])
+    frame = white.advance(100)
+
+    assert (frame.white, frame.colors) == (None, shown(WARM))
+    assert len(frame.changed) == 8
+
+
+def test_a_white_first_colour_waits_for_solid() -> None:
+    white = strip("Breathe")
+    turn_white(white, WARM)
+    assert white.advance(0).white is None
+
+    white.select(CODES["Solid"])
+    white.advance(0)
+
+    assert white.advance(750).white == WARM
+
+
+def test_a_plain_white_target_that_did_not_arrive_is_sent_again() -> None:
+    white = strip()
+    turn_white(white, WARM)
+    white.advance(0)
+    assert not white.advance(100).changed
+
+    white.resend("light.3")
+
+    frame = white.advance(100)
+    assert [target.fixture for target in frame.changed] == ["light.3"]
+    assert frame.white == WARM
+
+
+def test_plain_white_goes_on_after_a_restart() -> None:
+    old = strip()
+    turn_white(old, WARM)
+    old.advance(0)
+    state = json.loads(json.dumps(old.snapshot()))
+
+    new = Strip(old.fixtures)
+    new.restore(state)
+
+    assert state["color1"] == {"kelvin": 2700}
+    assert new.settings == old.settings
+    assert new.advance(0).white == WARM
+
+
 # --- saved state ----------------------------------------------------------------------------------
 
 
@@ -512,7 +731,7 @@ SETTINGS = st.builds(
     custom3=st.integers(0, 31),
     check3=st.booleans(),
     palette=st.integers(0, 72),
-    color1=COLOR,
+    color1=COLOR | st.builds(ColorTemperature, st.integers(1000, 15000)),
     color2=COLOR,
 )
 
@@ -565,6 +784,10 @@ def test_what_a_saved_state_does_not_mention_starts_afresh() -> None:
         {"color1": [1, 2]},
         {"color1": "red"},
         {"color1": 5},
+        {"color1": {"kelvin": 0}},
+        {"color1": {"kelvin": "warm"}},
+        {"color1": {}},
+        {"color2": {"kelvin": 2700}},
         {"master_speed": 9},
         {"master_speed": "fast"},
         {"effect_ms": -1},

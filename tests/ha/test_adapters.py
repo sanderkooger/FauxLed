@@ -5,7 +5,7 @@ from itertools import pairwise
 from typing import Any
 
 import pytest
-from homeassistant.util.color import color_rgbww_to_rgb
+from homeassistant.util.color import color_rgbww_to_rgb, rgbww_to_color_temperature
 
 from custom_components.fauxled.adapters import Adapter, Calibration, Capabilities
 from fauxled.color import (
@@ -75,8 +75,8 @@ def rainbow(saturation: float) -> list[RGB]:
         (["onoff"], None),
         (["unknown"], None),
         ([], None),
-        # A light that can show colour is never driven by temperature, so it never has to cross from
-        # the one state to the other (S4).
+        # An effect never drives a light that can show colour by temperature, so the light never has
+        # to cross from the one state to the other (S4).
         (["color_temp", "xy"], "xy"),
         (["color_temp", "hs", "xy"], "xy"),
         (["rgb", "color_temp", "rgbw"], "rgbw"),
@@ -86,6 +86,27 @@ def rainbow(saturation: float) -> list[RGB]:
 )
 def test_the_best_mode_of_a_light_is_used(modes: list[str], driven_as: str | None) -> None:
     assert probe(*modes).mode == driven_as
+
+
+@pytest.mark.parametrize(
+    ("modes", "white", "apart"),
+    [
+        (["color_temp"], "color_temp", False),
+        (["color_temp", "xy"], "color_temp", True),
+        (["rgbww", "color_temp"], "color_temp", True),
+        (["rgbww"], "rgbww", True),  # one mode, but other LEDs
+        (["rgbw"], None, False),  # it has a white LED, but nobody knows of which temperature
+        (["rgb"], None, False),
+        (["brightness"], None, False),
+        ([], None, False),
+    ],
+)
+def test_the_probe_knows_who_has_whites_of_a_temperature(
+    modes: list[str], white: str | None, apart: bool
+) -> None:
+    light = probe(*modes)
+
+    assert (light.white, light.white_apart) == (white, apart)
 
 
 def test_the_probe_reads_transitions_and_temperatures() -> None:
@@ -230,6 +251,88 @@ def test_a_colour_light_never_reports_clipping(mode: str) -> None:
         sent(light, color)
 
     assert not light.clipped
+
+
+# --- plain white light (ADR 0010) -----------------------------------------------------------------
+
+
+def white(light: Adapter, kelvin: int, level: float = 1) -> dict[str, Any]:
+    """Return the data of the command for plain white light; empty if there is nothing to send."""
+    temperature = ColorTemperature(kelvin)
+    command = light.command(temperature_to_rgb(temperature).color, level, 0.1, temperature)
+    return {} if command is None else dict(command.data)
+
+
+@pytest.mark.parametrize(
+    ("modes", "expected"),
+    [
+        (["color_temp"], {"color_temp_kelvin": 3000}),
+        (["color_temp", "xy"], {"color_temp_kelvin": 3000}),
+        (["hs", "color_temp"], {"color_temp_kelvin": 3000}),
+        (["color_temp", "rgbw"], {"color_temp_kelvin": 3000}),
+        (["rgbww", "color_temp"], {"color_temp_kelvin": 3000}),
+        (["rgbww"], {"rgbww_color": (0, 0, 0, 238, 255)}),
+        # The others have no white of a temperature, and mix it as the colour that it is.
+        (["rgbw"], {"rgbw_color": (255, 131, 0, 190)}),
+        (["rgb"], {"rgb_color": (255, 184, 109)}),
+        (["hs"], {"hs_color": (30.82, 57.25)}),
+        (["xy"], {"xy_color": (0.4894, 0.3918)}),
+        (["brightness"], {}),
+    ],
+)
+def test_plain_white_in_the_terms_of_each_light(modes: list[str], expected: dict[str, Any]) -> None:
+    light = adapter(*modes)
+
+    assert white(light, 3000) == {**expected, "brightness": 255, "transition": 0.1}
+    assert not light.clipped
+
+
+@pytest.mark.parametrize("kelvin", [2000, 2700, 3287, 4500, 6535])
+def test_rgbww_lights_mix_a_temperature_from_their_two_whites(kelvin: int) -> None:
+    channels = white(adapter("rgbww"), kelvin)["rgbww_color"]
+
+    assert channels[:3] == (0, 0, 0)
+    assert max(channels) == 255  # as in every other colour, so that a fade ends without a jump
+    assert rgbww_to_color_temperature(channels, 2000, 6535)[0] == pytest.approx(kelvin, rel=0.01)
+
+
+@pytest.mark.parametrize("kelvin", [1000, 2700, 10_000])
+def test_a_dimmable_light_shows_every_plain_white_at_full_level(kelvin: int) -> None:
+    light = adapter("brightness")
+
+    assert white(light, kelvin, level=0.5) == {"brightness": 128, "transition": 0.1}
+    assert not light.clipped
+
+
+def test_plain_white_and_colours_take_turns() -> None:
+    light = adapter("xy", "color_temp")
+    warm = temperature_to_rgb(ColorTemperature(3000)).color
+
+    assert sent(light, warm).keys() == {"xy_color", "brightness", "transition"}
+    # The very same colour is told again, because it is made in another way.
+    assert white(light, 3000) == {"color_temp_kelvin": 3000, "transition": 0.1}
+    assert white(light, 3000) == {}
+    assert white(light, 4000) == {"color_temp_kelvin": 4000, "transition": 0.1}
+    assert sent(light, warm).keys() == {"xy_color", "transition"}
+
+
+def test_the_level_of_plain_white_goes_into_the_brightness_only() -> None:
+    light = adapter("xy", "color_temp", calibration=Calibration(brightness=50))
+
+    assert white(light, 3000, level=0.5)["brightness"] == 64
+    assert white(light, 3000, level=0.2) == {"brightness": 26, "transition": 0.1}
+
+
+@pytest.mark.parametrize("modes", [["color_temp"], ["color_temp", "xy"], ["rgbww", "color_temp"]])
+def test_a_white_out_of_range_is_the_nearest_one_and_no_secret(modes: list[str]) -> None:
+    light = adapter(*modes, min_color_temp_kelvin=2700, max_color_temp_kelvin=5000)
+
+    # Lights count in whole mireds, so limits that differ by a few kelvins are the same.
+    assert white(light, 2690)["color_temp_kelvin"] == 2700
+    assert not light.clipped
+
+    assert white(light, 6500)["color_temp_kelvin"] == 5000
+    assert light.clipped
 
 
 # --- light and dark -------------------------------------------------------------------------------

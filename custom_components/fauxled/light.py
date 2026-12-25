@@ -21,7 +21,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoredExtraData, RestoreEntity
 
 from fauxled.color import RGB, ColorTemperature, rgb_to_temperature, temperature_to_rgb
-from fauxled.effect import controls
+from fauxled.effect import SOLID, controls, from_json, plain_white
 from fauxled.effects import EFFECTS
 from fauxled.engine import Strip
 from fauxled.playlist import Entry, Playlist
@@ -46,10 +46,14 @@ async def async_setup_entry(
 class StripLight(LightEntity, RestoreEntity):
     """A strip that can be used like any other light.
 
-    What it advertises is honest about the lights behind it: colour if at least one of them can show
-    colour, else colour temperature, else brightness. Colour means RGB, because that is what WLED's
-    colour selectors hold, so no conversion can change what the user chose. While the colour has no
-    influence on what is shown, the strip says that only its brightness can be adjusted.
+    What it advertises is honest about the lights behind it: colour if one of them can show colour,
+    colour temperature if one of them has whites of a temperature, and only brightness if none of
+    them has either. Colour means RGB, because that is what WLED's colour selectors hold, so no
+    conversion can change what the user chose. While the colour has no influence on what is shown,
+    the strip says that only its brightness can be adjusted.
+
+    With both, a temperature stands for plain white light: the effect Solid in that white. It is the
+    only look that is reported as a temperature (ADR 0010).
     """
 
     _attr_has_entity_name = True
@@ -97,39 +101,45 @@ class StripLight(LightEntity, RestoreEntity):
         """Bring the state up to date with the strip."""
         runtime, look = self._runtime, self._runtime.look
         capabilities = [f.capabilities for f in runtime.fixtures if f.capabilities is not None]
-        whites = [c for c in capabilities if c.mode == ColorMode.COLOR_TEMP]
-        if any(c.mode in COLOR_MODES for c in capabilities):
-            mode = ColorMode.RGB
-        elif whites:
-            mode = ColorMode.COLOR_TEMP
+        modes = {ColorMode.RGB} if any(c.mode in COLOR_MODES for c in capabilities) else set()
+        if whites := [c for c in capabilities if c.white is not None]:
+            modes.add(ColorMode.COLOR_TEMP)
             self._attr_min_color_temp_kelvin = min(c.min_kelvin for c in whites)
             self._attr_max_color_temp_kelvin = max(c.max_kelvin for c in whites)
-        else:
-            mode = ColorMode.BRIGHTNESS
 
         spec = EFFECTS[look["effect"]]
         palette = PALETTE_NAMES[look["palette"]]
         shown = {
             name: label for name, label in controls(spec.meta).items() if name not in spec.idle
         }
-        colorful = "color1" in shown or palette.startswith("* Color")
-        red, green, blue = look["color1"]
+        first: RGB | ColorTemperature = from_json(look["color1"])
+        if isinstance(first, ColorTemperature):
+            color, kelvin = temperature_to_rgb(first).color, first.kelvin
+        else:
+            color, kelvin = first, rgb_to_temperature(first).color.kelvin
+        plain = plain_white(look["effect"], first) is not None
+        if "color1" not in shown and not palette.startswith("* Color"):
+            mode = ColorMode.BRIGHTNESS
+        elif whites and (plain or ColorMode.RGB not in modes):
+            mode = ColorMode.COLOR_TEMP
+        else:
+            mode = ColorMode.RGB if ColorMode.RGB in modes else ColorMode.BRIGHTNESS
         playlist = look["playlist"]
 
         self._attr_available = any(fixture.ready for fixture in runtime.fixtures)
         self._attr_is_on = runtime.on
-        self._attr_supported_color_modes = {mode}
-        self._attr_color_mode = mode if colorful else ColorMode.BRIGHTNESS
+        self._attr_supported_color_modes = modes or {ColorMode.BRIGHTNESS}
+        self._attr_color_mode = mode
         self._attr_brightness = runtime.brightness
-        self._attr_rgb_color = (red, green, blue)
-        self._attr_color_temp_kelvin = rgb_to_temperature(RGB(red, green, blue)).color.kelvin
+        self._attr_rgb_color = color
+        self._attr_color_temp_kelvin = self._in_range(kelvin) if whites else None
         self._attr_effect = spec.meta.name
         self._attr_extra_state_attributes = {
             "speed": look["speed"],
             "master_speed": look["master_speed"],
             "intensity": look["intensity"],
             "palette": palette,
-            "colors": [look["color1"], look["color2"], look["color3"]],
+            "colors": [list(color), look["color2"], look["color3"]],
             **{name: look[name] for name in ("custom1", "custom2", "custom3")},
             **{name: look[name] for name in ("check1", "check2", "check3")},
             "controls": shown,
@@ -138,23 +148,32 @@ class StripLight(LightEntity, RestoreEntity):
             "palette_list": PALETTE_NAMES,
         }
 
+    def _in_range(self, kelvin: int) -> int:
+        """Return the nearest temperature that one of the lights can show."""
+        return min(max(kelvin, self.min_color_temp_kelvin), self.max_color_temp_kelvin)
+
     # --- on and off -------------------------------------------------------------------------------
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Switch the strip on, or change it while it is on."""
         fade: float | None = kwargs.get(ATTR_TRANSITION)
         effect: str | None = kwargs.get(ATTR_EFFECT)
-        runs = self._runtime.on
-        select = None if effect is None else _selection(_effect_code(effect), restart=not runs)
+        code = None if effect is None else _effect_code(effect)
         color: tuple[int, int, int] | None = kwargs.get(ATTR_RGB_COLOR)
+        first: RGB | ColorTemperature | None = None if color is None else RGB(*color)
         if (kelvin := kwargs.get(ATTR_COLOR_TEMP_KELVIN)) is not None:
-            color = temperature_to_rgb(ColorTemperature(kelvin)).color
+            first = ColorTemperature(self._in_range(kelvin))
+            # Next to colours, a temperature by itself means plain white light. Lights that have
+            # only whites have no other colour for an effect, so there it goes on in the new one.
+            if code is None and ColorMode.RGB in (self.supported_color_modes or ()):
+                code = SOLID
+        select = None if code is None else _selection(code, restart=not self._runtime.on)
 
         def change(strip: Strip) -> None:
             if select is not None:
                 select(strip)
-            if color is not None:
-                strip.settings = replace(strip.settings, color1=RGB(*color))
+            if first is not None:
+                strip.settings = replace(strip.settings, color1=first)
 
         await self._runtime.async_change(change, fade)
         self._runtime.async_turn_on(kwargs.get(ATTR_BRIGHTNESS), fade)

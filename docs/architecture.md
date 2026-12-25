@@ -1,6 +1,6 @@
 # Architecture
 
-How FauxLed is built. The reasons and the measurements are in nine decision records:
+How FauxLed is built. The reasons and the measurements are in ten decision records:
 [ADR 0001](adr/0001-engine-design-and-language.md) about the engine,
 [ADR 0002](adr/0002-shipping-the-core.md) about packaging,
 [ADR 0003](adr/0003-driving-real-lights.md) about driving lights,
@@ -8,8 +8,9 @@ How FauxLed is built. The reasons and the measurements are in nine decision reco
 [ADR 0005](adr/0005-particles-and-their-memory.md) about particles and their memory,
 [ADR 0006](adr/0006-wleds-controls-in-home-assistant.md) about WLED's controls in Home Assistant,
 [ADR 0007](adr/0007-playlists.md) about playlists,
-[ADR 0008](adr/0008-frame-rate-and-load.md) about the frame rate and what a strip costs, and
-[ADR 0009](adr/0009-releases-from-commit-messages.md) about releases.
+[ADR 0008](adr/0008-frame-rate-and-load.md) about the frame rate and what a strip costs,
+[ADR 0009](adr/0009-releases-from-commit-messages.md) about releases, and
+[ADR 0010](adr/0010-colour-temperature.md) about colour temperature and the order of the effects.
 Codes such as R2 refer to [requirements.md](requirements.md), the specification.
 
 ## Two packages, one direction
@@ -84,9 +85,13 @@ that passed on a monotonic clock:
    particles are, and what the strip showed before the last change of its look
    ([ADR 0004](adr/0004-what-an-effect-knows-of-the-past.md)).
 5. **Crossfade.** After a change that shows, move part of the way from the colours shown now to the
-   new ones, without passing through white (S4).
+   new ones, without passing through white (S4). Plain white light, Solid in a white that was chosen
+   by its temperature, fades to another white on the scale of temperatures. If the lights have a
+   mode of their own for it, the change between it and colours is a cut
+   ([ADR 0010](adr/0010-colour-temperature.md)).
 6. **Targets.** Return a `Frame` with a target for each fixture, marked as changed if it differs
-   enough from what was last sent (S7).
+   enough from what was last sent (S7). If the strip is plain white light, the frame has its
+   temperature too, for the lights that can be told one.
 
 ```text
 effect ─► palette ─► strip colour ─► crossfade ─► target │ ─► fixture mapping ─► light service call
@@ -144,7 +149,8 @@ if it is out of date or if an effect that counts as implemented does not draw it
 | Which colours can a colour light not show (C3)? | **Undetermined.** Home Assistant does not say. Clipping is only reported for white lights. |
 | Controls without a service: colours 2 and 3, custom sliders, checkboxes (P2, H3) | **Settled** in Phase 4. Each has a service and an attribute, [ADR 0006](adr/0006-wleds-controls-in-home-assistant.md). |
 | Entities for speed, intensity and palette (H2) | **Settled** in Phase 4: three sliders and a list, [ADR 0006](adr/0006-wleds-controls-in-home-assistant.md) |
-| Scenes (H5) | **Partly.** Home Assistant brings back effect, brightness and the first colour, and an integration cannot add to that. Since Phase 4, a scene can have the speeds, the intensity and the palette in it as well, as entities of their own. |
+| Colour and colour temperature on one strip (H2) | **Settled** in Phase 4. A temperature is plain white light, [ADR 0010](adr/0010-colour-temperature.md). |
+| Scenes (H5) | **Partly.** Home Assistant brings back effect, brightness and the first colour or its temperature, and an integration cannot add to that. Since Phase 4, a scene can have the speeds, the intensity and the palette in it as well, as entities of their own. |
 | Lowest and highest level, colour correction of a light (C5) | **Open.** Brightness and transitions can be calibrated. |
 | Playlists and the previous effect (H3) | **Settled** in Phase 4. The core plays lists of looks; what they leave out is in [ADR 0007](adr/0007-playlists.md). |
 | Should Rainbow Runner use `cover`, like the later effects? Over a dark first colour, its block gets darker between two bulbs. | **Open.** It would change how a built effect looks. |

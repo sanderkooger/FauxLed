@@ -49,19 +49,26 @@ async def test_a_strip_is_one_light_and_one_device(hass: HomeAssistant) -> None:
 async def test_the_effects_are_those_that_are_built(hass: HomeAssistant) -> None:
     await add_strip(hass, FakeLight("a"))
 
-    effects = attribute(hass, "effect_list")
-    assert set(effects) == NAMES
-    assert effects == sorted(effects)
+    assert set(attribute(hass, "effect_list")) == NAMES
     assert attribute(hass, "supported_features") == (
         LightEntityFeature.EFFECT | LightEntityFeature.TRANSITION
     )
+
+
+async def test_the_list_of_effects_begins_with_solid(hass: HomeAssistant) -> None:
+    await add_strip(hass, FakeLight("a"))
+
+    first, *others = attribute(hass, "effect_list")
+
+    assert first == "Solid"
+    assert others == sorted(NAMES - {"Solid"})
 
 
 @pytest.mark.parametrize(
     ("modes", "advertised"),
     [
         (["rgb"], "rgb"),
-        (["xy", "color_temp", "brightness"], "rgb"),
+        (["xy", "brightness"], "rgb"),
         (["hs"], "rgb"),
         (["color_temp", "brightness"], "color_temp"),
         (["brightness"], "brightness"),
@@ -95,10 +102,8 @@ async def test_the_strip_offers_the_widest_range_of_whites(
     await call(hass, "light.turn_on", color_temp_kelvin=3000)
     await clock.passes(1)
 
-    assert attribute(hass, "color_temp_kelvin") == pytest.approx(3000, rel=0.01)
-    assert [light.last["color_temp_kelvin"] for light in lights] == pytest.approx(
-        [3000, 3000], rel=0.01
-    )
+    assert attribute(hass, "color_temp_kelvin") == 3000
+    assert [light.last["color_temp_kelvin"] for light in lights] == [3000, 3000]
 
 
 async def test_the_colour_picker_goes_away_when_colour_does_not_matter(

@@ -10,6 +10,25 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+### Added
+
+- **Colour temperature, next to colour.** If the lights of a strip have both, as IKEA's KAJPLATS
+  with colour do, the dialog of the strip now has a slider for the temperature too. It makes the
+  strip plain white light, which the lights show with their own white LEDs.
+  [How that works](docs/guide.md#white-light)
+
+### Changed
+
+- **On such a strip, a colour temperature ends the effect.** Until now, an action with one gave the
+  effect another first colour, and the lights mixed that white from colours. To have an effect in a
+  white, give both in one action.
+
+### Fixed
+
+- **Solid is on top of the list of effects**, and the others follow by name. The next and the
+  previous effect, `fauxled list` and the gallery go by the same list.
+- A strip of white lights says the very temperature that you set. It was a few kelvins off.
+
 ## 0.1.0 — 25 December 2026
 
 ### Added

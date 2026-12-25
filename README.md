@@ -13,7 +13,8 @@ is still dark then, because it takes an hour.
 
 ## Status: Phase 4 — the first release is out
 
-- Any mix of lights that can be dimmed becomes a strip, in Home Assistant's user interface.
+- Any mix of lights that can be dimmed becomes a strip, in Home Assistant's user interface. It has
+  the controls that its lights have: brightness, colour and colour temperature.
 - 135 of WLED's 165 strip effects and all 73 palettes work, with WLED's defaults, and 11 of its
   particle systems are among them. [The list of all effects](docs/parity.md) says why the others do
   not: nearly all of them react to sound.
@@ -114,6 +115,7 @@ A `.gif` plays in real time. A `.png` shows the whole run at once, as above.
 - [ADR 0007](docs/adr/0007-playlists.md): playlists, and what they leave out
 - [ADR 0008](docs/adr/0008-frame-rate-and-load.md): the frame rate, and what a strip costs
 - [ADR 0009](docs/adr/0009-releases-from-commit-messages.md): how commit messages lead to a release
+- [ADR 0010](docs/adr/0010-colour-temperature.md): colour temperature, and why Solid comes first
 - [tools/PARSE_NOTES.md](tools/PARSE_NOTES.md): how the lists of effects and palettes in
   [`data/`](src/fauxled/data) were derived from WLED
 

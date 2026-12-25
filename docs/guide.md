@@ -39,12 +39,23 @@ The [frame rate](#frame-rate) is a slider on the page of the strip.
 
 ## The light of the strip
 
-A strip is a light like any other, with effects:
+A strip is a light like any other, with effects. Its dialog in Home Assistant offers what its lights
+can do:
+
+| The lights of the strip | Brightness, effects | Colour | Colour temperature |
+|---|---|---|---|
+| Colour and white, such as IKEA's KAJPLATS with colour: `color_temp` and a mode for colour, or `rgbww` | yes | yes | yes |
+| Colour only: `rgb`, `rgbw`, `xy` or `hs` | yes | yes | no |
+| White only: `color_temp` | yes | no | yes |
+| Brightness only | yes | no | no |
+| Several kinds | yes | if one light has it | if one light has it |
 
 - **Brightness** is the level of the whole strip. Effects never change it.
+- **Effect:** the list begins with **Solid**, which is plain light in one colour. The others follow
+  by name.
 - **Colour** is the first colour of the effect. It matters if the effect uses its first colour and
-  the palette does not replace it, as in Solid or Breathe with the palette `Default`. The strip
-  offers colour only if one of its lights can show it.
+  the palette does not replace it, as in Solid or Breathe with the palette `Default`.
+- **Colour temperature** is [plain white light](#white-light).
 - **Transition** is how long the change takes. Without one, changes take 0.75 seconds, as in WLED.
 - **Switching off** switches all lights of the strip off.
 
@@ -53,7 +64,8 @@ change one of them by hand, it stays that way until the strip has something new 
 
 | Attribute | Meaning |
 |---|---|
-| `effect`, `effect_list` | The effect, and those to choose from |
+| `effect`, `effect_list` | The effect, and those to choose from: Solid, and then the others by name |
+| `color_temp_kelvin` | The temperature of [white light](#white-light), and nothing while the strip shows colours |
 | `speed` | The speed slider of the effect, 0–255 |
 | `master_speed` | How fast time runs for the strip, 0.1–5 |
 | `intensity` | The second slider of the effect, 0–255. Its meaning depends on the effect. |
@@ -63,6 +75,35 @@ change one of them by hand, it stays that way until the strip has something new 
 | `check1`, `check2`, `check3` | The checkboxes, `true` or `false` |
 | `controls` | [The controls that the effect has](#the-controls-of-an-effect), and what WLED calls them |
 | `playlist`, `playlist_entry` | [The playlist](#playlists) that plays, and the number of the entry that is on |
+
+### White light
+
+If the strip offers both colour and colour temperature, a temperature makes it plain white. It shows
+Solid in that white, whatever was on before, and a playlist ends. As soon as you choose an effect or
+a colour, the strip is back in colour. A warm evening, in a script or an automation:
+
+```yaml
+- action: light.turn_on
+  target:
+    entity_id: light.shelf
+  data:
+    color_temp_kelvin: 2700
+    brightness_pct: 40
+```
+
+- **Each light shows the white in its own way.** One with whites of a temperature uses these, and
+  one with colour only mixes the white as a colour. One that can only be dimmed gives its full
+  light, at the brightness of the strip.
+- **The range** goes from the warmest white of any light to the coldest. A light that cannot go as
+  far shows the nearest white that it has, and the log says so once.
+- **There is no fade between a colour and a temperature**, whatever the transition: a bulb has a
+  mode for each, and would show other colours on the way. The brightness still fades, and so does
+  one white to another.
+- **An effect can be in a white too.** Give both in one action, such as `effect: Breathe` and
+  `color_temp_kelvin: 4000`. Lights with colour then mix that white as a colour, and it can look
+  warmer than their own white.
+- **If no light has colour**, a temperature does not end the effect. It is the first colour of the
+  effect then, as a colour is on other strips.
 
 ## The controls of an effect
 
@@ -280,7 +321,8 @@ actions:
 - After the last round, the strip stays on the last entry.
 - `fauxled.next_effect` and `fauxled.previous_effect` go through the entries.
 - **Choosing an effect ends the playlist**, even if it is the one that is on. So does a scene with
-  the strip in it. Another colour, palette or speed holds until the next entry.
+  the strip in it, and [plain white light](#white-light). Another colour, palette or speed holds
+  until the next entry.
 - While the strip is off, the playlist waits. After a restart, it goes on where it was.
 - If two entries in a row have the same effect, it goes on, and only its controls change.
 - To keep a playlist for later, put the action into a script.
@@ -441,10 +483,10 @@ FauxLed warns, but does not stop you. In the self-test, no effect passes the lim
 ## Limitations
 
 - 135 of WLED's 165 strip effects are built. [The list of all effects](parity.md) has the others.
-- A scene brings back the effect, the brightness and the first colour. Add the entities for speeds,
-  intensity and palette to it, and it brings these back too. If the effect has a speed or a palette
-  of its own, that one may win until you choose the scene again. The other controls and playlists
-  cannot be in a scene. A script can set everything.
+- A scene brings back the effect, the brightness and the first colour, or the colour temperature.
+  Add the entities for speeds, intensity and palette to it, and it brings these back too. If the
+  effect has a speed or a palette of its own, that one may win until you choose the scene again. The
+  other controls and playlists cannot be in a scene. A script can set everything.
 - Two strips with a light in common both send to it. Switch one off first.
 - Lights of the Z-Wave.Me integration ignore a brightness that comes with a colour, so dark parts of
   an effect are too bright on them.
@@ -458,9 +500,10 @@ FauxLed warns, but does not stop you. In the self-test, no effect passes the lim
 | A light moves in steps | It answers slowly. The sensor "Highest latency" shows how slowly. |
 | All lights move in steps, or Home Assistant is slow while a strip is on | The server has too much to do. [Keep the lights out of the history](#keep-the-lights-out-of-the-history), and then lower the [frame rate](#frame-rate). |
 | One light is brighter than the others | Lower its brightness under **Calibrate a light**. |
-| "… cannot show all colours …" in the log | It is a white light, and shows what it can. |
+| "… cannot show all colours …" in the log | It is a white light, and shows what it can. Or you chose a [temperature](#white-light) that only other lights of the strip can show. |
 | "… does not take commands …" in the log | Home Assistant reports errors for this light. FauxLed keeps trying, at most 30 seconds apart. |
 | The colour of the strip changes nothing | The palette decides the colours. Choose the palette `* Color 1`. |
+| An effect ends by itself, and the strip turns white | Something sets a [colour temperature](#white-light), such as an automation that follows the daylight. Leave the strip out of it. |
 
 If that does not help, run the self-test, download the diagnostics and
 [open an issue](https://github.com/sanderkooger/FauxLed/issues).

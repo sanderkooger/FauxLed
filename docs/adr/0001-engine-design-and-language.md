@@ -257,7 +257,7 @@ ms for 8 fixtures. Only at the highest speeds do two of them take a little more 
 - **Idle controls.** WLED shows a few controls whose use nothing explains, and some effects show the
   first colour only with a palette that is made of it. `@effect(…, idle=("color1",))` says so in one
   place. The tests check that such a control changes nothing, and that every other one does. The
-  integration hides the colour picker while the first colour is idle.
+  integration reports no colour while the first colour is idle.
 - **The price.** Effects that build on their previous frame do not fit this model. None of the first
   124 has to. Even the pile of Tetrix, the flames of Fire 2012 and the balls that collide in Rolling
   Balls [follow from the time](../parity.md#the-fifth-batch). Only Slow Transition and Percent ask

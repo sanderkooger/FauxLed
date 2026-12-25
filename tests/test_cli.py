@@ -16,6 +16,7 @@ from PIL import Image, ImageSequence
 from fauxled.cli import main
 from fauxled.effects import EFFECTS
 from fauxled.engine import Strip
+from fauxled.manifest import load_effects
 
 type Pixels = list[tuple[int, int, int]]
 
@@ -76,12 +77,27 @@ def test_list_shows_the_strip_effects_and_marks_the_ones_that_work(
     assert any(line.split() == ["11", "Rainbow"] for line in lines)
 
 
+def test_the_list_begins_with_solid_and_goes_on_by_name(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["list"]) == 0
+    effects = capsys.readouterr().out.split("\n\n")[1].splitlines()
+
+    first, *others = [line[2:26].rstrip() for line in effects]
+
+    assert first == "Solid"
+    assert others == sorted(others)
+    assert len(others) == 164
+
+
 def test_list_as_json_has_the_whole_manifest(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["list", "--json"]) == 0
     listed = json.loads(capsys.readouterr().out)
 
     assert (len(listed["effects"]), len(listed["palettes"])) == (219, 73)
     assert {e["code"] for e in listed["effects"] if e["implemented"]} == set(EFFECTS)
+    # Programs get WLED's own order, as in the manifest.
+    assert [e["code"] for e in listed["effects"]] == [entry.code for entry in load_effects()]
     assert listed["palettes"][11] == {"id": 11, "name": "Rainbow"}
     volcano = next(e for e in listed["effects"] if e["name"] == "PS Volcano")
     assert (volcano["status"], volcano["reason"]) == ("out_of_scope", "2d")
@@ -241,6 +257,24 @@ def test_the_gallery_shows_every_effect(tmp_path: Path) -> None:
         strip = Strip([str(i) for i in range(8)])
         strip.select(code)
         assert set(flat(film(strip, 200, 100))) <= shown, code
+
+
+def test_the_gallery_has_the_order_of_the_list(tmp_path: Path) -> None:
+    out, gap, title, scale, rows = tmp_path / "gallery.png", 14, 20, 12, 20
+    assert main(["gallery", "--seconds", "2", "--out", str(out)]) == 0
+    codes = {spec.meta.name: code for code, spec in EFFECTS.items()}
+
+    with Image.open(out) as image:
+        across, down = (image.width - gap) // 10, gap + title + rows * scale // 4
+        for place, name in enumerate(["Solid", *sorted(codes.keys() - {"Solid"})]):
+            strip = Strip([str(i) for i in range(8)])
+            strip.select(codes[name])
+            left, top = gap + place % 10 * across, gap + title + place // 10 * down
+            shown = [
+                [image.getpixel((left + x * scale, top + y * scale // 4)) for x in range(8)]
+                for y in range(rows)
+            ]
+            assert shown == film(strip, rows, 100), name
 
 
 def test_no_title_in_the_gallery_runs_into_the_next_one(tmp_path: Path) -> None:

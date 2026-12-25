@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any, NamedTuple
 
-from fauxled.color import BLACK, RGB
+from fauxled.color import BLACK, RGB, ColorTemperature, temperature_to_rgb
 from fauxled.manifest import Effect, load_effects, load_palettes
 from fauxled.palette import Meta, Sampler, Wrap, sampler
 from fauxled.particles import STEP_MS, Particle, Particles, shining
@@ -21,7 +21,8 @@ from fauxled.rng import Random
 
 # --- what a user can set --------------------------------------------------------------------------
 
-ORANGE = RGB(255, 160, 0)  # the colour a new WLED strip starts with
+SOLID = "FX_MODE_STATIC"  # the effect that a new WLED strip starts with
+ORANGE = RGB(255, 160, 0)  # and its colour
 
 # The highest value of each control that is a number; the lowest is 0.
 TOPS = {
@@ -50,9 +51,17 @@ class Settings:
     check2: bool = False
     check3: bool = False
     palette: int = 0  # a WLED palette ID
-    color1: RGB = ORANGE
+    color1: RGB | ColorTemperature = ORANGE  # a temperature for a white that was chosen by it
     color2: RGB = BLACK
     color3: RGB = BLACK
+
+    @property
+    def colors(self) -> tuple[RGB, RGB, RGB]:
+        """The three colours as an effect is given them. It knows nothing of temperatures."""
+        first = self.color1
+        if isinstance(first, ColorTemperature):
+            first = temperature_to_rgb(first).color
+        return first, self.color2, self.color3
 
     def __post_init__(self) -> None:
         """Check every value."""
@@ -63,8 +72,10 @@ class Settings:
             if not isinstance(getattr(self, name), bool):
                 raise ValueError(f"{name} must be true or false")
         for name in ("color1", "color2", "color3"):
-            if not is_color(getattr(self, name)):
-                raise ValueError(f"{name} must be an RGB colour with channels from 0 to 255")
+            color = getattr(self, name)
+            if not is_color(color) and not (name == "color1" and _is_white(color)):
+                other = " or a temperature in whole kelvins" if name == "color1" else ""
+                raise ValueError(f"{name} must be an RGB colour with channels from 0 to 255{other}")
 
 
 def is_color(value: object) -> bool:
@@ -72,18 +83,38 @@ def is_color(value: object) -> bool:
     return isinstance(value, RGB) and all(_is_whole(channel, 255) for channel in value)
 
 
-def _is_whole(value: object, top: int) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= top
+def _is_white(value: object) -> bool:
+    return isinstance(value, ColorTemperature) and _is_whole(value.kelvin, math.inf, 1)
+
+
+def _is_whole(value: object, top: float, least: int = 0) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and least <= value <= top
+
+
+def plain_white(effect: str, color1: RGB | ColorTemperature) -> ColorTemperature | None:
+    """Return the temperature of a look that is plain white light, or None for any other look.
+
+    That is Solid in a white that was chosen by its temperature, and white LEDs can show it. All
+    other looks are made of colours, also where these happen to be white (ADR 0010).
+    """
+    return color1 if effect == SOLID and isinstance(color1, ColorTemperature) else None
 
 
 def to_json(setting: Any) -> Any:
-    """Return a setting as a plain JSON value: a colour becomes a list."""
+    """Return a setting as plain JSON: a colour is a list, and a temperature has its unit."""
+    if isinstance(setting, ColorTemperature):
+        return {"kelvin": setting.kelvin}
     return list(setting) if isinstance(setting, RGB) else setting
 
 
 def from_json(value: Any) -> Any:
-    """Turn a list of three channels back into a colour; ``Settings`` checks the rest."""
-    return RGB(*value) if isinstance(value, list | tuple) and len(value) == 3 else value
+    """Turn what ``to_json`` returned back into a setting; ``Settings`` checks the rest."""
+    match value:
+        case {"kelvin": kelvin}:
+            return ColorTemperature(kelvin)
+        case [red, green, blue]:
+            return RGB(red, green, blue)
+    return value
 
 
 def scale(slider: int) -> float:
@@ -283,7 +314,7 @@ def render(
     A native core would replace this function and ``recall``, and nothing else. They are given plain
     values, return plain values, and keep nothing between two calls (ADR 0001).
     """
-    colors = settings.color1, settings.color2, settings.color3
+    colors = settings.colors
     is_default = settings.palette == Meta.DEFAULT
     number = spec.default_palette if is_default else settings.palette
     # The palette draws from its own numbers, so a random palette is unrelated to a random effect.
@@ -350,7 +381,7 @@ def defaults(entry: Effect) -> dict[str, Any]:
 
 def controls(entry: Effect) -> dict[str, str]:
     """Return the controls WLED shows for an effect: the name of each setting and WLED's label."""
-    if entry.code == "FX_MODE_STATIC":
+    if entry.code == SOLID:
         return {"color1": "Fx"}  # Solid has no metadata, but WLED shows only its colour
     sliders = ("!", "!") if entry.params_raw is None else entry.params_raw
     colors = ("!", "!", "!") if entry.colors_raw is None else entry.colors_raw
@@ -361,6 +392,15 @@ def controls(entry: Effect) -> dict[str, str]:
         (("palette", "Color palette"), palette),
     ]
     return {name: usual if label == "!" else label for (name, usual), label in shown if label}
+
+
+def listed(effects: Iterable[Effect]) -> list[Effect]:
+    """Return effects in the order in which people see them: Solid first, the others by name.
+
+    Solid is plain light, which people look for more often than for any effect. The manifest and the
+    registry keep WLED's own order.
+    """
+    return sorted(effects, key=lambda entry: (entry.code != SOLID, entry.name))
 
 
 def has_speed(entry: Effect, settings: Settings) -> bool:

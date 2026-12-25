@@ -12,7 +12,8 @@ from fakes import SELF_TEST, FakeLight, FakeTime, add_strip, call, control, sett
 from fauxled.effect import controls
 from fauxled.effects import EFFECTS
 
-NAMES = sorted(spec.meta.name for spec in EFFECTS.values())
+# In the order of the list that the light offers.
+NAMES = ["Solid", *sorted({spec.meta.name for spec in EFFECTS.values()} - {"Solid"})]
 
 
 def attribute(hass: HomeAssistant, name: str) -> Any:

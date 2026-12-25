@@ -13,8 +13,13 @@ from homeassistant.components.light.const import ColorMode, LightEntityFeature
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 
+from custom_components.fauxled.adapters import COLOR_MODES
 from fauxled.effects import EFFECTS
 from harness import MockConfigEntry
+
+# What a light is told, and the colour mode that it is in from then on.
+MODES = {f"{mode}_color": mode for mode in COLOR_MODES}
+MODES["color_temp_kelvin"] = ColorMode.COLOR_TEMP
 
 # Seconds in which a self-test ends: it plays each effect for two, and then waits for slow lights.
 SELF_TEST = 3 * len(EFFECTS)
@@ -120,6 +125,7 @@ class FakeLight(LightEntity):
         await self._carry_out("turn_off", kwargs)
 
     async def _carry_out(self, service: str, data: dict[str, Any]) -> None:
+        data.pop("color_temp", None)  # Home Assistant 2026.2 adds the same in mireds
         self.calls.append(Call(self._now(), service, data))
         self.busy += 1
         self.most_busy = max(self.most_busy, self.busy)
@@ -145,6 +151,8 @@ class FakeLight(LightEntity):
         self._attr_is_on = service == "turn_on"
         for key, value in data.items():
             setattr(self, f"_attr_{key}", value)
+            if (mode := MODES.get(key)) is not None:
+                self._attr_color_mode = mode
         self.async_write_ha_state()
 
     def _now(self) -> float:

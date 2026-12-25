@@ -13,7 +13,7 @@ from homeassistant.setup import async_setup_component
 from fakes import SELF_TEST, FakeLight, FakeTime, add_strip
 
 ROOT = Path(__file__).parents[2]
-ATTRIBUTES = {"effect", "palette", "speed", "master_speed", "intensity"}
+ATTRIBUTES = {"effect", "color_temp_kelvin", "palette", "speed", "master_speed", "intensity"}
 ATTRIBUTES |= {f"{kind}{number}" for kind in ("custom", "check") for number in (1, 2, 3)}
 
 

@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from fauxled.color import RGB
-from fauxled.effect import controls, defaults
+from fauxled.effect import controls, defaults, listed
 from fauxled.effects import EFFECTS
 from fauxled.engine import MAX_SPEED, MIN_SPEED, Strip
 from fauxled.manifest import load_effects, load_palettes, load_parity
@@ -125,7 +125,7 @@ def _list(options: argparse.Namespace) -> None:
     effects, palettes = load_effects(), load_palettes()
     parity = {entry.code: entry for entry in load_parity()}
     if options.json:
-        listed = {
+        details = {
             "effects": [
                 {
                     "code": entry.code,
@@ -141,11 +141,11 @@ def _list(options: argparse.Namespace) -> None:
             ],
             "palettes": [{"id": palette.index, "name": palette.name} for palette in palettes],
         }
-        print(json.dumps(listed, indent=2, ensure_ascii=False))
+        print(json.dumps(details, indent=2, ensure_ascii=False))
         return
 
     # WLED's metadata leaves the dimension of Flow Stripe open. Its documentation says "strip".
-    strip = sorted((e for e in effects if e.dimension != 2), key=lambda entry: entry.name.lower())
+    strip = listed(entry for entry in effects if entry.dimension != 2)
     counts = Counter(entry.status for entry in parity.values())
     print(f"Effects: {len(EFFECTS)} of WLED's {len(strip)} strip effects work, marked *")
     print(
@@ -174,8 +174,8 @@ def _gallery(options: argparse.Namespace) -> None:
     from PIL import Image, ImageDraw, ImageFont
 
     sheets = [
-        (spec.meta.name, _sheet(_film(code, options), options.scale))
-        for code, spec in EFFECTS.items()
+        (entry.name, _sheet(_film(entry.code, options), options.scale))
+        for entry in listed(spec.meta for spec in EFFECTS.values())
     ]
     columns, gap, label = min(len(sheets), 10), 14, 20
     width, height = sheets[0][1].size

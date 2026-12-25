@@ -43,6 +43,10 @@ A light is driven in the first of these modes that it supports:
 
 A light that can only be switched on and off cannot be a pixel, and the config flow refuses it.
 
+*Added in Phase 4:* this is for the colours of an effect. Plain white light, Solid in a white that
+was chosen by its temperature, is shown with the light's own whites
+([ADR 0010](0010-colour-temperature.md)).
+
 **A white light** looks for the nearest white it can show and measures how far away that is, in
 Oklab. Up to 0.04 the colour is a shade of white: it keeps its temperature and its level. From 0.2
 on it is a colour, of which only the lightness is shown, in the middle of the light's range. In
@@ -81,7 +85,7 @@ some.
 
 - It offers RGB if at least one of its lights shows colour, else a colour temperature, else only
   brightness. RGB is what WLED's colour selectors hold, so no conversion changes what the user
-  chose.
+  chose. *Changed in Phase 4:* it offers [both](0010-colour-temperature.md) if its lights have both.
 - While the first colour has no influence on what is shown, as in Rainbow, the strip reports the
   mode `brightness` and no colour.
 - Choosing the effect that is already running changes nothing, because a scene does so every time.

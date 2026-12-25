@@ -12,7 +12,7 @@ open.
 |---|---|
 | `src/fauxled/` | Core package. Must never import `homeassistant`; standard library only. |
 | `src/fauxled/engine.py` | `Strip`: time, crossfades, skipped targets, saved state |
-| `src/fauxled/effect.py` | The effect API: `Settings`, `Context`, the `@effect` registry, `render()`, and `recall()` for particles |
+| `src/fauxled/effect.py` | The effect API: `Settings`, `Context`, the `@effect` registry, `render()`, `recall()` for particles, and `listed()` for the order of every list |
 | `src/fauxled/effects/` | The effects, one file each. Those that begin with `ps_` have particles. |
 | `src/fauxled/playlist.py` | `Playlist`: which look is on at which moment. `Strip` plays it. |
 | `src/fauxled/particles.py` | How particles move, collide, leave a tail and give light |
@@ -24,7 +24,7 @@ open.
 | `custom_components/fauxled/` | The Home Assistant integration. It imports the core through `_core.py`. |
 | `…/runtime.py` | `Runtime`: the frame loop of a strip, and its worker thread |
 | `…/fixture.py` | `Fixture`: pace, latency and failures of one light |
-| `…/adapters.py` | `Adapter`: turns a colour into a command for one light |
+| `…/adapters.py` | `Adapter`: turns a colour, or plain white light, into a command for one light |
 | `…/light.py`, `services.py` | The strip as a light, and the services that act on it |
 | `…/number.py`, `select.py`, `sensor.py` | The sliders, the list of palettes and the sensors; `entity.py` has what they share |
 | `…/config_flow.py`, `diagnostics.py`, `self_test.py` | Setting up, the file for bug reports, the self-test |
@@ -159,7 +159,7 @@ the checks in `tools/PARSE_NOTES.md`.
      `ctx.palette_or(ctx.color2)` is the second colour until the user chooses a palette.
    - If nothing explains what one of WLED's controls is for, let it do nothing, and say so:
      `@effect("FX_MODE_…", idle=("color3",))`. The same goes for the first colour if it only shows
-     with a palette that is made of it: then Home Assistant hides the colour picker.
+     with a palette that is made of it: then the strip reports no colour while the effect is on.
    - `ctx.random(1, 7)` always gives the same number for a seed, and `ctx.random.noise()` is smooth.
      Use nothing from `random` or `time`, and keep nothing between calls.
    - Work out the past from the time, as Blends and PacMan do. If that is not possible because

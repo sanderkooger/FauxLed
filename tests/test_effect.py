@@ -1,5 +1,6 @@
 """The effect API: the registry, WLED's metadata, and what an effect is given."""
 
+import json
 import re
 import sys
 from collections.abc import Iterable
@@ -8,7 +9,7 @@ from itertools import pairwise
 
 import pytest
 
-from fauxled.color import BLACK, RGB
+from fauxled.color import BLACK, RGB, ColorTemperature, temperature_to_rgb
 from fauxled.effect import (
     WARM_UP,
     Context,
@@ -19,10 +20,13 @@ from fauxled.effect import (
     controls,
     defaults,
     effect,
+    from_json,
     has_speed,
+    listed,
     recall,
     render,
     scale,
+    to_json,
 )
 from fauxled.effects import EFFECTS
 from fauxled.manifest import load_effects, load_palettes
@@ -253,6 +257,10 @@ def test_settings_start_at_wleds_defaults() -> None:
         ("speed", True),
         ("check1", 1),
         ("color1", RGB(256, 0, 0)),
+        ("color1", ColorTemperature(0)),
+        ("color1", ColorTemperature(True)),
+        ("color1", ColorTemperature(2700.5)),  # type: ignore[arg-type]
+        ("color2", ColorTemperature(2700)),  # only the first colour is that of the light
         ("color2", (1, 2)),
         ("color3", None),
     ],
@@ -260,6 +268,51 @@ def test_settings_start_at_wleds_defaults() -> None:
 def test_a_setting_outside_its_range_is_refused(name: str, value: object) -> None:
     with pytest.raises(ValueError, match=name):
         Settings(**{name: value})  # type: ignore[arg-type]
+
+
+def test_the_first_colour_can_be_a_white_of_a_temperature() -> None:
+    white = Settings(color1=ColorTemperature(2700), color2=RGB(1, 2, 3))
+
+    assert white.color1 == ColorTemperature(2700)
+    # Effects and palettes know nothing of temperatures.
+    warm = temperature_to_rgb(ColorTemperature(2700)).color
+    assert white.colors == (warm, RGB(1, 2, 3), BLACK)
+    assert Settings().colors == (RGB(255, 160, 0), BLACK, BLACK)
+    assert white != Settings(color1=warm, color2=RGB(1, 2, 3))
+
+
+def test_an_effect_draws_a_white_like_the_colour_that_it_has() -> None:
+    warm = temperature_to_rgb(ColorTemperature(2700)).color
+
+    for name in ("Solid", "Breathe", "Chase 3"):
+        by_temperature, by_color = (
+            render(
+                next(spec for spec in EFFECTS.values() if spec.meta.name == name),
+                Settings(color1=color),
+                length=5,
+                t=700,
+                strip_t=700,
+                seed=1,
+            )
+            for color in (ColorTemperature(2700), warm)
+        )
+        assert by_temperature == by_color, name
+
+
+@pytest.mark.parametrize("color", [RGB(1, 2, 3), ColorTemperature(2700)])
+def test_a_first_colour_survives_as_json(color: RGB | ColorTemperature) -> None:
+    assert from_json(json.loads(json.dumps(to_json(color)))) == color
+
+
+# --- lists ----------------------------------------------------------------------------------------
+
+
+def test_lists_begin_with_solid_and_go_on_by_name() -> None:
+    first, *others = [entry.name for entry in listed(load_effects())]
+
+    assert first == "Solid"
+    assert others == sorted(others)
+    assert len(others) == 218
 
 
 # --- time and place -------------------------------------------------------------------------------

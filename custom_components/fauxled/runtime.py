@@ -175,7 +175,9 @@ class Runtime:
         Whoever asks for the change calls ``async_tell`` once everything is changed.
         """
         seconds = 0 if not self.on else SOFT if fade is None else fade
-        self.look = await self._in_worker(self._changed, change, seconds * 1000)
+        known = (fixture.capabilities for fixture in self.fixtures)
+        apart = any(light is not None and light.white_apart for light in known)
+        self.look = await self._in_worker(self._changed, change, seconds * 1000, apart)
 
     async def async_set(self, *, master_speed: float | None = None, **settings: Any) -> None:
         """Change controls of the strip; their names are those of ``Settings``."""
@@ -316,9 +318,11 @@ class Runtime:
     async def _in_worker[*Ts, T](self, function: Callable[[*Ts], T], *args: *Ts) -> T:
         return await self._hass.loop.run_in_executor(self._worker, function, *args)
 
-    def _changed(self, change: Callable[[Strip], None], fade_ms: float) -> dict[str, Any]:
+    def _changed(
+        self, change: Callable[[Strip], None], fade_ms: float, white_apart: bool = False
+    ) -> dict[str, Any]:
         """Change the strip; runs in the worker."""
-        self._strip.crossfade_ms = fade_ms
+        self._strip.crossfade_ms, self._strip.white_apart = fade_ms, white_apart
         change(self._strip)
         return self._strip.snapshot()
 
@@ -342,7 +346,8 @@ class Runtime:
                 return "skipped"
             if order.busy:
                 return "dropped"
-            return order.adapter.command(target.color, level, order.transition) or "skipped"
+            told = order.adapter.command(target.color, level, order.transition, frame.white)
+            return told or "skipped"
 
         return list(map(outcome, frame.targets, orders)), strip.snapshot()
 

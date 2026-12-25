@@ -19,10 +19,15 @@ FADE = 0.55  # of a step
 
 @effect("FX_MODE_DYNAMIC", default_palette="Rainbow")
 def dynamic(ctx: Context) -> RGB:
+    """Fade only if the user wants it."""
+    return changing(ctx, smooth=ctx.check1)
+
+
+def changing(ctx: Context, *, smooth: bool) -> RGB:
     """Look up the colour of this step, and for a fade that of the step before."""
     step, progress = divmod(ctx.t / STEP_MS, 1)
     color = _color(ctx, step)
-    return crossfade(_color(ctx, step - 1), color, progress / FADE) if ctx.check1 else color
+    return crossfade(_color(ctx, step - 1), color, progress / FADE) if smooth else color
 
 
 def _color(ctx: Context, step: float) -> RGB:

@@ -640,91 +640,91 @@
       "code": "FX_MODE_SUNRISE",
       "name": "Sunrise",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PHASED",
       "name": "Phased",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_TWINKLEUP",
       "name": "Twinkleup",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_NOISEPAL",
       "name": "Noise Pal",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_SINEWAVE",
       "name": "Sine",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PHASEDNOISE",
       "name": "Phased Noise",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_FLOW",
       "name": "Flow",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_CHUNCHUN",
       "name": "Chunchun",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_WASHING_MACHINE",
       "name": "Washing Machine",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_BLENDS",
       "name": "Blends",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_TV_SIMULATOR",
       "name": "TV Simulator",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_DYNAMIC_SMOOTH",
       "name": "Dynamic Smooth",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PACMAN",
       "name": "PacMan",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_SLOW_TRANSITION",
       "name": "Slow Transition",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_XMASTWINKLE",
       "name": "Xmas Twinkle",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PIXELS",
@@ -826,7 +826,7 @@
       "code": "FX_MODE_PERLINMOVE",
       "name": "Perlin Move",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_RIPPLEPEAK",
@@ -873,14 +873,14 @@
     {
       "code": "FX_MODE_FLOWSTRIPE",
       "name": "Flow Stripe",
-      "reason": "undetermined-dimension",
-      "status": "planned"
+      "reason": null,
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_WAVESINS",
       "name": "Wavesins",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_ROCKTAVES",
@@ -892,13 +892,13 @@
       "code": "FX_MODE_SHIMMER",
       "name": "Shimmer",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_MORSECODE",
       "name": "Morse Code",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_2DPLASMAROTOZOOM",

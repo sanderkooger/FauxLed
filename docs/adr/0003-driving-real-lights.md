@@ -84,6 +84,8 @@ some.
 - While the first colour has no influence on what is shown, as in Rainbow, the strip reports the
   mode `brightness` and no colour.
 - Choosing the effect that is already running changes nothing, because a scene does so every time.
+  *Added in Phase 3:* if the strip was off, the effect begins again, with the settings that it had.
+  Otherwise the sun of Sunrise would rise on the first morning only.
 - FauxLed's services change what the strip shows. They never switch it on or off.
 
 ## What it costs
@@ -119,31 +121,38 @@ A limit would have to know how often every effect flashes at every setting, and 
 values that WLED has. So the service descriptions, the README and the guide warn instead.
 
 *Added in Phase 3:* Strobe, Lightning, Heartbeat and others flash too. Tests make sure that at its
-default speed no effect passes three flashes a second, on one light or on the whole strip, with any
-intensity, with its default palette or a plain colour, and in the self-test. For that, some effects
-are slower or calmer than in WLED: Chase Flash, Fairy, Fill Noise, Noise 1 to Noise 4, Bpm,
-Colortwinkles, Fire 2012, Meteor with five meteors or more, and the waves of brightness in Pride
-2015 and Colorwaves.
+default speed no effect passes three flashes a second, on one light or on the whole strip, at its
+lowest, usual and highest intensity, with its default palette or a plain colour, and in the
+self-test. For that, some effects are slower or calmer than in WLED: Chase Flash, Fairy, Fill Noise,
+Noise 1 to Noise 4, Bpm, Colortwinkles, Fire 2012, Meteor with five meteors or more, Phased Noise,
+Chunchun, PacMan, and the waves of brightness in Pride 2015 and Colorwaves.
 
 Random lights need more than that. If each of a few bulbs lit up when it liked, four would do so
 within a second again and again: in a simulation of Colortwinkles and Twinklecat, up to once a
 minute at the default intensity and eight times a minute at the highest. So they follow a timetable
 that leaves room for one bulb of a group in each half of a second, and a short strip is one group.
 
-The user can still pass the limit in three ways, and the guide warns of each:
+The user can still pass the limit in four ways, and the guide warns of each:
 
-- **More speed.** 45 of the 90 effects need no master speed for that. Bpm needs only a speed of
-  about 80, and Chase 2 and Chase Flash one of about 130. Of the last 20 effects, Twinklecat needs
-  the least: about 150, at its highest intensity.
+- **More speed.** 56 of the 110 effects need no master speed for that. Bpm needs only a speed of
+  about 80, Chase 2 and Chase Flash one of about 130, Phased and Phased Noise one of about 140, and
+  Twinklecat one of about 150, at its highest intensity. PacMan is at the limit with the speed that
+  it presets, 192.
 - **A palette with many light and dark bands** that moves past the lights. We tried the 70 palettes
-  from 3 to 72 with each effect at its default speed. Fourteen effects pass the limit with some of
-  them: Noise 2 with 17, Noise 3 with ten, Fire 2012 with eight, Noise 4 with seven, Glitter with
-  five, Chase Rainbow, Rainbow, Rainbow Runner and Colorwaves with four each, Noise 1 and Lake with
-  three each, and Colorloop, Fill Noise and Railway with Rainbow Bands only.
+  from 3 to 72 with each effect at its default speed. Nineteen effects pass the limit with some of
+  them: Noise 2 with 17, Washing Machine with 11, Noise 3 with ten, Fire 2012 with eight, Noise 4
+  with seven, Glitter with five, Chase Rainbow, Rainbow, Rainbow Runner and Colorwaves with four
+  each, Noise 1, Lake and PacMan with three each, Flow and Noise Pal with two each, and Colorloop,
+  Fill Noise, Flow Stripe and Railway with Rainbow Bands only.
 - **Chance.** In Rain at its highest intensity, four drops pass one of eight lights within a second
   about once in two minutes. At its default intensity we saw that twice in five hours. We never saw
-  it in twelve random effects of the last batch, which we simulated for more than two hours each, on
-  one to eight lights.
+  it in twelve random effects of [the fifth batch](../parity.md#the-fifth-batch), which we simulated
+  for more than two hours each, on one to eight lights.
+- **Pixels in step.** In Saw at an intensity of 64, and in Two Dots on six lights at 255, all edges
+  pass from one bulb to the next at the same moment. In white or yellow, the light of the whole
+  strip then goes up and down by an eighth of white or a little more, three to four times a second.
+  We found that when we tried all 110 effects at 17 intensities on four, six and eight lights. No
+  other one does it.
 
 ## Left open
 

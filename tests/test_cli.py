@@ -64,13 +64,14 @@ def test_list_shows_the_strip_effects_and_marks_the_ones_that_work(
     assert main(["list"]) == 0
     lines = capsys.readouterr().out.splitlines()
 
-    assert f"{len(EFFECTS)} of WLED's 164" in lines[0]
+    assert f"{len(EFFECTS)} of WLED's 165" in lines[0]
     assert f"{len(EFFECTS)} implemented, {125 - len(EFFECTS)} planned, 11 partial" in lines[1]
     assert "83 out of scope" in lines[1]
     assert sum(line.startswith("* ") for line in lines) == len(EFFECTS)
     assert sum(line.startswith("- ") for line in lines) == 28 + 11 + 1  # sound, particles, a copy
     assert any(line.startswith("* Blink ") and "Duty cycle" in line for line in lines)
     assert any(line.startswith("  Image ") for line in lines)
+    assert any(line.startswith("* Flow Stripe ") for line in lines)
     assert any(line.startswith("- Gravimeter ") for line in lines)
     assert any(line.split() == ["11", "Rainbow"] for line in lines)
 

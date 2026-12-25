@@ -120,6 +120,18 @@ def test_the_master_speed_has_limits(speed: float) -> None:
 # --- changes --------------------------------------------------------------------------------------
 
 
+def test_an_effect_can_begin_again_with_its_settings() -> None:
+    wipe = strip("Wipe", crossfade_ms=0)
+    wipe.settings = replace(wipe.settings, speed=200)
+    first = wipe.advance(0).colors
+    assert wipe.advance(500).colors != first
+
+    wipe.restart()
+
+    assert wipe.settings.speed == 200
+    assert wipe.advance(0).colors == first
+
+
 def test_selecting_an_effect_starts_it_with_wleds_defaults() -> None:
     fireworks = strip("Fireworks")
 
@@ -265,6 +277,102 @@ def test_only_a_fixture_of_the_strip_can_be_sent_again() -> None:
         strip().resend("light.99")
 
 
+# --- what the strip showed before the last change -------------------------------------------------
+
+
+def changing(minutes: int = 10, *, start: RGB = RED, end: RGB = BLUE, length: int = 2) -> Strip:
+    """Return a strip that has just begun to change its colour slowly."""
+    slow = strip("Solid", length=length, crossfade_ms=0)
+    slow.settings = replace(slow.settings, color1=start)
+    slow.advance(60_000)
+    slow.select(CODES["Slow Transition"])
+    slow.settings = replace(slow.settings, color1=end, speed=minutes)
+    return slow
+
+
+def test_a_slow_transition_starts_from_what_the_strip_showed() -> None:
+    slow = changing(10)
+
+    assert slow.advance(0).colors == (RED,) * 2
+    assert slow.advance(599_000).colors != (BLUE,) * 2
+    assert slow.advance(1000).colors == (BLUE,) * 2
+
+
+def test_another_colour_starts_a_slow_transition_anew_without_a_jump() -> None:
+    slow = changing(10)
+    halfway = slow.advance(300_000).colors
+    slow.settings = replace(slow.settings, color1=GREEN)
+
+    assert halfway not in ((RED,) * 2, (BLUE,) * 2)
+    assert slow.advance(0).colors == halfway
+    assert slow.advance(599_000).colors != (GREEN,) * 2
+    assert slow.advance(1000).colors == (GREEN,) * 2
+
+
+def test_a_slow_transition_starts_from_the_middle_of_a_crossfade_if_that_is_shown() -> None:
+    fading = strip("Solid", length=1, crossfade_ms=1000)
+    fading.settings = replace(fading.settings, color1=RED)
+    fading.advance(1000)
+    fading.settings = replace(fading.settings, color1=BLUE)
+    between = fading.advance(500).colors
+
+    fading.crossfade_ms = 0
+    fading.select(CODES["Slow Transition"])
+    fading.settings = replace(fading.settings, speed=10)
+
+    assert between not in ((RED,), (BLUE,))
+    assert fading.advance(0).colors == between
+    assert fading.advance(300_000).colors not in (between, (BLUE,))
+    assert fading.advance(300_000).colors == (BLUE,)
+
+
+def test_the_same_settings_again_do_not_start_a_slow_transition_anew() -> None:
+    slow = changing(10)
+    slow.advance(300_000)
+    slow.settings = replace(slow.settings)
+
+    assert slow.advance(300_000).colors == (BLUE,) * 2
+
+
+def test_a_strip_that_has_not_shown_anything_comes_up_from_dark() -> None:
+    fresh = strip("Slow Transition", length=1)
+    fresh.settings = replace(fresh.settings, color1=WHITE, speed=1)
+
+    assert fresh.advance(0).colors == (BLACK,)
+    assert BLACK < fresh.advance(30_000).colors[0] < WHITE
+    assert fresh.advance(30_000).colors == (WHITE,)
+
+
+def test_a_slow_transition_goes_on_after_a_restart() -> None:
+    old = changing(10)
+    old.advance(200_000)
+    new = Strip(old.fixtures)
+    new.restore(json.loads(json.dumps(old.snapshot())))
+
+    assert new.advance(100_000).colors == old.advance(100_000).colors
+    assert new.advance(300_000).colors == (BLUE,) * 2
+
+
+def test_a_restored_strip_that_is_changed_before_its_first_frame_starts_from_its_old_look() -> None:
+    old = changing(10)
+    old.advance(600_000)
+    new = Strip(old.fixtures, crossfade_ms=0)
+    new.restore(old.snapshot())
+    new.settings = replace(new.settings, color1=GREEN)
+
+    assert new.advance(0).colors == (BLUE,) * 2
+
+
+def test_a_light_that_was_added_since_the_state_was_saved_comes_up_from_dark() -> None:
+    state = changing(10, length=2).snapshot()
+    longer, shorter = Strip("abc"), Strip("a")
+    longer.restore(state)
+    shorter.restore(state)
+
+    assert longer.advance(0).colors == (RED, RED, BLACK)
+    assert shorter.advance(0).colors == (RED,)
+
+
 # --- saved state ----------------------------------------------------------------------------------
 
 
@@ -343,6 +451,11 @@ def test_what_a_saved_state_does_not_mention_starts_afresh() -> None:
         {"master_speed": "fast"},
         {"effect_ms": -1},
         {"strip_ms": None},
+        {"before": "red"},
+        {"before": [[1, 2]]},
+        {"before": [[1, 2, 300]]},
+        {"changed_ms": -1},
+        {"changed_ms": 1},  # later than the strip time, which is 0 here
         {"seed": 1.5},
     ],
 )

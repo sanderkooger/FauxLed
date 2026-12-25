@@ -43,6 +43,10 @@ BATCHES = {
     "Noise 3", "Noise 4", "Colortwinkles", "Lake", "Meteor", "Railway", "Ripple", "Twinklecat",
     "Halloween Eyes", "Solid Pattern", "Solid Pattern Tri", "Spots", "Spots Fade", "Lighthouse",
     "Fire 2012", "Fireworks 1D", "Glitter", "Solid Glitter", "Multi Comet", "Rolling Balls",
+    # Phase 3, the last 20 in WLED's order
+    "Sunrise", "Phased", "Twinkleup", "Noise Pal", "Sine", "Phased Noise", "Flow", "Chunchun",
+    "Washing Machine", "Blends", "TV Simulator", "Dynamic Smooth", "PacMan", "Slow Transition",
+    "Xmas Twinkle", "Perlin Move", "Flow Stripe", "Wavesins", "Shimmer", "Morse Code",
 }
 # fmt: on
 
@@ -62,9 +66,10 @@ def test_all_batches_are_registered_in_wleds_order() -> None:
 
 
 def test_every_registered_effect_is_a_strip_effect_from_the_manifest() -> None:
-    codes = [entry.code for entry in load_effects() if entry.dimension == 1]
+    # The metadata of Flow Stripe does not say what it is for, but WLED's documentation does.
+    codes = {entry.code for entry in load_effects() if entry.dimension == 1}
 
-    assert set(EFFECTS) <= set(codes)
+    assert set(EFFECTS) - codes == {"FX_MODE_FLOWSTRIPE"}
     assert all(spec.meta in load_effects() for spec in EFFECTS.values())
     assert all(code == spec.meta.code for code, spec in EFFECTS.items())
 
@@ -297,6 +302,22 @@ def test_an_effect_is_asked_for_each_pixel_in_turn() -> None:
     for field in fields(Settings):
         if field.name != "palette":  # an effect gets the palette itself instead of its number
             assert {getattr(ctx, field.name) for ctx in seen} == {getattr(settings, field.name)}
+
+
+def test_an_effect_is_told_what_its_pixel_showed_before_the_last_change() -> None:
+    first, second = RGB(1, 2, 3), RGB(4, 5, 6)
+    seen: list[tuple[RGB, float]] = []
+
+    def probe(ctx: Context) -> RGB:
+        seen.append((ctx.before, ctx.since))
+        return BLACK
+
+    spec = EffectSpec(BY_NAME["Blink"], probe, default_palette=2)
+    times = {"t": 1500, "strip_t": 3000}
+    render(spec, Settings(), length=2, seed=1, **times, before=(first, second), since=200)
+    render(spec, Settings(), length=1, seed=1, **times)  # a strip that comes up from dark
+
+    assert seen == [(first, 200), (second, 200), (BLACK, 3000)]
 
 
 def test_a_single_pixel_is_at_the_start() -> None:

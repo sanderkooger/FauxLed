@@ -135,6 +135,9 @@ the checks in `tools/PARSE_NOTES.md`.
      with a palette that is made of it: then Home Assistant hides the colour picker.
    - `ctx.random(1, 7)` always gives the same number for a seed, and `ctx.random.noise()` is smooth.
      Use nothing from `random` or `time`, and keep nothing between calls.
+   - Work out the past from the time, as Blends and PacMan do. Only what the strip showed before the
+     user changed something is given: `ctx.before` is the colour of the pixel then, and `ctx.since`
+     the time in ms since ([ADR 0004](docs/adr/0004-what-an-effect-knows-of-the-past.md)).
    - `mix` is for levels of light, `crossfade` for going from one colour to another, and `cover` for
      what moves along the strip and covers only a part of a pixel. A light that is evenly blended
      between two bulbs flickers.

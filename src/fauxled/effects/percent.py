@@ -22,7 +22,7 @@ FILL_MS = 1000
 def percent(ctx: Context) -> RGB:
     """Let two fronts run from the ends of the strip to the edge of the light."""
     full = ctx.intensity <= 100  # or it is about to go dark again
-    edge = min(ctx.intensity / 100 - (not full), 1) * ctx.length
+    edge = (ctx.intensity / 100 - (not full)) * ctx.length
     start, end = (0, edge) if full else (edge, ctx.length)
     color = ctx.color1 if ctx.check1 else ctx.palette(ctx.along)
     goal = cover(ctx.color2, color, between(ctx.x, start, end))

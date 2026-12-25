@@ -157,6 +157,30 @@ For the last 20 effects in WLED's order, at the same commits:
 - The lines about these effects in WLED's changelog.
 - No effect implementation.
 
+For the last 14 effects, at the same commits:
+
+- WLED's documentation: the page about effects.
+- In WLED-Utils, the previews of the 14 effects, on which we measured timing, direction, widths and
+  colours. They were recorded at speed 127, but Percent at an intensity of 50, and Ripple Rainbow on
+  a matrix, at speed 32 and intensity 16. So we also used the older still pictures of the same
+  project. A frame took about 52 ms in them. We worked that out from Sinelon, which is in both.
+- In WLED's old wiki, the page about effects and palettes, as for the fourth batch.
+- On GitHub, what people wrote about these effects. As before, a script left out the code that
+  people quote there, and we did not look at the changes themselves.
+
+  | Effect | Pull requests (PR) and issues |
+  |---|---|
+  | Fireworks Starburst | PR [527](https://github.com/wled/WLED/pull/527) |
+  | Dancing Shadows | PRs [1108](https://github.com/wled/WLED/pull/1108) and [3142](https://github.com/wled/WLED/pull/3142), which made Party its palette |
+  | Candle, Candle Multi | issues [541](https://github.com/wled/WLED/issues/541), which asked for Candle Multi, and [1398](https://github.com/wled/WLED/issues/1398), about the second colour |
+  | Drip | issues [1957](https://github.com/wled/WLED/issues/1957), about its sliders, and [4334](https://github.com/wled/WLED/issues/4334), about its palette |
+  | Plasma | PRs [600](https://github.com/wled/WLED/pull/600), about its waves, and [619](https://github.com/wled/WLED/pull/619), about the dark between its bubbles |
+  | Percent | PRs [604](https://github.com/wled/WLED/pull/604), [637](https://github.com/wled/WLED/pull/637) and [660](https://github.com/wled/WLED/pull/660), about its sliders, PR [4904](https://github.com/wled/WLED/pull/4904), which is not merged, about "One color", and issue [4934](https://github.com/wled/WLED/issues/4934), about new values |
+  | Pacifica | issue [790](https://github.com/wled/WLED/issues/790), about its colours |
+
+- The lines about these effects in WLED's changelog.
+- No effect implementation.
+
 ## Other sources
 
 - The conversion to and from Oklab uses the numbers published by its author,
@@ -284,6 +308,26 @@ And from Phase 3:
   colour. Here it follows what the pull request that mended it says.
 - **Flow Stripe and PS Springy.** Their metadata and the documentation do not say the same;
   [parity.md](parity.md) has the details.
+
+And from the last 14 effects:
+
+- **The palette "Default".** WLED presets Rainbow for Fireworks Starburst, and its pull request 3142
+  chose Party for Dancing Shadows. For Sinelon Rainbow and Ripple Rainbow, we took Rainbow because
+  of their names. For Pacifica we took Ocean, while WLED presets a palette of its own, Atlantica.
+- **Sliders with a name but no scale:** "Chance", "Fragments", "# of shadows", "Gravity", "# of
+  balls", "# of drips", "Trail", "Phase", "Wave #", and the intensity of both Candles, Popcorn and
+  Plasma.
+- **"Overlay"** in Fireworks Starburst, Bouncing Balls, Popcorn and Drip. As in the other effects,
+  the background stays dark.
+- **Controls that do nothing here:** the third colour of Sinelon, Bouncing Balls and Popcorn, and
+  the first colour of Dancing Shadows, unless the palette is made of it.
+- **Sinelon Rainbow.** How many dots it has. The moving preview shows one, and the still one shows
+  two that mirror each other. Here it is one.
+- **Drip.** Whether a palette is meant to change it. WLED offers one, but its issue 4334, which is
+  still open, says that it has no effect. Here each drop has a colour of the palette.
+- **Percent.** What the values above 200 do. Here nothing is lit there, as at 200.
+- **Pacifica.** What "Angle" is. Nobody explains it, and the old wiki calls the same slider
+  "Intensity of waves". Here it is how high they are.
 
 ## Derivative-work stance
 

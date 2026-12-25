@@ -6,7 +6,7 @@ FauxLed is a Home Assistant custom integration that makes a group of ordinary sm
 one [WLED](https://github.com/wled/WLED) 1-D LED strip. Each bulb is one pixel: pick the lights, put
 them in order, and run WLED's 1-D effects and palettes across them under the names WLED uses.
 
-![Ninety effects on a strip of eight bulbs, 12 seconds from top to bottom](docs/images/gallery.png)
+![104 effects on a strip of eight bulbs, 12 seconds from top to bottom](docs/images/gallery.png)
 
 Each column is a bulb, and time runs from top to bottom: 12 seconds on a strip of 8 bulbs. Sunrise
 is still dark then, because it takes an hour.

@@ -44,6 +44,8 @@ def fireworks_starburst(ctx: Context) -> RGB:
             way = ctx.x - int((zone + ctx.random(zone, 3, turn)) * size)  # from its middle
             reach = (0.4 + 0.6 * ctx.random(zone, 4, turn)) * size
             grown = reach * (1 - max(1 - age / GROW_MS, 0) ** 2)
+            if abs(way) > grown + 1:
+                continue
             step = 2 * reach / pieces  # from one fragment to the next
             places = (int((n + ctx.random(zone, 5, turn, n)) * step - reach) for n in range(pieces))
             gap = min(abs(way - place) for place in places)  # from the nearest fragment

@@ -73,7 +73,9 @@ target. They change what it shows, but never switch it on or off.
 
 Capitals do not matter in the names of effects and palettes. An effect may bring its own settings
 when it is chosen, so set speed, intensity and palette after it. In Sunrise and Slow Transition, the
-speed is [a number of minutes](#light-that-changes-for-minutes).
+speed is [a number of minutes](#light-that-changes-for-minutes). In Percent, the intensity is how
+much of the strip is lit: nothing at 0, and all of it at 100. Above that, it goes dark again from
+its start.
 
 An evening light, as a complete automation:
 
@@ -170,8 +172,8 @@ Every other colour or palette that you set later takes as long.
 
 ## Self-test
 
-The self-test plays every effect for two seconds, three minutes in all, and then goes on with what
-the strip was doing. Switching the strip on or off stops it.
+The self-test plays every effect for two seconds, three and a half minutes in all, and then goes on
+with what the strip was doing. Switching the strip on or off stops it.
 
 ```yaml
 - action: fauxled.self_test
@@ -223,24 +225,26 @@ changes only when you change it.
 **Blink, Blink Rainbow, Bpm, Chase Flash, Chase Flash Rnd, Heartbeat, Lightning, Morse Code,
 Sparkle Dark, Sparkle+, Strobe, Strobe Mega and Strobe Rainbow flash**, on the whole strip or a part
 of it. In PacMan, power dots and frightened ghosts blink, and TV Simulator changes the whole strip
-at once, like a television. In other effects, such as Dissolve, Fairy, Fireworks, Phased, Rain,
-Sparkle, Twinkle and Wavesins, single lights come and go. Where something runs along the strip, as
-in Chase 2, Running, Sine and Theater, each light goes on and off when it passes.
+at once, like a television. Candle flickers like a flame, and in Candle Multi each light does so by
+itself. In other effects, such as Dissolve, Fairy, Fireworks, Phased, Popcorn, Rain, Sparkle,
+Twinkle and Wavesins, single lights come and go. Where something runs along the strip, as in
+Bouncing Balls, Chase 2, Running, Sine and Theater, each light goes on and off when it passes.
 
 More than three flashes a second **may trigger seizures in people with photosensitive epilepsy**. At
 its default speed, with its default palette or a plain colour, no effect goes that far. These things
 can change that:
 
-- **More speed.** Bpm passes the limit from a speed of about 80, and Tetrix from about 95. Depending
-  on the intensity, Chase 2, Chase Flash, Chase Flash Rnd, Fire Flicker and Rain do from about 130,
-  Phased from about 140, and others, such as Heartbeat, Oscillate, Phased Noise, Running and
+- **More speed.** Bpm passes the limit from a speed of about 80, and Tetrix from about 95. Candle
+  and Candle Multi come with a speed of 96 and pass it from about 105. Depending on the intensity,
+  Chase 2, Chase Flash, Chase Flash Rnd, Fire Flicker and Rain do from about 130, Bouncing Balls,
+  Phased and Phased Noise from about 140, and others, such as Heartbeat, Oscillate, Running and
   Theater, from about 150. PacMan comes with a speed of 192, and on a few lights any more is too
   much. With the master speed turned up as well, most effects pass the limit.
 - **A palette with many light and dark bands**, such as Rainbow Bands, April Night, Autumn or
-  Tiamat. With one of these, Chase Rainbow, Colorloop, Colorwaves, Fill Noise, Flow, Noise 1, Noise
-  2, Noise Pal, PacMan, Rainbow, Rainbow Runner and Washing Machine can pass the limit at their
-  default speed. In Noise 2, a quarter of all palettes does it, and in Washing Machine one in six,
-  with up to nine flashes a second.
+  Tiamat. With one of these, Chase Rainbow, Colorloop, Colorwaves, Fill Noise, Flow, Flow Stripe,
+  Noise 1, Noise 2, Noise Pal, PacMan, Plasma, Rainbow, Rainbow Runner, Sinelon Rainbow and Washing
+  Machine can pass the limit at their default speed. In Noise 2, a quarter of all palettes does it,
+  and in Washing Machine one in six, with up to nine flashes a second.
 - **Chance**, in Rain. At its highest intensity, drops follow each other so closely every few
   minutes.
 - **Two settings with white or yellow** make the whole strip pulse slightly, three to four times a

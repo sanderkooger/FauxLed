@@ -19,10 +19,12 @@ Slow Transition turns whatever the strip shows into a new colour or palette, in 
 The seed and the time cannot tell what that was. It can be a frame of any other effect, or the
 middle of a transition that the user has interrupted.
 
-It is the only one of the 90 effects so far that needs this. The others work out their past. PacMan
-knows from the number of his steps what he has eaten and what "Smear" has left behind. Blends
-averages the palette at six earlier moments, and a dot of Perlin Move looks up where it was a moment
-ago.
+*Added later in Phase 3:* Percent needs it too. When it is told a new value, its bar goes on from
+where it stands, as it does in WLED.
+
+All other effects so far work out their past. PacMan knows from the number of his steps what he has
+eaten and what "Smear" has left behind. Blends averages the palette at six earlier moments, a dot of
+Perlin Move looks up where it was a moment ago, and a pixel of Sinelon when the dot went by.
 
 ## The details
 

@@ -2,10 +2,10 @@
 
 Date: 24 December 2026 · Status: accepted · Scope: Phase 1, the core package
 
-*Phase 3, 25 December 2026:* 80 more effects, in four batches. They needed no change to these
+*Phase 3, 25 December 2026:* 94 more effects, in five batches. They needed no change to these
 decisions, but a third way to blend, a way to say that a control does nothing, and one frame of the
-past ([ADR 0004](0004-what-an-effect-knows-of-the-past.md)). The cost of all 90 effects was measured
-again.
+past ([ADR 0004](0004-what-an-effect-knows-of-the-past.md)). The cost of all 104 effects was
+measured again.
 
 ## Decision
 
@@ -122,17 +122,35 @@ frame:
 | Wavesins | 0.037 | 0.089 | 0.156 | 0.291 | 0.557 | 0.16 % |
 | Shimmer | 0.039 | 0.070 | 0.114 | 0.203 | 0.381 | 0.11 % |
 | Morse Code | 0.031 | 0.078 | 0.134 | 0.244 | 0.480 | 0.13 % |
+| Fireworks Starburst | 0.070 | 0.205 | 0.346 | 0.629 | 2.531 | 0.35 % |
+| Dancing Shadows | 0.147 | 0.312 | 0.513 | 1.121 | 3.086 | 0.51 % |
+| Candle | 0.049 | 0.127 | 0.224 | 0.421 | 0.874 | 0.22 % |
+| Bouncing Balls | 0.039 | 0.096 | 0.136 | 0.193 | 0.318 | 0.14 % |
+| Popcorn | 0.056 | 0.144 | 0.228 | 0.400 | 0.730 | 0.23 % |
+| Drip | 0.058 | 0.177 | 0.260 | 0.435 | 0.748 | 0.26 % |
+| Sinelon | 0.051 | 0.121 | 0.183 | 0.328 | 0.613 | 0.18 % |
+| Sinelon Dual | 0.071 | 0.171 | 0.262 | 0.403 | 0.737 | 0.26 % |
+| Sinelon Rainbow | 0.059 | 0.147 | 0.291 | 0.509 | 0.877 | 0.29 % |
+| Plasma | 0.027 | 0.073 | 0.117 | 0.210 | 0.419 | 0.12 % |
+| Percent | 0.042 | 0.067 | 0.102 | 0.158 | 0.263 | 0.10 % |
+| Ripple Rainbow | 0.085 | 0.284 | 0.562 | 1.021 | 2.672 | 0.56 % |
+| Pacifica | 0.040 | 0.103 | 0.198 | 0.437 | 0.723 | 0.20 % |
+| Candle Multi | 0.053 | 0.138 | 0.244 | 0.449 | 0.968 | 0.24 % |
 | Color Clouds, busiest | 0.153 | 0.245 | 0.348 | 0.668 | 1.257 | 0.35 % |
 
 "Busiest" is during a crossfade, with the palette that is computed anew for every frame. Each number
 is the median of three runs. These differed by 7 % at the median and by less than 25 % in 95 of 100
 cells, but in one by a factor of two, because the machine had other work too. On Python 3.13.17,
-Juggle was the most expensive as well, with 0.63 ms for 8 fixtures.
+Juggle was the most expensive as well, with 0.63 ms for 8 fixtures. The last 14 effects, from
+Fireworks Starburst to Candle Multi, were measured later, in five runs. Ten of the others took 4 %
+longer then, at the median.
 
 The cost grows with the length of the strip, except for Twinkle: there it grows with the square,
 because each pixel compares its random number with those of all others. In Rain, each pixel looks
-for drops on the nine pixels above it, so the cost grows faster until a strip has about ten. A
-longer strip also has more dots in Perlin Move, and one bird more in Chunchun.
+for drops on the nine pixels above it, so the cost grows faster until a strip has about ten. The
+stars of Fireworks Starburst and the waves of Ripple Rainbow come from zones of 16 pixels, and a
+pixel looks into those next to its own as well, once a strip has several. A longer strip also has
+more spotlights in Dancing Shadows, more dots in Perlin Move, and one bird more in Chunchun.
 
 ### What Home Assistant adds
 
@@ -183,8 +201,9 @@ simulate many particles, or a measured frame of more than about 2 ms for 8 fixtu
   effect's own speed slider, by adding up scaled ticks, so neither can make an animation jump (P2a).
   That slider is the first one, if its name in WLED speaks of a speed: "Effect speed" for most
   effects, "Repeat speed" for Dissolve and "Frequency" for Blink Rainbow. The "Shift" of Palette
-  counts while its option "Animate Shift" is on. `strip_t` leaves the slider out. It is for motion
-  that another slider controls.
+  counts while its option "Animate Shift" is on. The "Gravity" of Bouncing Balls and Drip counts
+  too, because everything that moves in them falls. `strip_t` leaves the slider out. It is for
+  motion that another slider controls.
 - **Speed law.** A slider value `v` means a factor of 2^((v − 128) / 64), so ¼ at 0, 1 at 128 and
   almost 4 at the top. WLED does not document its own law. Two public previews fit ours: Wipe Random
   at 192 runs 1.95 times as fast as Wipe at 127, and ours would be 2.02.
@@ -196,8 +215,8 @@ simulate many particles, or a measured frame of more than about 2 ms for 8 fixtu
   place. The tests check that such a control changes nothing, and that every other one does. The
   integration hides the colour picker while the first colour is idle.
 - **The price.** Effects that build on their previous frame, such as fire and the particle systems,
-  do not fit this model. They will need state that the engine keeps for them. None of the first 90
-  needs it, so it is not designed yet. Even the pile of Tetrix follows from the time.
+  do not fit this model. They will need state that the engine keeps for them. None of the effects so
+  far needs it, so it is not designed yet. Even the pile of Tetrix follows from the time.
 
 ## The first ten effects
 

@@ -30,7 +30,7 @@ def popcorn(ctx: Context) -> RGB:
     color = BLACK if ctx.check2 else ctx.color2
     chance = 1 - 0.75 * (1 - ctx.intensity / 255) ** 2
     turn = int(ctx.t // TURN_MS)
-    for kernel in range(turn - 2, turn + 1):  # those that can still be in the air
+    for kernel in (turn - 1, turn):  # those that can still be in the air
         if ctx.random(kernel, 0) < chance:
             time = (ctx.t - (kernel + LATEST * ctx.random(kernel, 1)) * TURN_MS) / FLIGHT_MS
             flight = sqrt(LOWEST + (1 - LOWEST) * ctx.random(kernel, 2))

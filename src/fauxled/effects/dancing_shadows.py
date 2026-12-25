@@ -24,14 +24,16 @@ def dancing_shadows(ctx: Context) -> RGB:
     color = BLACK
     for spot in range(1 + round(max(ctx.length / 6, 2) * ctx.intensity / 128)):
         pass_ms = FASTEST_MS + (SLOWEST_MS - FASTEST_MS) * ctx.random(spot, 0)
-        turn, way = divmod(ctx.t / pass_ms + ctx.random(spot, 1), 1)
-        # On each pass it is another one.
-        side, size, look, tone = (ctx.random(spot, 2 + key, int(turn)) for key in range(4))
-        width = 1 + int(size * min(ctx.length / 4, WIDEST))
-        start = (way if side < 0.5 else 1 - way) * (ctx.length + width) - width
-        if look < DOTTED:
+        passes, way = divmod(ctx.t / pass_ms + ctx.random(spot, 1), 1)
+        turn = int(passes)  # on each it is another one
+        if ctx.random(spot, 2, turn) >= 0.5:
+            way = 1 - way
+        width = 1 + int(ctx.random(spot, 3, turn) * min(ctx.length / 4, WIDEST))
+        start = way * (ctx.length + width) - width
+        part = between(ctx.x, start, start + width)
+        if part == 0:
+            continue
+        if ctx.random(spot, 4, turn) < DOTTED:
             part = sum(between(ctx.x, start + dot, start + dot + 1) for dot in range(0, width, 2))
-        else:
-            part = between(ctx.x, start, start + width)
-        color = cover(color, ctx.palette(tone), part, mix)
+        color = cover(color, ctx.palette(ctx.random(spot, 5, turn)), part, mix)
     return color

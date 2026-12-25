@@ -25,7 +25,8 @@ SHORTEST_MS, LONGEST_MS = 900, 1600  # in which it swells, by chance
 FALL_MS, SPLASH_MS = 1100, 700
 FAINT = 0.35  # how light the drop is that always hangs there
 TAIL, TAIL_LIGHT = 4, 0.6  # behind a falling drop, in pixels, and how light it is at most
-HOP, HOP_LIGHT = 2, 0.5  # how high the spark hops, in pixels, and how light it is at most
+HOP = 2  # how high the spark hops, in pixels
+SPARK = 0.09  # the part of a pixel that it covers: too little for a flash, also on a light strip
 
 
 def _falling(ctx: Context, fallen: float) -> tuple[float, float]:
@@ -38,9 +39,9 @@ def _falling(ctx: Context, fallen: float) -> tuple[float, float]:
     if fallen < 1:
         return between(ctx.x, place, place + 1), tail
     gone = min((fallen - 1) * FALL_MS / SPLASH_MS, 1.0)
-    spark = HOP_LIGHT * (1 - abs(ctx.x - 4 * HOP * gone * (1 - gone)))
-    puddle = min(2 - 2 * gone, 1) if ctx.x == 0 else 0.0
-    return 0.0, max(tail * (1 - gone), spark * (1 - gone), puddle)
+    left = min(2 - 2 * gone, 1)  # of the light of the splash
+    hop = 4 * HOP * gone * (1 - gone)
+    return SPARK * left * between(ctx.x, hop, hop + 1), left * (1 if ctx.x == 0 else tail)
 
 
 @effect("FX_MODE_DRIP")

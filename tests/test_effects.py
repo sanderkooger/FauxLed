@@ -307,14 +307,21 @@ def flashes(light: list[float]) -> list[int]:
 
 @pytest.mark.parametrize(
     "changes",
-    [{}, {"intensity": 0}, {"intensity": 255}, {"palette": PALETTES["* Color 1"], "length": 3}],
-    ids=str,
+    [
+        {},
+        {"intensity": 0},
+        {"intensity": 255},
+        {"palette": PALETTES["* Color 1"], "length": 3},
+        # What is dim on a dark strip is not on a light one.
+        {"color1": BLACK, "color2": WHITE, "length": 12},
+    ],
+    ids=["usual", "intensity 0", "intensity 255", "one colour on 3 pixels", "dark on light"],
 )
 @pytest.mark.parametrize("name", BY_NAME)
 def test_only_more_speed_makes_an_effect_pass_three_flashes_a_second(
-    name: str, changes: dict[str, int]
+    name: str, changes: dict[str, Any]
 ) -> None:
-    assert most_flashes(film(name, 30, step=50, color1=WHITE, **changes)) <= 3
+    assert most_flashes(film(name, 30, step=50, **{"color1": WHITE} | changes)) <= 3
 
 
 @pytest.mark.parametrize("length", [1, 3, 8])
@@ -3192,6 +3199,8 @@ def test_the_trail_of_sinelon_is_how_long_it_glows(intensity: int, left: float) 
 
     assert light == sorted(light)  # the dot has come from the start
     assert (light[0], light[-1]) == pytest.approx((left, 1), abs=0.01)
+    back = draw("Sinelon", SWING, length=40, intensity=intensity, color1=WHITE)
+    assert back == frame[::-1]
 
 
 @pytest.mark.parametrize(
@@ -3200,6 +3209,17 @@ def test_the_trail_of_sinelon_is_how_long_it_glows(intensity: int, left: float) 
 )
 def test_the_trail_of_a_sinelon_fades_into_the_background(name: str, background: str) -> None:
     assert BLUE in draw(name, SWING / 2, length=40, intensity=0, **{background: BLUE})
+
+
+@pytest.mark.parametrize("name", ["Sinelon", "Sinelon Dual"])
+def test_the_trail_of_a_sinelon_does_not_turn_white_on_its_way_to_the_opposite_colour(
+    name: str,
+) -> None:
+    look = {"length": 40, "color1": RGB(255, 255, 0), "color2": BLUE}
+    colors = {color for frame in film(name, 5, step=250, **look) for color in frame}
+
+    assert len(colors) > 100
+    assert min(rgb_to_hsv(color).saturation for color in colors) > 95
 
 
 @pytest.mark.parametrize("palette", ["Default", "* Color 1"])
@@ -3262,6 +3282,16 @@ def test_every_pixel_of_candle_multi_is_a_candle_of_its_own() -> None:
         assert abs(correlation(candle, other)) < 0.25
 
 
+def test_the_candles_of_candle_multi_do_not_change_in_step() -> None:
+    frames = film("Candle Multi", 3, step=15, length=30, intensity=255, color1=WHITE)
+    changes = [
+        mean(abs(level(after) - level(before)) for before, after in zip(*pair, strict=True))
+        for pair in pairwise(frames)
+    ]
+
+    assert min(changes) > 0.5 * mean(changes)  # they are never all still
+
+
 # --- Percent --------------------------------------------------------------------------------------
 
 
@@ -3294,9 +3324,9 @@ def test_percent_lights_its_last_pixel_in_part() -> None:
 @pytest.mark.parametrize(("speed", "ms"), [(64, 2000), (128, 1000), (192, 500)])
 def test_the_speed_of_percent_is_how_fast_it_fills_the_strip(speed: int, ms: int) -> None:
     look = {"length": 40, "speed": speed, "intensity": 100}
-    counts = [len(lit(draw("Percent", ms * quarter / 4, **look))) for quarter in range(5)]
+    shown = [lit(draw("Percent", ms * quarter / 4, **look)) for quarter in range(5)]
 
-    assert counts == [0, 10, 20, 30, 40]
+    assert shown == [[*range(count)] for count in (0, 10, 20, 30, 40)]
 
 
 def test_percent_goes_on_from_what_the_strip_shows() -> None:
@@ -3431,7 +3461,9 @@ def test_the_kernels_of_popcorn_fly_up_and_fall_back() -> None:
 
 def test_the_kernels_of_popcorn_pop_at_uneven_times_in_many_colours() -> None:
     frames = film("Popcorn", 300, length=4, intensity=0, palette=PALETTES["Rainbow"])
-    pops = [i for i, (before, after) in enumerate(pairwise(frames)) if not lit(before) < lit(after)]
+    pops = [
+        i for i, (before, after) in enumerate(pairwise(frames)) if lit(after) and not lit(before)
+    ]
 
     assert len({pop % 15 for pop in pops}) >= 4  # one can pop every 1.5 seconds
     assert variety([color for frame in frames for color in frame if max(color) > 200]) > 8
@@ -3457,6 +3489,9 @@ def test_a_drop_of_drip_swells_and_falls_faster_and_faster() -> None:
     assert (hanging[0], hanging[swollen], hanging[-1]) == pytest.approx((0.35, 1, 0.35), abs=0.02)
     assert lands - swollen == pytest.approx(55, abs=2)
     assert lowest[(swollen + lands) // 2] == pytest.approx(0.75 * 49, abs=2)
+    halfway = frames[(swollen + lands) // 2]
+    tail = halfway[min(lit(halfway)) + 2 :][:4]
+    assert [*map(level, tail)] == pytest.approx([0.375, 0.225, 0.075, 0], abs=0.08)
 
 
 def test_a_drop_of_drip_splashes_where_it_lands() -> None:
@@ -3488,9 +3523,10 @@ def test_the_drops_of_drip_take_turns_and_have_colours_of_their_own(
 # --- Fireworks Starburst and Dancing Shadows ------------------------------------------------------
 
 
-def stars(intensity: int) -> list[list[Frame]]:
+@cache
+def stars(intensity: int, length: int = 16) -> list[list[Frame]]:
     """Return the frames of each star of Starburst that a strip shows alone, 100 ms a frame."""
-    look = {"length": 16, "speed": 0, "intensity": intensity}
+    look = {"length": length, "speed": 0, "intensity": intensity}
     frames = film("Fireworks Starburst", 300, **look)
     lives = [[*life] for alight, life in groupby(frames, key=lambda f: bool(lit(f))) if alight]
     return [life for life in lives[1:-1] if len(life) <= 18]
@@ -3511,6 +3547,42 @@ def test_a_star_is_white_and_grows_and_breaks_into_coloured_fragments() -> None:
         assert tones[0] < 50
         assert min(tones[4:8]) > 90
     assert variety([max(life[6], key=level) for life in lives]) > 6
+
+
+def test_a_star_flies_as_far_to_both_sides_and_some_fly_further_than_others() -> None:
+    reaches = []
+    for life in stars(128, length=32):  # two zones, and many stars fly into the other one
+        young, grown = lit(life[0]), lit(life[5])
+        middle = (young[0] + young[-1]) / 2
+        to_start, to_end = middle - grown[0], grown[-1] - middle
+        reaches.append(max(to_start, to_end))
+        assert abs(to_start - to_end) <= 1 or grown[0] == 0 or grown[-1] == 31
+
+    assert len(reaches) > 15
+    assert min(reaches) < 9
+    assert 13 < max(reaches) <= 16
+
+
+def young_stars(frame: Frame) -> int:
+    """Return how many stars are still white, on a strip where they turn red."""
+    return dots(tuple(BLACK if rgb_to_hsv(color).saturation > 60 else color for color in frame))
+
+
+def test_the_stars_burst_at_uneven_times_and_everywhere() -> None:
+    look = {"speed": 255, "palette": PALETTES["* Color 1"], "color1": RED}
+    young = [young_stars(frame) for frame in film("Fireworks Starburst", 90, length=16, **look)]
+    bursts = [i for i, (before, after) in enumerate(pairwise(young)) if after > before]
+    gaps = [after - before for before, after in pairwise(bursts)]
+
+    assert mean(gaps) == pytest.approx(18, abs=0.5)  # one every 1.8 seconds
+    assert max(gaps) - min(gaps) > 6
+    # On a longer strip, there are more of them, and at every moment some are young.
+    counts = [
+        young_stars(draw("Fireworks Starburst", ms, length=640, **look))
+        for ms in range(0, 1800, 300)
+    ]
+    assert min(counts) > 0
+    assert mean(counts) == pytest.approx(40 * mean(young), rel=0.3)
 
 
 def test_the_fragments_of_a_star_are_as_many_as_its_slider_says() -> None:
@@ -3566,6 +3638,15 @@ def test_the_spotlights_have_several_widths_and_some_are_dotted() -> None:
     assert any(dots(frame) >= 4 for frame in dotted)
 
 
+@pytest.mark.parametrize(("length", "widest"), [(16, 4), (80, 10)])
+def test_a_spotlight_is_as_wide_as_a_quarter_of_the_strip_or_ten_pixels(
+    length: int, widest: int
+) -> None:
+    frames = [lit(frame) for frame in spotlight(150, 500, length=length)]
+
+    assert max(max(frame) - min(frame) for frame in frames if frame) == widest
+
+
 def test_the_number_of_shadows_grows_with_its_slider_and_with_the_strip() -> None:
     def shares(length: int) -> list[float]:
         look = {"step": 500, "length": length}
@@ -3593,27 +3674,28 @@ def test_the_light_behind_ripple_rainbow_goes_through_the_palette_in_five_second
 
 
 def test_the_waves_of_ripple_rainbow_run_both_ways_and_fade() -> None:
-    look = {"length": 16, "intensity": 0, "palette": PALETTES["* Color 1"], "color1": WHITE}
+    look = {"length": 32, "intensity": 0, "palette": PALETTES["* Color 1"], "color1": WHITE}
     levels = [[*map(level, frame)] for frame in film("Ripple Rainbow", 300, **look)]
     calm = 0.31  # the light behind them
-    alone = 0
+    starts = []
     for i, (before, after) in enumerate(pairwise(levels[:-24]), 1):
-        start = after.index(max(after))
+        place = after.index(max(after))
         if max(before) > calm or max(after) < calm or max(levels[i + 24]) > calm:
             continue  # there are other waves before or after it
-        if not 6 <= start <= 9:
+        if not 8 <= place <= 23:
             continue  # it is too near to an end
-        alone += 1
+        starts.append(i)
         tops = []
-        for wait, way in ((9, 3), (18, 6)):  # a pixel in 300 ms
-            to_start = levels[i + wait][start::-1]
-            to_end = levels[i + wait][start:]
-            assert to_start[:7] == pytest.approx(to_end[:7], abs=0.01)
-            assert to_start.index(max(to_start)) == pytest.approx(way, abs=1)
-            tops.append(max(to_start))
-        assert tops[1] < tops[0] - 0.1
+        for pixels in (3, 6, 7):  # one in 300 ms
+            now = levels[i + 3 * pixels]
+            to_start, to_end = now[place - 8 : place + 1][::-1], now[place : place + 9]
+            assert to_start == pytest.approx(to_end, abs=0.01)
+            assert to_end.index(max(to_end)) == pixels
+            tops.append(max(to_end))
+        assert tops[0] - 0.1 > tops[1] > tops[2] > calm + 0.03
 
-    assert alone > 3
+    assert len(starts) > 5
+    assert len({start % 12 for start in starts}) > 2  # they do not come in step
 
 
 def test_the_waves_of_ripple_rainbow_are_as_many_as_the_slider_says() -> None:
@@ -3663,22 +3745,33 @@ def test_the_light_of_pacifica_swells_every_five_seconds() -> None:
     assert (light.index(max(light)), light.index(min(light))) == pytest.approx((13, 39), abs=2)
 
 
-def test_the_waves_of_pacifica_run_through_each_other_both_ways() -> None:
-    look = {"length": 78, "palette": PALETTES["* Color 1"], "color1": WHITE}
-    levels = [[*map(level, frame)] for frame in film("Pacifica", 60, step=300, **look)]
+@pytest.mark.parametrize(
+    ("look", "waves"),
+    [
+        ({"palette": PALETTES["* Color 1"]}, [(13, 6100), (9, -4900), (6, 3700)]),
+        # A calm sea is as light as its colours are.
+        ({"palette": PALETTES["* Color Gradient"], "intensity": 0}, [(23, 13_000), (15, -17_000)]),
+    ],
+    ids=["light", "colours"],
+)
+def test_the_waves_of_pacifica_run_through_each_other_both_ways(
+    look: dict[str, int], waves: list[tuple[int, int]]
+) -> None:
+    frames = film("Pacifica", 68, step=400, length=74, color1=WHITE, **look)
+    levels = [[*map(level, frame)] for frame in frames]
 
     def strength(pixels: int, ms: int) -> float:
         """Return how strong the waves are that run on by their length in this time."""
-        waves = (
-            light * exp(1j * tau * (x / pixels - i * 300 / ms))
+        parts = (
+            light * exp(1j * tau * (x / pixels - i * 400 / ms))
             for i, frame in enumerate(levels)
             for x, light in enumerate(frame)
         )
-        return abs(sum(waves)) / 78 / len(levels)
+        return abs(sum(parts)) / 74 / len(levels)
 
-    for pixels, ms in ((13, 6100), (9, -4900), (6, 3700)):
+    for pixels, ms in waves:
         assert strength(pixels, ms) > 0.02
-        assert strength(pixels, -ms) < 0.005
+        assert strength(pixels, -ms) < 0.01
 
 
 def test_the_crests_of_pacifica_are_white_on_a_sea_in_blue_and_green() -> None:

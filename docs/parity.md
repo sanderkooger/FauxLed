@@ -170,24 +170,32 @@ and the time. PacMan, for example, counts the steps since the start of the game.
 
 ## The last 14
 
-The 14 effects that were still planned after the four batches, built on their own branch.
+These lie between Rolling Balls and Sunrise in WLED's order. Heartbeat, which is among them, came
+with the second batch.
 
 | Effect | What it brings |
 |---|---|
-| Sinelon | A dot that sweeps the strip and leaves a fading trail |
-| Sinelon Dual | Two dots, one from each end |
-| Sinelon Rainbow | The same sweep over a rainbow |
-| Pacifica | Long, slow blue waves |
-| Plasma | Soft blobs of colour that drift and blend |
-| Candle | One flickering flame |
-| Candle Multi | Several flickering flames |
-| Dancing Shadows | Shadows that pass over a lit strip |
-| Drip | Drops that gather, stretch and fall |
-| Fireworks Starburst | A burst whose sparks fly out and fade |
-| Bouncing Balls | Balls that fall under gravity and bounce |
-| Popcorn | Small bursts that pop, one after another |
-| Percent | The strip fills or empties with a colour |
-| Ripple Rainbow | Ripples in rainbow colours |
+| Fireworks Starburst | Stars that break into fragments, and a slider for chance |
+| Dancing Shadows | Spotlights that wander over a dark strip, each at a pace of its own |
+| Candle | A flame that flickers irregularly |
+| Bouncing Balls | Gravity: balls that bounce lower and lower |
+| Popcorn | Kernels that pop at uneven times, fly up and fall back |
+| Drip | Drops that swell, fall faster and faster, and splash |
+| Sinelon | A dot that swings like a pendulum, and a trail that fades behind it |
+| Sinelon Dual | Two of them, which cross each other's trail |
+| Sinelon Rainbow | A trail that keeps the colours that the dot had on its way |
+| Plasma | Bubbles that melt together and part again, in light and colour |
+| Percent | A bar that fills up from wherever it stands |
+| Ripple Rainbow | Waves that run to both sides from where they start |
+| Pacifica | Waves that run through each other, with white crests where they meet |
+| Candle Multi | A candle for every pixel |
 
-The points where WLED's documentation left the controls open (Sinelon's third colour, Pacifica's
-"Angle", Drip's palette) are listed in [provenance.md](provenance.md).
+Percent is the second effect that needs the frame of the past, after Slow Transition. The other 13
+need nothing but the seed and the time. The bounces of a ball, for example, follow from how long ago
+it was let go. "Gravity" in Bouncing Balls and Drip counts as a speed: everything that moves there
+falls.
+
+So that a few bulbs can show them, and do not flash too often, some of them are calmer or smaller
+than in WLED. There are fewer balls and kernels, the waves of Ripple Rainbow are slower, and those
+of Plasma and Pacifica are shorter. [provenance.md](provenance.md#undetermined) lists what nothing
+explained.

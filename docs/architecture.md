@@ -136,7 +136,7 @@ if it is out of date or if an effect that counts as implemented does not draw it
 |---|---|
 | How does the core get into Home Assistant? | **Settled** in Phase 2: inside the release, [ADR 0002](adr/0002-shipping-the-core.md) |
 | Darkness against S5, flashing, RGBWW conversion | **Settled** in Phase 2, [ADR 0003](adr/0003-driving-real-lights.md) |
-| Do real bulbs keep up, and does it look right (Q4, T2, T4)? | **Open.** Everything was tested with simulated lights. |
+| Do real bulbs keep up, and does it look right (Q4, T2, T4)? | **Partly.** On five IKEA spots, the self-test passed all effects ([CHANGELOG.md](../CHANGELOG.md)). [Benchmarks.md](../Benchmarks.md) collects how many frames a second bulbs reach. How it looks next to a WLED strip, and how it does over a day, is open. |
 | Does it stay below 5 % of a core (K5)? | **Settled** in Phase 4: just. 4.8 % with the work of Home Assistant itself, if the recorder leaves out the lights and their commands. A slider lowers the frame rate for slow servers and long strips, [ADR 0008](adr/0008-frame-rate-and-load.md). Not measured on a small server. |
 | Which colours can a colour light not show (C3)? | **Undetermined.** Home Assistant does not say. Clipping is only reported for white lights. |
 | Controls without a service: colours 2 and 3, custom sliders, checkboxes (P2, H3) | **Settled** in Phase 4. Each has a service and an attribute, [ADR 0006](adr/0006-wleds-controls-in-home-assistant.md). |

@@ -5,6 +5,20 @@ What changes for the people who use FauxLed. The format follows
 [Semantic Versioning](https://semver.org/): as long as they begin with 0, a new minor version may
 break something that worked before, and this file says so.
 
+## Unreleased
+
+### Added
+
+- **The self-test can play only some effects, and for longer**, with its new fields `effects` and
+  `duration`. Its report now names the effects that a light failed, and counts the frames that were
+  skipped.
+- **[Benchmarks.md](Benchmarks.md)**, for the frame rates that real bulbs reach. Those who change
+  FauxLed can try it on their own lights and add them with `tools/bench_lights.py`.
+
+### Fixed
+
+- The self-test no longer counts the answer to a command from before it began.
+
 ## 0.0.1 — 25 December 2026
 
 The first release.

@@ -37,6 +37,7 @@ DOCUMENTS = {
         "build_manifest.py",
         "tests/test_golden.py",
         "tools/bench_frame.py",
+        "tools/bench_lights.py",
         "tools/bench_load.py",
         "tools/build_bundle.py",
         "tools/build_parity.py",
@@ -54,6 +55,14 @@ DOCUMENTS = {
         "git commit -s",
         "pre-commit",
         "Conventional Commits",
+        "tools/bench_lights.py",
+        "Benchmarks.md",
+    ),
+    "Benchmarks.md": (
+        "| Bulb type | Connected by | Bulbs | Framerate |",
+        "commands that all bulbs answered ÷ seconds ÷ number of bulbs",
+        "each bulb, not for the strip",
+        "tools/bench_lights.py",
     ),
     "CHANGELOG.md": (
         "0.0.1",
@@ -95,6 +104,7 @@ DOCUMENTS = {
         "Frame rate",
         "recorder",
         "flash",
+        "tools/bench_lights.py",
         "Remove",
     ),
     "docs/adr/0001-engine-design-and-language.md": ("pure Python", "K5", "seam", "ms per frame"),
@@ -258,6 +268,7 @@ def test_there_are_forms_for_issues_and_pull_requests() -> None:
         assert any(field.get("validations", {}).get("required") for field in fields)
     pull_request = (ROOT / ".github/PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
     assert "No WLED code was copied" in pull_request
+    assert "tools/bench_lights.py" in pull_request
 
 
 def test_the_texts_name_every_field_of_every_service() -> None:

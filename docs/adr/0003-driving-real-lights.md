@@ -196,7 +196,8 @@ A strip can still pass the limit in six ways, and the guide warns of each:
 ## Left open
 
 - **Real bulbs.** Nothing in this document has been tried on real ones (Q4, T2, T4). Mesh networks
-  such as Zigbee may not carry 80 commands a second.
+  such as Zigbee may not carry 80 commands a second. *Added in Phase 4:*
+  [Benchmarks.md](../../Benchmarks.md) collects how many commands real bulbs answer.
 - **The load.** It grows with the number of commands, so a lower frame rate would help slow servers.
   *Settled in Phase 4:* [ADR 0008](0008-frame-rate-and-load.md).
 - **Z-Wave.Me** ignores the brightness in a command that also has a colour. Its lights will be too

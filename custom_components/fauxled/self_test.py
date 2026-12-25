@@ -1,17 +1,18 @@
-"""The self-test: plays every effect for a moment and notes how the lights cope (H8)."""
+"""The self-test: plays effects for a moment each and notes how the lights cope (H8)."""
 
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from datetime import datetime
+from time import monotonic
 from typing import Any
 
 from homeassistant.util import dt as dt_util
 
 from .fixture import Fixture
 
-SWEEP_SECONDS = 2.0  # for each effect
+SWEEP_SECONDS = 2.0  # for each effect, if the user does not say how long
 
-_COUNTERS = ("sent", "answered", "dropped", "failed")
+# Every frame is sent, skipped or dropped, as long as the light can be reached.
+_COUNTERS = ("sent", "skipped", "dropped", "answered", "failed")
 
 
 class SelfTest:
@@ -22,14 +23,16 @@ class SelfTest:
     """
 
     def __init__(self, fixtures: Sequence[Fixture]) -> None:
-        """Start a test of these lights."""
+        """Prepare a test of these lights."""
         self.effects: dict[str, bool] = {}
         self._fixtures = fixtures
-        self._started = dt_util.utcnow()
-        self._ended: datetime | None = None
-        self._before = [_counters(fixture) for fixture in fixtures]
-        self._passed = [True] * len(fixtures)
-        for fixture in fixtures:
+        self._failed: list[list[str]] = [[] for _ in fixtures]  # which effects each light failed
+
+    def begin(self) -> None:
+        """Count from here on."""
+        self._started, self._begin = dt_util.utcnow(), monotonic()
+        self._before = [_counters(fixture) for fixture in self._fixtures]
+        for fixture in self._fixtures:
             fixture.latencies.clear()
 
     @contextmanager
@@ -43,20 +46,23 @@ class SelfTest:
             for fixture, old, new in zip(self._fixtures, before, after, strict=True)
         ]
         self.effects[name] = all(passed)
-        self._passed = [a and b for a, b in zip(self._passed, passed, strict=True)]
+        for effects, light_passed in zip(self._failed, passed, strict=True):
+            if not light_passed:
+                effects.append(name)
 
     def report(self) -> dict[str, Any]:
         """Return the results as plain JSON values."""
-        lights = zip(self._fixtures, self._before, self._passed, strict=True)
+        lights = zip(self._fixtures, self._before, self._failed, strict=True)
         return {
-            "passed": all(self._passed),
+            "passed": all(self.effects.values()),
             "started": self._started.isoformat(),
-            "seconds": round((dt_util.utcnow() - self._started).total_seconds(), 1),
+            "seconds": round(monotonic() - self._begin, 1),
             "effects": self.effects,
             "lights": [
                 {
                     "entity_id": fixture.entity_id,
-                    "passed": passed,
+                    "passed": not failed,
+                    "failed_effects": failed,
                     "reachable": fixture.ready,
                     **{name: count - before[name] for name, count in _counters(fixture).items()},
                     "latency_ms": milliseconds(fixture.latency),
@@ -64,7 +70,7 @@ class SelfTest:
                     "all_colors_shown": not fixture.clipped,
                     "last_error": fixture.last_error,
                 }
-                for fixture, before, passed in lights
+                for fixture, before, failed in lights
             ],
         }
 

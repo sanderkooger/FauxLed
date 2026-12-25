@@ -225,19 +225,19 @@ async def test_a_value_out_of_range_is_refused(
 # --- the self-test (H8) ---------------------------------------------------------------------------
 
 
+def begin_self_test(hass: HomeAssistant, **fields: Any) -> asyncio.Task[Any]:
+    """Begin the self-test, which goes on while time passes."""
+    data = {"entity_id": "light.shelf", **fields}
+    return hass.async_create_task(
+        hass.services.async_call("fauxled", "self_test", data, blocking=True, return_response=True)
+    )
+
+
 async def self_test(
-    hass: HomeAssistant, clock: FakeTime, seconds: float = SELF_TEST
+    hass: HomeAssistant, clock: FakeTime, seconds: float = SELF_TEST, **fields: Any
 ) -> dict[str, Any]:
     """Run the self-test and return its report."""
-    testing = hass.async_create_task(
-        hass.services.async_call(
-            "fauxled",
-            "self_test",
-            {"entity_id": "light.shelf"},
-            blocking=True,
-            return_response=True,
-        )
-    )
+    testing = begin_self_test(hass, **fields)
     await clock.passes(seconds)
     assert testing.done()
     report: dict[str, Any] = (await testing)["light.shelf"]
@@ -262,6 +262,89 @@ async def test_the_self_test_plays_every_effect_and_measures_every_light(
     assert first["sent"] > second["sent"] >= len(NAMES)
     assert (first["all_colors_shown"], second["all_colors_shown"]) == (True, False)
     assert entry.runtime_data.report == report
+
+
+async def test_the_self_test_can_play_some_effects_for_longer(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    light = FakeLight("a", clock, latency=0.25)
+    await add_strip(hass, light)
+
+    report = await self_test(
+        hass, clock, 25, effects=["Rainbow", "blink", "rainbow"], duration={"seconds": 10}
+    )
+
+    assert report["effects"] == {"Rainbow": True, "Blink": True}  # each of them once
+    assert report["seconds"] == pytest.approx(20, abs=1)
+
+
+async def test_the_self_test_accounts_for_every_frame(hass: HomeAssistant, clock: FakeTime) -> None:
+    await add_strip(hass, FakeLight("fast", clock), FakeLight("slow", clock, latency=0.45))
+
+    busy = await self_test(hass, clock, 70, effects=["Rainbow"], duration=60)
+    calm = await self_test(hass, clock, 70, effects=["Solid"], duration=60)
+
+    # What benchmarks are made of: ten frames a second, and how many of them a light has shown.
+    for report in (busy, calm):
+        assert report["seconds"] == pytest.approx(60, abs=1)
+        for light in report["lights"]:
+            frames = light["sent"] + light["skipped"] + light["dropped"]
+            assert frames / report["seconds"] == pytest.approx(10, abs=0.2)
+            assert light["answered"] == light["sent"]
+    fast, slow = (light["answered"] / busy["seconds"] for light in busy["lights"])
+    assert (fast, slow) == (pytest.approx(10, abs=0.2), pytest.approx(2, abs=0.1))
+    assert [light["skipped"] for light in busy["lights"]] == [0, 0]
+    assert [light["sent"] for light in calm["lights"]] == [1, 1]
+
+
+async def test_what_the_strip_did_before_is_not_a_part_of_the_self_test(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    light = FakeLight("a", clock, latency=0.45)
+    await add_strip(hass, light)
+    await call(hass, "light.turn_on", effect="Rainbow")
+    await clock.passes(5.1)
+    assert light.busy  # with a command of the strip itself
+
+    report = await self_test(hass, clock, 15, effects=["Rainbow"], duration=10)
+
+    (counted,) = report["lights"]
+    assert counted["answered"] == counted["sent"]
+
+
+async def test_the_self_test_names_the_effects_that_a_light_failed(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    bad = FakeLight("bad", clock)
+    await add_strip(hass, FakeLight("good", clock), bad)
+
+    testing = begin_self_test(hass, effects=["Rainbow", "Breathe", "Colorloop"])
+    await clock.passes(3)
+    bad.error = HomeAssistantError("no route")
+    await clock.passes(0.3)
+    bad.error = None
+    await clock.passes(10)
+    report = (await testing)["light.shelf"]
+
+    assert report["effects"] == {"Rainbow": True, "Breathe": False, "Colorloop": True}
+    assert [light["failed_effects"] for light in report["lights"]] == [[], ["Breathe"]]
+    assert [light["passed"] for light in report["lights"]] == [True, False]
+
+
+@pytest.mark.parametrize(
+    "fields", [{"effects": ["Nonsense"]}, {"effects": []}, {"duration": 0.5}, {"duration": "x"}]
+)
+async def test_the_self_test_refuses_what_makes_no_sense(
+    hass: HomeAssistant, clock: FakeTime, fields: dict[str, Any]
+) -> None:
+    light = FakeLight("a", clock)
+    await add_strip(hass, light)
+
+    with pytest.raises((ServiceValidationError, vol.Invalid)):
+        await call(hass, "fauxled.self_test", **fields)
+
+    await clock.passes(1)
+    assert not light.calls
 
 
 async def test_a_strip_that_was_off_is_off_after_the_self_test(
@@ -374,7 +457,7 @@ async def test_only_one_self_test_runs_at_a_time(hass: HomeAssistant, clock: Fak
 
 async def test_unloading_ends_the_self_test(hass: HomeAssistant, clock: FakeTime) -> None:
     entry = await add_strip(hass, FakeLight("a", clock))
-    testing = asyncio.ensure_future(entry.runtime_data.async_self_test())
+    testing = asyncio.ensure_future(entry.runtime_data.async_self_test(EFFECTS, 2))
     await clock.passes(5)
 
     assert await hass.config_entries.async_unload(entry.entry_id)

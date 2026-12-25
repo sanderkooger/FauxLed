@@ -1,6 +1,6 @@
 """The strip as a light entity."""
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import timedelta
 from typing import Any, Literal
@@ -214,9 +214,12 @@ class StripLight(LightEntity, RestoreEntity):
         """Stay on the entry that is on now."""
         await self._change(lambda strip: strip.play(None))
 
-    async def async_self_test(self) -> dict[str, Any]:
-        """Play every effect for a moment and return how the lights coped (H8)."""
-        return await self._runtime.async_self_test()
+    async def async_self_test(
+        self, duration: timedelta, effects: Iterable[str] | None = None
+    ) -> dict[str, Any]:
+        """Play every effect, or only some, for a while and return how the lights coped (H8)."""
+        codes = EFFECTS if effects is None else dict.fromkeys(map(_effect_code, effects))
+        return await self._runtime.async_self_test(codes, duration.total_seconds())
 
     async def _set(self, names: Sequence[str], given: Mapping[str, Any]) -> None:
         """Change those of the named controls that were given; one is the least."""

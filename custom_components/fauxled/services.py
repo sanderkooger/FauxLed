@@ -14,6 +14,7 @@ from fauxled.engine import MAX_SPEED, MIN_SPEED
 from fauxled.playlist import MAX_ENTRIES, MAX_MS, MIN_MS
 
 from .const import DOMAIN
+from .self_test import SWEEP_SECONDS
 
 
 def _whole(low: int, high: int) -> vol.All:
@@ -33,14 +34,15 @@ _CUSTOM_SLIDERS = {
 _CHECKBOXES = {vol.Optional(name): cv.boolean for name in ("check1", "check2", "check3")}
 _COLOR = vol.All(vol.Coerce(tuple), vol.ExactSequence((cv.byte,) * 3))
 _COLORS = {vol.Optional(name): _COLOR for name in ("color1", "color2", "color3")}
+_DURATION = vol.All(
+    cv.positive_time_period,
+    vol.Range(min=timedelta(milliseconds=MIN_MS), max=timedelta(milliseconds=MAX_MS)),
+)
 
 _ENTRY = vol.Schema(
     {
         vol.Required("effect"): cv.string,
-        vol.Optional("duration", default=timedelta(seconds=10)): vol.All(  # WLED's default
-            cv.positive_time_period,
-            vol.Range(min=timedelta(milliseconds=MIN_MS), max=timedelta(milliseconds=MAX_MS)),
-        ),
+        vol.Optional("duration", default=timedelta(seconds=10)): _DURATION,  # WLED's default
         vol.Optional("palette"): cv.string,
         **{vol.Optional(name): slider for name, slider in _SLIDERS.items()},
         **_CUSTOM_SLIDERS,
@@ -71,7 +73,10 @@ _SERVICES: dict[str, dict[Any, Any]] = {
         vol.Optional("transition"): _number(0, 3600),
     },
     "stop_playlist": {},
-    "self_test": {},
+    "self_test": {
+        vol.Optional("effects"): vol.All(cv.ensure_list, vol.Length(min=1), [cv.string]),
+        vol.Optional("duration", default=timedelta(seconds=SWEEP_SECONDS)): _DURATION,
+    },
 }
 
 

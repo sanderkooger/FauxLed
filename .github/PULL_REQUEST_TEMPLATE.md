@@ -2,6 +2,8 @@
 
 - [ ] There is a test that failed before the change.
 - [ ] All gates pass: `uvx pre-commit run --all-files`.
+- [ ] `tools/bench_lights.py` passed on my lights, and its row in Benchmarks.md is part of this. Or:
+      this changes nothing that lights are told, or I have no lights to try it on.
 - [ ] No WLED code was copied or translated (docs/provenance.md).
 - [ ] Manifests were regenerated with the tools, not edited by hand.
 - [ ] The docs match the change, and CHANGELOG.md names what users will notice.

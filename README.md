@@ -11,7 +11,7 @@ them in order, and run WLED's 1-D effects and palettes across them under the nam
 Each column is a bulb, and time runs from top to bottom: 12 seconds on a strip of 8 bulbs. Sunrise
 is still dark then, because it takes an hour.
 
-## Status: Phase 4 — getting ready for the first release
+## Status: Phase 4 — the first release is out
 
 - Any mix of lights that can be dimmed becomes a strip, in Home Assistant's user interface.
 - 135 of WLED's 165 strip effects and all 73 palettes work, with WLED's defaults, and 11 of its
@@ -21,8 +21,8 @@ is still dark then, because it takes an hour.
   sliders and checkboxes. Playlists show effects one after another.
 - A self-test shows whether the lights keep up.
 
-It has been tested with simulated lights only, not yet on real bulbs. There is no release yet;
-[CHANGELOG.md](CHANGELOG.md) says what the first one will bring.
+It is tested with simulated lights and on [five real bulbs](CHANGELOG.md).
+[Benchmarks.md](Benchmarks.md) is for the frame rates that real bulbs reach.
 
 ## Before you start
 
@@ -101,6 +101,7 @@ A `.gif` plays in real time. A `.png` shows the whole run at once, as above.
 
 - [docs/guide.md](docs/guide.md): using FauxLed in Home Assistant
 - [docs/parity.md](docs/parity.md): every WLED effect, and whether FauxLed has it
+- [Benchmarks.md](Benchmarks.md): how many frames a second real bulbs reach
 - [CHANGELOG.md](CHANGELOG.md): what changes from one version to the next
 - [docs/requirements.md](docs/requirements.md): the full specification
 - [docs/architecture.md](docs/architecture.md): how it is built, and what is still open

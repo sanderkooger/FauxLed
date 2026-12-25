@@ -360,7 +360,17 @@
     },
     "self_test": {
       "name": "Self-test",
-      "description": "Plays every effect for two seconds and reports how the lights coped, with the latency of each. Afterwards the strip goes on with what it was doing. Some effects flash."
+      "description": "Plays every effect for two seconds and reports how the lights coped, with the latency of each. Afterwards the strip goes on with what it was doing. Some effects flash.",
+      "fields": {
+        "effects": {
+          "name": "Effects",
+          "description": "The names of the effects to play, one by one. The default is all of them."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long to play each effect, from a second to a day. The default is 2 seconds."
+        }
+      }
     }
   },
   "exceptions": {

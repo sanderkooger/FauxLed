@@ -230,3 +230,13 @@ self_test:
     entity:
       integration: fauxled
       domain: light
+  fields:
+    effects:
+      example: '["Rainbow", "Blink"]'
+      selector:
+        text:
+          multiple: true
+    duration:
+      example: 60
+      selector:
+        duration:

@@ -2,9 +2,9 @@
 
 The working manual for coding agents and people. [docs/requirements.md](docs/requirements.md) is the
 specification. FauxLed is in Phase 4: it has all of WLED's effects for strips that need no sound,
-except Image, and is being made ready for its first release. [docs/parity.md](docs/parity.md) says
-how far it is with each effect, and [docs/architecture.md](docs/architecture.md#open-questions) what
-is still open.
+except Image, and 0.0.1 is its first release. [docs/parity.md](docs/parity.md) says how far it is
+with each effect, and [docs/architecture.md](docs/architecture.md#open-questions) what is still
+open.
 
 ## Repo map
 
@@ -35,6 +35,7 @@ is still open.
 | `tools/build_parity.py` | Generates `parity.json`, the status of every effect, and the table in `docs/parity.md` |
 | `tools/bench_frame.py` | Measures the processor time per frame |
 | `tools/bench_load.py` | Measures what a strip costs in a real Home Assistant (K5) |
+| `tools/bench_lights.py` | Runs this checkout in somebody's own Home Assistant, tests it on their lights and measures the frame rate |
 | `tools/build_bundle.py` | Packs the integration and the core into `fauxled.zip` |
 | `tests/` | The tests of the core; `golden_frames.json` holds a hash of what each effect draws |
 | `tests/ha/` | The tests of the integration, with fake lights and fake time in `fakes.py` |
@@ -43,6 +44,7 @@ is still open.
 | `docs/architecture.md` | How it is built, and what is still open |
 | `docs/adr/` | Decisions, with their reasons and measurements |
 | `docs/provenance.md` | What was taken from WLED, what was read, and what is undetermined |
+| `Benchmarks.md` | The frame rates of real bulbs, and what they mean. `tools/bench_lights.py` writes the table. |
 | `CHANGELOG.md` | What changes for users |
 
 ## Commands
@@ -67,7 +69,13 @@ uv run python tools/build_parity.py                   # the status of every effe
 uv run python tools/bench_frame.py                    # processor time per frame, 1.5 minutes
 uv run python tools/bench_load.py                     # load of a real Home Assistant, 6 minutes
 uv run python tools/build_bundle.py                   # what a release installs: dist/fauxled.zip
+uv run python tools/bench_lights.py --ssh USER@HOST   # try this checkout on real lights, 10 minutes
 ```
+
+The last one **restarts the Home Assistant of a home** and makes its lights flash. If you are an
+agent, run it only when you were asked to, and say so before you do.
+[The guide](docs/guide.md#try-a-change-on-your-own-lights) has its options. It needs `HASS_URL` and
+`HASS_TOKEN` in the environment. No test may touch a real Home Assistant.
 
 CI also asks for 90 % test coverage, of the core and of the integration: add `--cov=fauxled` or
 `--cov=custom_components.fauxled` to the commands above.
@@ -251,6 +259,8 @@ runs all checks and publishes the release with `fauxled.zip`.
 
 - `ruff check`, `ruff format --check`, `mypy src custom_components` and `pytest -q` all pass.
 - New behaviour has a test that failed before the change.
+- What changes how lights are driven was tried on real ones with `tools/bench_lights.py`, and
+  `Benchmarks.md` has the row. If that was not possible, say so.
 - The docs match the code, `CHANGELOG.md` names what users will notice, and anything undetermined is
   written down.
 - Nothing from WLED was copied beyond what [docs/provenance.md](docs/provenance.md) lists.

@@ -3,7 +3,7 @@
 import pytest
 
 # Imported before the harness can look for `custom_components` in a configuration of its own.
-from custom_components.fauxled import fixture, runtime
+from custom_components.fauxled import fixture, runtime, self_test
 from fakes import FakeTime, InlineExecutor
 
 
@@ -27,6 +27,7 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> FakeTime:
     clock = FakeTime()
     monkeypatch.setattr(fixture, "monotonic", clock.monotonic)
     monkeypatch.setattr(runtime, "monotonic", clock.monotonic)
+    monkeypatch.setattr(self_test, "monotonic", clock.monotonic)
     monkeypatch.setattr(runtime, "sleep", clock.sleep)
     monkeypatch.setattr(runtime, "ThreadPoolExecutor", InlineExecutor)
     return clock

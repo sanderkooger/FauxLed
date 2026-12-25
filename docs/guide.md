@@ -20,7 +20,8 @@ Every light that Home Assistant can dim can be a pixel, whatever its make. Kinds
 - A strip can have any number of lights. Each of them makes it more expensive for the processor; see
   [Frame rate](#frame-rate).
 
-FauxLed has not been tried on real bulbs yet, only on simulated ones.
+So far, FauxLed has been tried on few real bulbs. [Benchmarks.md](../Benchmarks.md) has the frame
+rates that they reach, and you can [add yours](#try-a-change-on-your-own-lights).
 
 ## Options
 
@@ -109,7 +110,7 @@ target. They change what it shows, but never switch it on or off.
 | `fauxled.set_checkboxes` | `check1`, `check2` and `check3`, or some of them | Turns options of the effect on or off |
 | `fauxled.start_playlist` | `entries`, `repeat`, `transition` | Shows effects one after another, [see below](#playlists) |
 | `fauxled.stop_playlist` | | Stays on the entry that is on |
-| `fauxled.self_test` | | Tests the strip, [see below](#self-test) |
+| `fauxled.self_test` | `effects`, `duration` | Tests the strip, [see below](#self-test) |
 
 Capitals do not matter in the names of effects and palettes. In Sunrise and Slow Transition, the
 speed is [a number of minutes](#light-that-changes-for-minutes). In Percent, the intensity is how
@@ -286,9 +287,9 @@ actions:
 
 ## Self-test
 
-The self-test plays every effect for two seconds, four and a half minutes in all, and then goes on
-with what the strip was doing. With a low [frame rate](#frame-rate) it takes up to seven minutes.
-Switching the strip on or off stops it.
+The self-test plays every effect for two seconds, and then goes on with what the strip was doing. It
+takes about five minutes, six if the lights answer slowly, and up to seven with a low
+[frame rate](#frame-rate). Switching the strip on or off stops it.
 
 ```yaml
 - action: fauxled.self_test
@@ -296,10 +297,28 @@ Switching the strip on or off stops it.
     entity_id: light.shelf
 ```
 
+| Field | Default | Meaning |
+|---|---|---|
+| `effects` | all | The names of the effects to play |
+| `duration` | 2 | How long to play each of them, from a second to a day: seconds, `"hh:mm:ss"`, or hours, minutes and seconds |
+
 A light passes if it could be reached, answered during every effect and refused nothing. For each
-light, the response tells how many commands were sent, answered and failed, how many frames were
-dropped, the usual and the highest latency, and whether it can show all colours. The last report is
-also in the diagnostics.
+light, the response tells which effects it failed, how many frames were sent, skipped and dropped,
+how many commands were answered and failed, the usual and the highest latency, and whether it can
+show all colours. The last report is also in the diagnostics.
+
+**How fast are your lights?** Play one effect for a minute. What a light `answered`, divided by the
+`seconds`, is its [framerate](../Benchmarks.md#what-the-framerate-is):
+
+```yaml
+- action: fauxled.self_test
+  target:
+    entity_id: light.shelf
+  data:
+    effects:
+      - Rainbow
+    duration: 60
+```
 
 ## Sensors and diagnostics
 
@@ -445,6 +464,60 @@ FauxLed warns, but does not stop you. In the self-test, no effect passes the lim
 
 If that does not help, run the self-test, download the diagnostics and
 [open an issue](https://github.com/sanderkooger/FauxLed/issues).
+
+## Try a change on your own lights
+
+This is for those who change FauxLed. `tools/bench_lights.py` runs the code of your checkout in your
+own Home Assistant, tests it on your strip and measures the framerate for
+[Benchmarks.md](../Benchmarks.md). You need a strip and [uv](https://docs.astral.sh/uv/).
+
+```sh
+export HASS_URL=http://homeassistant.local:8123
+export HASS_TOKEN=…
+
+# The configuration is on another computer, such as one with Home Assistant OS and an SSH add-on:
+uv run python tools/bench_lights.py --ssh root@homeassistant.local
+
+# It is on this computer:
+uv run python tools/bench_lights.py --config ~/homeassistant
+```
+
+`HASS_TOKEN` is a long-lived access token. An administrator makes one on the page that opens with a
+click on their name, under **Security**. The script takes it from the environment only, so that it
+does not end up in the history of your shell.
+
+What it does, one after the other:
+
+1. **It installs your working tree**, with everything that is not committed yet, in the place of the
+   FauxLed that is there. For that it needs the configuration directory, the one that has
+   `configuration.yaml` in it.
+2. **It restarts Home Assistant**, because that is the only way to load other code. **Nothing in
+   your home that needs Home Assistant works until it is back**, which takes a minute or more. So
+   the script asks first. If Home Assistant runs the same code already, it skips these two steps.
+3. **It runs the [self-test](#self-test)** and says of each effect and each light whether it passed.
+   All of them take about six minutes, at two seconds each. Some [flash](#flashing).
+4. **It shows Rainbow for a minute** and counts the frames that the lights answer.
+5. **It puts the lights back** as they were before the restart, and tells you if one of them does not
+   look the same. That also happens after an error and after Ctrl+C.
+6. **It writes a row into Benchmarks.md**, or replaces the one for the same lights.
+
+If an effect fails on any light, it says so, writes nothing down and ends with exit code 1. Leave
+the lights alone while it runs: switching the strip stops the self-test.
+
+| Option | Meaning |
+|---|---|
+| `--effects "Fire 2012" Blink` | Test only these effects, such as the one that you are working on |
+| `--seconds 30` | Play each of them for longer. With one or two effects, that gives you a steady look at them. |
+| `--strip light.shelf` | Which strip, if you have several |
+| `--config DIR` | The configuration directory. With `--ssh`, it is on the other computer, and usually `/config`. |
+| `--ssh USER@HOST`, `--key FILE` | How to reach the other computer. Everything else that `ssh` needs, such as a port, can be in `~/.ssh/config`. |
+| `--restart "ha core restart"` | A command that restarts Home Assistant, if its own action `homeassistant.restart` does not work for you. It runs where the configuration is. |
+| `--bulb-type NAME` | What to call your bulbs, if Home Assistant does not know their model |
+| `--yes` | Do not ask before the restart |
+
+If you have no strip yet, the script installs FauxLed and stops. [Add a
+strip](../README.md#add-a-strip), and run it again. Your code stays installed. To go back,
+[install a release](../README.md#install).
 
 ## Remove FauxLed
 

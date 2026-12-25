@@ -8,7 +8,7 @@ loop, except the methods that say so.
 import logging
 from asyncio import Task, gather, sleep, wait
 from collections import deque
-from collections.abc import Callable, Coroutine, Mapping
+from collections.abc import Callable, Collection, Coroutine, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from math import inf
@@ -39,7 +39,7 @@ from fauxled.engine import Strip, Target
 from .adapters import Calibration
 from .const import CONF_CALIBRATION, CONF_FIXTURES, CONF_FRAME_RATE, DOMAIN, MAX_FRAME_RATE
 from .fixture import SOFT, Fixture, Order, Outcome
-from .self_test import SWEEP_SECONDS, SelfTest
+from .self_test import SelfTest
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -273,8 +273,8 @@ class Runtime:
 
     # --- self-test (H8) ---------------------------------------------------------------------------
 
-    async def async_self_test(self) -> dict[str, Any]:
-        """Play every effect for a moment, and report how the lights coped.
+    async def async_self_test(self, codes: Collection[str], seconds: float) -> dict[str, Any]:
+        """Play each of the effects for so many seconds, and report how the lights coped.
 
         Afterwards the strip goes on with what it was doing. Switching it on or off ends the test.
         """
@@ -283,8 +283,8 @@ class Runtime:
         self._testing = True
         test = SelfTest(self.fixtures)
         try:
-            await wait([self._do(self._sweep(test))])
-            if len(test.effects) < len(EFFECTS):
+            await wait([self._do(self._sweep(test, codes, seconds))])
+            if len(test.effects) < len(codes):
                 raise HomeAssistantError(translation_domain=DOMAIN, translation_key="test_stopped")
         finally:
             self._testing = False
@@ -295,17 +295,20 @@ class Runtime:
             await self._switch_off(SOFT)
         return self.report
 
-    async def _sweep(self, test: SelfTest) -> None:
+    async def _sweep(self, test: SelfTest, codes: Collection[str], seconds: float) -> None:
         # A strip of its own, so that the one the user sees stays as it is.
         strip = Strip(self._strip.fixtures)
         level = self.brightness / 255
         self._level = _Fade(level, level, 0, 0)
-        for code, spec in EFFECTS.items():
+        # The answers to what the lights were told before are not a part of the test.
+        await gather(*(fixture.finish() for fixture in self.fixtures))
+        test.begin()
+        for code in codes:
             await self._in_worker(strip.select, code)
             for fixture in self.fixtures:
                 fixture.join(self._tick)
-            with test.effect(spec.meta.name):
-                await self._animate(strip, SWEEP_SECONDS)
+            with test.effect(EFFECTS[code].meta.name):
+                await self._animate(strip, seconds)
                 await gather(*(fixture.finish() for fixture in self.fixtures))
 
     # --- in the worker thread ---------------------------------------------------------------------

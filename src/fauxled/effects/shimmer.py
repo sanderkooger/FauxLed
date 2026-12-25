@@ -26,7 +26,7 @@ STRIPES = 0.5  # on a pixel, at most
 FLOW_MS = 700  # the time in which the grains move on by their own width, at least
 
 
-@effect("FX_MODE_SHIMMER", default_palette="* Color 1", idle=("color3",))
+@effect("FX_MODE_SHIMMER", default_palette="Breeze", idle=("color1", "color3"))
 def shimmer(ctx: Context) -> RGB:
     """Light the pixel by its distance from the middle of the light."""
     width = 1 + (2 * ctx.length - 1) * ctx.custom1 / 255

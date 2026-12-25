@@ -411,6 +411,24 @@ def test_the_default_palette_is_the_effects_own() -> None:
     assert drawn(0) == drawn(party.index) != drawn(party.index + 1)
 
 
+def test_where_wled_names_a_default_palette_the_effect_uses_it() -> None:
+    """The defaults field of WLED's metadata (pal=N, N>0) decides what "Default" means there."""
+    by_name = {spec.meta.name: spec for spec in EFFECTS.values()}
+    by_index = {palette.index: palette.name for palette in load_palettes()}
+    checked = 0
+    for entry in load_effects():
+        match = re.search(r"pal=(\d+)", entry.defaults_raw or "")
+        number = int(match[1]) if match else 0
+        if number == 0 or entry.name not in by_name:
+            continue
+        spec = by_name[entry.name]
+        assert spec.default_palette == number, (
+            f"{entry.name}: {by_index[spec.default_palette]}, WLED names {by_index[number]}"
+        )
+        checked += 1
+    assert checked >= 20, "WLED names a default palette for about a tenth of its effects"
+
+
 def test_an_effect_can_have_a_colour_for_the_default_palette() -> None:
     palettes = {palette.name: palette.index for palette in load_palettes()}
     first, second = RGB(255, 0, 0), RGB(0, 0, 255)

@@ -134,7 +134,7 @@ TOGETHER: dict[tuple[str, str], dict[str, Any]] = {
     ("Morse Code", "check2"): {"check2": False},
     ("Percent", "check1"): {"palette": PALETTES["Rainbow"]},  # which it replaces by one colour
     ("Fireworks Starburst", "speed"): {"speed": 0},  # a chance that is small enough to miss a star
-    ("Pacifica", "palette"): {"palette": PALETTES["Rainbow"]},  # "Default" stands for Ocean
+    ("Pacifica", "palette"): {"palette": PALETTES["Rainbow"]},  # "Default" stands for Atlantica
     ("PS Pinball", "check1"): {"check1": False},
     ("PS Fireworks 1D", "check1"): {"check1": False},
     ("PS Hourglass", "check1"): {"check1": False},
@@ -490,9 +490,18 @@ def test_the_settings_an_effect_is_given_are_all_of_them() -> None:
         *(("Blends", "Party"), ("Dynamic Smooth", "Rainbow"), ("Xmas Twinkle", "C9")),
         *(("Flow Stripe", "Rainbow"), ("Morse Code", "Rainbow")),
         *(("Fireworks Starburst", "Rainbow"), ("Dancing Shadows", "Party")),
-        *(("Sinelon Rainbow", "Rainbow"), ("Ripple Rainbow", "Rainbow"), ("Pacifica", "Ocean")),
-        *((name, "Party") for name in sorted(PARTICLES - {"PS Fire 1D"})),
-        ("PS Fire 1D", "Fire"),
+        *(("Sinelon Rainbow", "Rainbow"), ("Ripple Rainbow", "Rainbow")),
+        *(("Aurora", "Aurora"), ("Pacifica", "Atlantica"), ("Fireworks", "Rainbow")),
+        *(("Fireworks 1D", "Rainbow"), ("Shimmer", "Breeze"), ("Tetrix", "Rainbow")),
+        *(("PS Chase", "Rainbow"), ("PS 1D Balance", "Analogous"), ("PS Hourglass", "Tertiary")),
+        *(("PS Starburst", "C9 2"), ("PS Fire 1D", "Fire")),
+        *(
+            (name, "Party")
+            for name in sorted(
+                PARTICLES
+                - {"PS Fire 1D", "PS Chase", "PS 1D Balance", "PS Hourglass", "PS Starburst"}
+            )
+        ),
     ],
 )
 def test_default_stands_for_a_palette_that_suits_the_effect(name: str, palette: str) -> None:
@@ -2349,7 +2358,13 @@ def test_the_intensity_of_aurora_is_the_number_of_its_waves() -> None:
 
 
 def test_the_light_of_two_waves_of_aurora_adds_up() -> None:
-    look = {"color1": RED, "color2": GREEN, "color3": BLUE, "palette": 0, "length": 30}
+    look = {
+        "color1": RED,
+        "color2": GREEN,
+        "color3": BLUE,
+        "palette": PALETTES["* Colors Only"],
+        "length": 30,
+    }
     colors = {color for frame in film("Aurora", 300, step=500, **look) for color in frame}
 
     assert any(min(color[:2]) > 150 for color in colors)  # yellow, from red and green

@@ -53,7 +53,7 @@ def step(now: Step, particles: Particles) -> Iterable[Particle]:
     return pushed(fragments, size(settings.custom1, length)) if settings.check3 else fragments
 
 
-@effect("FX_MODE_PSSTARBURST", default_palette="Party", step=step)
+@effect("FX_MODE_PSSTARBURST", default_palette="C9 2", step=step)
 def ps_starburst(ctx: Context) -> RGB:
     """Add up the light of the fragments."""
     life_ms = _life_ms(ctx.custom3)

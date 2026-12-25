@@ -60,7 +60,7 @@ def step(now: Step, particles: Particles) -> Iterable[Particle]:
     return pushed(balls, 1.0, settings.custom1 / 255, *ends)
 
 
-@effect("FX_MODE_PSBALANCE", default_palette="Party", step=step)
+@effect("FX_MODE_PSBALANCE", default_palette="Analogous", step=step)
 def ps_1d_balance(ctx: Context) -> RGB:
     """Add up the light of the balls."""
     lights = []

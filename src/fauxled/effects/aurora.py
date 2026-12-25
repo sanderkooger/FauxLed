@@ -2,7 +2,7 @@
 
 Each wave has its own colour, width, speed and direction, and where waves meet, their light adds up.
 The intensity is how many there are at a time: one at 0, nine at 128 and 16 at 255. With the
-palette "Default", they take their colours from the three that can be set.
+palette "Default", they take their colours from the palette Aurora, as WLED presets it.
 
 Source: WLED's effect list, https://kno.wled.ge/features/effects/, the "List of effects and
 palettes" in WLED's old wiki, and the timing of the preview
@@ -19,7 +19,7 @@ DIGITS = 1, 1e3, 1e6, 1e9, 1e12
 GAMMA = 2.2  # half of a level is about a fifth of the light
 
 
-@effect("FX_MODE_AURORA", default_palette="* Colors Only")
+@effect("FX_MODE_AURORA", default_palette="Aurora", idle=("color1", "color2", "color3"))
 def aurora(ctx: Context) -> RGB:
     """Add up the light of all waves that reach the pixel."""
     red = green = blue = 0.0

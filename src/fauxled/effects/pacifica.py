@@ -4,7 +4,7 @@ The light of all of them swells and sinks a little, every five seconds. Where th
 have white crests. WLED calls the second slider "Angle", and its old wiki "Intensity of waves". Here
 it is how high they are: at 0 the sea is calm, and only its colours move.
 
-WLED presets the palette Atlantica. The palette "Default" is Ocean here.
+WLED presets the palette Atlantica, and so does the palette "Default" here.
 
 Source: WLED's effect list, https://kno.wled.ge/features/effects/, the "List of effects and
 palettes" in WLED's old wiki, WLED's issue 790 about its colours, and the timing of the previews
@@ -31,7 +31,7 @@ def _waves(ctx: Context, waves: tuple[tuple[int, int], ...]) -> float:
     return sum(heights) / len(waves)
 
 
-@effect("FX_MODE_PACIFICA", default_palette="Ocean")
+@effect("FX_MODE_PACIFICA", default_palette="Atlantica")
 def pacifica(ctx: Context) -> RGB:
     """Give the crests more light and the troughs less."""
     light = CALM + SWELL * sin(tau * ctx.t / SWELL_MS)

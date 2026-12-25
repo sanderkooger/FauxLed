@@ -21,7 +21,7 @@ REACH = 0.5  # how far the fastest sparks fly, as a part of the strip
 FALL = 0.4  # how far all of them fall at a gravity of 128
 
 
-@effect("FX_MODE_EXPLODING_FIREWORKS")
+@effect("FX_MODE_EXPLODING_FIREWORKS", default_palette="Rainbow", idle=("color1",))
 def fireworks_1d(ctx: Context) -> RGB:
     """Show the rocket on its way up, or else the sparks that are near the pixel."""
     turn, into = divmod(ctx.t, SHELL_MS)

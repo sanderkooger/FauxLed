@@ -18,7 +18,7 @@ STEP_MS = 75  # the time in which a brick falls by a pixel
 FADE_MS, PAUSE_MS = 1000, 500
 
 
-@effect("FX_MODE_TETRIX")
+@effect("FX_MODE_TETRIX", default_palette="Rainbow", idle=("color1",))
 def tetrix(ctx: Context) -> RGB:
     """Find out which brick is falling and how far it is, and look whether it covers the pixel."""
     width = min(round(4 * scale(ctx.intensity)), ctx.length)

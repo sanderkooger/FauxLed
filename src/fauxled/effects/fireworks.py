@@ -17,7 +17,7 @@ GLOW_RISE_MS = 250
 GLOW_LIFE_MS = 1700
 
 
-@effect("FX_MODE_FIREWORKS")
+@effect("FX_MODE_FIREWORKS", default_palette="Rainbow", idle=("color1",))
 def fireworks(ctx: Context) -> RGB:
     """Lay the sparks on and beside this pixel over the second colour, the newest on top."""
     slot = int(ctx.t // SLOT_MS)

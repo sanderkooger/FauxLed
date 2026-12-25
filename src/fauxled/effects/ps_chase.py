@@ -63,7 +63,7 @@ def step(now: Step, particles: Particles) -> Iterator[Particle]:
         yield last, v, last, age, hue, number
 
 
-@effect("FX_MODE_PSCHASE", default_palette="Party", step=step)
+@effect("FX_MODE_PSCHASE", default_palette="Rainbow", step=step)
 def ps_chase(ctx: Context) -> RGB:
     """Add up the light."""
     play = _play(ctx, ctx.check1, 1, ctx.t)

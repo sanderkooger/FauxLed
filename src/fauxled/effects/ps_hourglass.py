@@ -107,7 +107,7 @@ def _hue(ctx: Context, x: float, grain: float, turn: int) -> float:
     )[mode]
 
 
-@effect("FX_MODE_PSHOURGLASS", default_palette="Party", step=step)
+@effect("FX_MODE_PSHOURGLASS", default_palette="Tertiary", step=step)
 def ps_hourglass(ctx: Context) -> RGB:
     """Add up the light of the grains."""
     many, way = _many(ctx.intensity, ctx.length), _way(ctx.intensity, ctx.length)

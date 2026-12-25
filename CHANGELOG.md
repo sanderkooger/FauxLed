@@ -27,6 +27,9 @@ break something that worked before, and this file says so.
 
 - **Solid is on top of the list of effects**, and the others follow by name. The next and the
   previous effect, `fauxled list` and the gallery go by the same list.
+- **Ten effects take WLED's own default palette**: Aurora, Fireworks, Fireworks 1D, Pacifica,
+  PS Chase, PS 1D Balance, PS Hourglass, PS Starburst, Shimmer and Tetrix now use the palette that
+  WLED's metadata names for them, where they went by a guess before.
 - A strip of white lights says the very temperature that you set. It was a few kelvins off.
 
 ## 0.1.0 — 25 December 2026

@@ -19,6 +19,7 @@ checks in [PARSE_NOTES.md](../tools/PARSE_NOTES.md).
 |---|---|
 | Effect names and `FX_MODE_*` codes | `effects.json` |
 | Effect metadata strings, verbatim: control labels, colour labels, flags, defaults | `effects.json` |
+| Which palette "Default" stands for, where the defaults field names one (`pal=N`) | `default_palette` in `src/fauxled/effects/`, pinned by `tests/test_effect.py` |
 | Palette names | `palettes.json`, `tests/test_manifest.py` |
 | Palette colours and positions | `palettes.json` |
 | WLED's own control labels, and the values its controls start with | `effect.py` |
@@ -266,7 +267,9 @@ compares it with a real WLED strip:
   seconds, on 225 pixels. Ours has more per pixel, or a few bulbs would stay dark most of the time.
 - **Color Clouds.** With which settings its preview was recorded. Ours looks like it at speed 127,
   and is three times as slow at WLED's default of 24.
-- **The palette "Default".** The documentation says that it depends on the effect. We chose Rainbow
+- **The palette "Default" where the metadata names none.** Where WLED's metadata has `pal=N` in
+  its defaults field, FauxLed follows it. For the rest the documentation says only that it depends
+  on the effect. We chose Rainbow
   for Wipe Random, Rainbow and Rainbow Runner, and Party for Color Clouds. The previews from 2019
   show Party for Palette and Bpm, Ocean for Fill Noise, Beech for Colorwaves, and colours of the
   rainbow for Blink Rainbow and Stream. For Noise 1 and Noise 2, no palette fits them well. There we
@@ -336,7 +339,6 @@ And from Phase 3:
   Oscillate, and the first colour of Blink Rainbow, Colorwaves, Bpm, Fill Noise, Lake and the four
   Noise effects, unless the palette is made of it. "Anamorphic" in Palette is about the shape of a
   matrix, and so is "2D Blur" in Fire 2012.
-- **Aurora.** Which colours it has with the palette "Default". Here the three that can be set.
 - **Stream.** Why its preview flickers every three seconds and goes on with other bands. Here they
   just flow on.
 - **Rain.** How many drops there are. Its preview was recorded on a matrix. Here a pixel gets as
@@ -401,9 +403,9 @@ And from Phase 3:
 
 And from the last 14 effects:
 
-- **The palette "Default".** WLED presets Rainbow for Fireworks Starburst, and its pull request 3142
-  chose Party for Dancing Shadows. For Sinelon Rainbow and Ripple Rainbow, we took Rainbow because
-  of their names. For Pacifica we took Ocean, while WLED presets a palette of its own, Atlantica.
+- **The palette "Default".** Where the metadata names one, it is used: Rainbow for Fireworks
+  Starburst and Atlantica for Pacifica. Its pull request 3142 chose Party for Dancing Shadows. For
+  Sinelon Rainbow and Ripple Rainbow, we took Rainbow because of their names.
 - **Sliders with a name but no scale:** "Chance", "Fragments", "# of shadows", "Gravity", "# of
   balls", "# of drips", "Trail", "Phase", "Wave #", and the intensity of both Candles, Popcorn and
   Plasma.
@@ -424,8 +426,9 @@ And from the 11 particle systems:
 - **Sliders with a name but no scale:** nearly all of them. The previews show how an effect can
   look, but not with which settings. Only the "Interval" of PS Hourglass is known: it is in tenths
   of a second. We chose the rest so that an effect looks like its preview somewhere in the middle.
-- **The palette "Default".** The effects that preset none have Party here, because the previews look
-  like it. PS Fire 1D has Fire.
+- **The palette "Default".** Where the metadata names one, it is used: Rainbow for PS Chase,
+  Tertiary for PS Hourglass, Analogous for PS 1D Balance, C9 2 for PS Starburst and Fire for
+  PS Fire 1D. The rest, which preset none, have Party here, because the previews look like it.
 - **The first colour.** WLED does not offer it for any of the 11. Here it only counts if the palette
   is made of it.
 - **"Smooth"** in PS DripDrop, PS Dancing Shadows and PS Fireworks 1D. In WLED, a particle that

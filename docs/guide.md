@@ -172,8 +172,8 @@ Every other colour or palette that you set later takes as long.
 
 ## Self-test
 
-The self-test plays every effect for two seconds, a little over four minutes in all, and then goes
-on with what the strip was doing. Switching the strip on or off stops it.
+The self-test plays every effect for two seconds, four and a half minutes in all, and then goes on
+with what the strip was doing. Switching the strip on or off stops it.
 
 ```yaml
 - action: fauxled.self_test
@@ -227,9 +227,9 @@ Sparkle Dark, Sparkle+, Strobe, Strobe Mega and Strobe Rainbow flash**, on the w
 of it. In PacMan, power dots and frightened ghosts blink, and TV Simulator changes the whole strip
 at once, like a television. Candle flickers like a flame, and in Candle Multi each light does so by
 itself. In other effects, such as Dissolve, Fairy, Fireworks, Glitter, Halloween Eyes, Phased,
-Popcorn, Rain, Sparkle, Twinkle and Wavesins, single lights come and go. Where something runs along
-the strip, as in Bouncing Balls, Chase 2, Meteor, Running, Sine and Theater, each light goes on and
-off when it passes.
+Popcorn, PS Sparkler, PS Starburst, Rain, Sparkle, Twinkle and Wavesins, single lights come and go.
+Where something runs along the strip, as in Bouncing Balls, Chase 2, Meteor, PS Chase, PS Pinball,
+Running, Sine and Theater, each light goes on and off when it passes.
 
 More than three flashes a second **may trigger seizures in people with photosensitive epilepsy**. On
 up to ten lights, no effect goes that far at its default speed, with its default palette or a plain
@@ -238,22 +238,27 @@ colour. These things can change that:
 - **More speed.** Bpm passes the limit from a speed of about 80, and Tetrix from about 95. Candle
   and Candle Multi come with a speed of 96 and pass it from about 105. Depending on the intensity,
   Chase 2, Chase Flash, Chase Flash Rnd, Fire Flicker and Rain do from about 130, Bouncing Balls,
-  Phased and Phased Noise from about 140, and others, such as Heartbeat, Oscillate, Running, Theater
-  and Twinklecat, from about 150. PacMan comes with a speed of 192, and on a few lights any more is
-  too much. With the master speed turned up as well, most effects pass the limit.
+  Phased and Phased Noise from about 140, others, such as Heartbeat, Oscillate, PS Fire 1D, Running,
+  Theater and Twinklecat, from about 150, and PS Chase, PS Dancing Shadows and PS DripDrop from
+  about 170 or 180. PacMan comes with a speed of 192, and on a few lights any more is too much. With
+  the master speed turned up as well, most effects pass the limit.
 - **A palette with many light and dark bands**, such as Rainbow Bands, April Night, Autumn or
   Tiamat. With one of these, Chase Rainbow, Colorloop, Colorwaves, Fill Noise, Fire 2012, Flow, Flow
-  Stripe, Glitter, Lake, Noise 1 to Noise 4, Noise Pal, PacMan, Plasma, Railway, Rainbow, Rainbow
-  Runner, Sinelon Rainbow and Washing Machine can pass the limit at their default speed. In Noise 2,
-  a quarter of all palettes does it, and in Washing Machine one in six, with up to nine flashes a
-  second.
+  Stripe, Glitter, Lake, Noise 1 to Noise 4, Noise Pal, PacMan, Plasma, PS Fire 1D, Railway,
+  Rainbow, Rainbow Runner, Sinelon Rainbow and Washing Machine can pass the limit at their default
+  speed. In Noise 2, a quarter of all palettes does it, and in Washing Machine one in six, with up
+  to nine flashes a second.
 - **More than ten lights.** The longer the strip, the more sparks, balls and spotlights there are in
-  Fireworks 1D, Rolling Balls and Dancing Shadows. Sometimes too many of them pass a light within a
-  second, even at the default speed. If they are white, that happens on 20 lights about 25 times a
-  minute in Fireworks 1D, ten times in Rolling Balls, and less than once in Dancing Shadows. In
-  other colours it is rarer.
+  Fireworks 1D, Rolling Balls, Dancing Shadows, PS Dancing Shadows and PS Fireworks 1D. Sometimes
+  too many of them pass a light within a second, even at the default speed. If they are white, that
+  happens on 20 lights about 25 times a minute in Fireworks 1D, ten times in Rolling Balls, five
+  times in PS Dancing Shadows, and less than once in Dancing Shadows and PS Pinball. From 30 lights
+  on, PS Dancing Shadows does it more than once a second. On 50 lights, PS Fireworks 1D does it
+  about 40 times a minute, and PS Fire 1D and PS 1D Balance now and then. In other colours it is
+  rarer.
 - **Chance**, at the highest intensity. In Rain, drops follow each other so closely every few
-  minutes. In Glitter, sparkles do about once an hour, on 20 lights or more.
+  minutes. In Glitter, sparkles do about once an hour, on 20 lights or more. So do the drops of PS
+  Spray 1D on eight lights, and the balls of PS Pinball, there even at the default intensity.
 - **Two settings with white or yellow** make the whole strip pulse slightly, three to four times a
   second: Saw with an intensity of about 64, and Two Dots on exactly six lights with an intensity
   above 240.
@@ -262,7 +267,7 @@ FauxLed warns, but does not stop you. In the self-test, no effect passes the lim
 
 ## Limitations
 
-- 124 of WLED's 165 strip effects are built. [The list of all effects](parity.md) has the others.
+- 135 of WLED's 165 strip effects are built. [The list of all effects](parity.md) has the others.
 - WLED's second and third colour, and the extra sliders and checkboxes of some effects, keep their
   defaults. No service changes them yet.
 - A scene brings back the effect, the brightness and the first colour. Speeds, intensity and palette

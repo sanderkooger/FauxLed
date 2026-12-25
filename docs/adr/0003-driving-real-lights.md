@@ -126,7 +126,8 @@ whole strip, at its lowest, usual and highest intensity, with its default palett
 and in the self-test. Another one tries a dark colour on a light strip of twelve. To pass them, some
 effects are slower or calmer than in WLED: Chase Flash, Fairy, Fill Noise, Noise 1 to Noise 4, Bpm,
 Colortwinkles, Fire 2012, Meteor with five meteors or more, Phased Noise, Chunchun, PacMan, Bouncing
-Balls, Popcorn, Sinelon Rainbow, and the waves of brightness in Pride 2015 and Colorwaves.
+Balls, Popcorn, Sinelon Rainbow, and the waves of brightness in Pride 2015 and Colorwaves. In the
+particle systems, [fewer things happen at a time](../parity.md#the-particle-systems).
 
 Random lights need more than that. If each of a few bulbs lit up when it liked, four would do so
 within a second again and again: in a simulation of Colortwinkles and Twinklecat, up to once a
@@ -135,17 +136,21 @@ that leaves room for one bulb of a group in each half of a second, and a short s
 
 A strip can still pass the limit in five ways, and the guide warns of each:
 
-- **More speed.** 63 of the 124 effects need no master speed for that. Bpm needs only a speed of
+- **More speed.** 69 of the 135 effects need no master speed for that. Bpm needs only a speed of
   about 80, Chase 2 and Chase Flash one of about 130, Bouncing Balls, Phased and Phased Noise one of
   about 140, and Twinklecat one of about 150, at its highest intensity. Candle and Candle Multi
   preset 96, and pass the limit from about 105. PacMan is at the limit with the speed that it
-  presets, 192.
+  presets, 192. Of the particle systems, PS Fire 1D passes it from about 150, PS DripDrop at its
+  highest intensity from about 170, PS Chase and PS Dancing Shadows from about 180, PS Pinball from
+  about 190 and PS 1D Balance from about 220. In the other five, the first slider does something
+  else, and never leads past the limit.
 - **A palette with many light and dark bands** that moves past the lights. We tried the 70 palettes
-  from 3 to 72 with each effect at its default speed. Twenty-one effects pass the limit with some of
-  them: Noise 2 with 17, Washing Machine with 11, Noise 3 with ten, Fire 2012 with eight, Noise 4
-  with seven, Glitter with five, Chase Rainbow, Rainbow, Rainbow Runner and Colorwaves with four
-  each, Noise 1, Lake, PacMan and Plasma with three each, Flow and Noise Pal with two each, and
-  Colorloop, Fill Noise, Flow Stripe, Railway and Sinelon Rainbow with Rainbow Bands only.
+  from 3 to 72 with each effect at its default speed. Twenty-two effects pass the limit with some of
+  them: Noise 2 with 17, Washing Machine with 11, Noise 3 with ten, Fire 2012 and PS Fire 1D with
+  eight each, Noise 4 with seven, Glitter with five, Chase Rainbow, Rainbow, Rainbow Runner and
+  Colorwaves with four each, Noise 1, Lake, PacMan and Plasma with three each, Flow and Noise Pal
+  with two each, and Colorloop, Fill Noise, Flow Stripe, Railway and Sinelon Rainbow with Rainbow
+  Bands only.
 - **Many lights.** The longer the strip, the more sparks, balls and spotlights there are in
   Fireworks 1D, Rolling Balls and Dancing Shadows, and the more of them pass a light within a
   second. In white, at their default speed and intensity, Fireworks 1D passes the limit from 11
@@ -153,13 +158,24 @@ A strip can still pass the limit in five ways, and the guide warns of each:
   lights, it is about 25 times a minute, ten times and less than once. In their default colours, it
   is about once in two minutes, twice a minute and never in nine minutes. We found that when we
   merged the last 14 effects and tried all 124 on 9, 10, 12, 20, 30 and 50 lights. On ten, the first
-  two did not do it in an hour.
+  two did not do it in an hour. Of the particle systems, PS Pinball does it from 14 lights on and PS
+  Dancing Shadows from 16, once in three to ten minutes. On 20, 30 and 50 lights, that is this many
+  times a minute, in white at the default settings:
+
+  | Lights | 20 | 30 | 50 |
+  |---|---|---|---|
+  | PS Dancing Shadows | 5 | 91 | 365 |
+  | PS Fireworks 1D | – | 1.3 | 39 |
+  | PS Pinball, PS Fire 1D, PS 1D Balance | 0.3 or less | 0.3 | about 1 |
 - **Chance.** In Rain at its highest intensity, four drops pass one of eight lights within a second
   about once in two minutes. At its default intensity we saw that twice in five hours. We never saw
   it in twelve random effects of [the fifth batch](../parity.md#the-fifth-batch) and the seven of
   [the last 14](../parity.md#the-last-14), which we simulated for two hours or more each, on one to
   eight lights. On 20 and on 30 lights, Glitter did it twice in two hours at its highest intensity.
-  Apart from the three above, no other random effect did it on 20 lights within 20 minutes.
+  Apart from the three above, no other random effect did it on 20 lights within 20 minutes. We ran
+  the particle systems for an hour each, on two, four, six, eight and ten lights in white. Only two
+  did it, on eight lights, once or twice: PS Pinball at its default intensity, and PS Spray 1D at
+  its highest.
 - **Pixels in step.** In Saw at an intensity of 64, and in Two Dots on six lights at 255, all edges
   pass from one bulb to the next at the same moment. In white or yellow, the light of the whole
   strip then goes up and down by an eighth of white or a little more, three to four times a second.
@@ -174,7 +190,8 @@ A strip can still pass the limit in five ways, and the guide warns of each:
   The rate is fixed for now.
 - **Z-Wave.Me** ignores the brightness in a command that also has a colour. Its lights will be too
   bright whenever both change.
-- **Long strips.** Fireworks 1D, Rolling Balls and Dancing Shadows can flash too often on more than
-  ten lights. With fewer sparks, balls and spotlights there, they would stay below the limit.
+- **Long strips.** Fireworks 1D, Rolling Balls, Dancing Shadows and some of the particle systems can
+  flash too often on more than ten lights. With fewer sparks, balls and spotlights there, they would
+  stay below the limit.
 - **Lights that several hands control.** FauxLed does not notice if somebody else changes a light
   while the strip is on.

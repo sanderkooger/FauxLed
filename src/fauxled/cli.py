@@ -179,10 +179,12 @@ def _gallery(options: argparse.Namespace) -> None:
     ]
     columns, gap, label = min(len(sheets), 10), 14, 20
     width, height = sheets[0][1].size
-    across, down = width + gap, height + gap + label
+    font = ImageFont.load_default(12)
+    widest = max(font.getlength(name) for name, _ in sheets)
+    across, down = max(width, ceil(widest)) + gap, height + gap + label
     rows = ceil(len(sheets) / columns)
     gallery = Image.new("RGB", (gap + columns * across, gap + rows * down), (32, 32, 32))
-    draw, font = ImageDraw.Draw(gallery), ImageFont.load_default(12)
+    draw = ImageDraw.Draw(gallery)
     for i, (name, sheet) in enumerate(sheets):
         x, y = gap + i % columns * across, gap + i // columns * down
         draw.text((x, y), name, (220, 220, 220), font)

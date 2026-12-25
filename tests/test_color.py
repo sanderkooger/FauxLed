@@ -17,8 +17,10 @@ from fauxled.color import (
     XY,
     ColorTemperature,
     Oklab,
+    added,
     cover,
     crossfade,
+    faint,
     hs_to_rgb,
     hsv_to_rgb,
     linear_to_rgb,
@@ -356,6 +358,36 @@ def test_colours_that_are_equally_light_share_a_pixel_evenly() -> None:
 
     for blend in (mix, crossfade):
         assert furthest(cover(red, green, 0.3, blend), blend(red, green, 0.3)) <= 2
+
+
+@given(colors)
+def test_a_pixel_without_lights_stays_as_it_is(color: RGB) -> None:
+    assert added(color, []) == color
+    assert added(color, [(WHITE, 0)]) == color
+    assert added(BLACK, [(color, 1)]) == color
+
+
+def test_light_adds_up() -> None:
+    assert added(BLACK, [(RED, 1), (GREEN, 1)]) == YELLOW
+    assert added(RED, [(BLUE, 1)]) == MAGENTA
+    assert added(BLACK, [(WHITE, 0.5)]) == RGB(188, 188, 188)  # half the light, not half the value
+    assert added(BLACK, [(WHITE, 0.25)] * 4) == WHITE
+
+
+def test_too_much_light_keeps_its_hue() -> None:
+    orange = RGB(255, 160, 0)
+
+    assert added(BLACK, [(orange, 1)] * 5) == orange
+    assert added(WHITE, [(orange, 1)]).red == 255
+    assert rgb_to_hsv(added(BLACK, [(RED, 3), (BLUE, 1)])).saturation == 100
+
+
+def test_faint_light_is_less_than_a_tenth_of_that_of_white() -> None:
+    assert faint(WHITE) == pytest.approx(0.09)
+    assert faint(GREEN) == pytest.approx(0.126, abs=0.001)
+    assert faint(RED) == pytest.approx(0.423, abs=0.001)
+    assert faint(BLUE) == 1  # all of its light is less
+    assert faint(BLACK) == 1
 
 
 # --- types ----------------------------------------------------------------------------------------

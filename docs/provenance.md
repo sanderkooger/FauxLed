@@ -209,6 +209,30 @@ For the last 14 effects, at the same commits:
 - The lines about these effects in WLED's changelog.
 - No effect implementation.
 
+For the 11 particle systems, at the same commits:
+
+- WLED's documentation: the page about effects, and the page "Particle System". That one says in
+  general how the engine works: it makes particles, lets them get older, pushes them, lets them
+  bounce off walls and each other, and adds up their light.
+- The previews of the 11 on the page about effects, on which we measured timing, direction, widths
+  and colours. They show 75 LEDs in three rows. Nothing says with which settings they were
+  recorded, and in several the look changes on the way as if somebody moved a slider. The numbers
+  in the names of their files are two lower than in WLED.
+- On GitHub, what people wrote about these effects. As before, a script left out the code that
+  people quote there, and we did not look at the changes themselves. A few names of options for
+  building WLED were seen in passing. None of them is used here.
+
+  | Pull requests (PR) and issues | What they are about |
+  |---|---|
+  | PRs [3819](https://github.com/wled/WLED/pull/3819) and [4506](https://github.com/wled/WLED/pull/4506) | the particle system as a whole, and which older effects it can replace |
+  | PR [4630](https://github.com/wled/WLED/pull/4630) | "Playful" in PS Chase |
+  | issue [5102](https://github.com/wled/WLED/issues/5102) | the effects that WLED leaves out for the particle system |
+  | PR [5188](https://github.com/wled/WLED/pull/5188) | large particles, and the interval of PS Hourglass |
+  | PR [5890](https://github.com/wled/WLED/pull/5890) | PS Hourglass with a density of 0 |
+
+- WLED's changelog, which has nothing about them at this commit.
+- No effect implementation, and nothing of the particle engine.
+
 ## Other sources
 
 - The conversion to and from Oklab uses the numbers published by its author,
@@ -387,6 +411,29 @@ And from the last 14 effects:
 - **Percent.** What the values above 200 do. Here nothing is lit there, as at 200.
 - **Pacifica.** What "Angle" is. Nobody explains it, and the old wiki calls the same slider
   "Intensity of waves". Here it is how high they are.
+
+And from the 11 particle systems:
+
+- **Sliders with a name but no scale:** nearly all of them. The previews show how an effect can
+  look, but not with which settings. Only the "Interval" of PS Hourglass is known: it is in tenths
+  of a second. We chose the rest so that an effect looks like its preview somewhere in the middle.
+- **The palette "Default".** The effects that preset none have Party here, because the previews look
+  like it. PS Fire 1D has Fire.
+- **The first colour.** WLED does not offer it for any of the 11. Here it only counts if the palette
+  is made of it.
+- **"Smooth"** in PS DripDrop, PS Dancing Shadows and PS Fireworks 1D. In WLED, a particle that
+  moves smoothly is two pixels wide, and one that does not steps from pixel to pixel. Here
+  everything moves smoothly (S1), and "Smooth" makes it two pixels wide.
+- **"Rain"** in PS DripDrop. Why the drops change their colour on the way. The preview shows it, and
+  no text mentions it.
+- **"Position Color"** in PS 1D Balance. In its preview, the balls keep their colours. Here the
+  option does the same as in the other effects: the colour depends on the place.
+- **PS Hourglass.** What tells some of its eight ways to choose colours apart, such as "fixed" from
+  "single". Its preview has one colour where the documentation would have a gradient. Also how a
+  strip that has filled up at a density of 0 gets empty again. Here all grains go back to where they
+  came from.
+- **"Color"** in PS Fireworks 1D from 24 on. The documentation names the colours by speed and by
+  age, but not which speed has which. Here the slowest sparks have the start of the palette.
 
 ## Derivative-work stance
 

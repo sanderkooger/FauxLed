@@ -2,10 +2,10 @@
 
 from cmath import exp, phase
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import fields, replace
 from functools import cache
-from itertools import groupby, pairwise
+from itertools import groupby, pairwise, product
 from math import dist, tau
 from statistics import correlation, mean, median, pstdev
 from typing import Any
@@ -24,29 +24,46 @@ from fauxled.color import (
     rgb_to_linear,
     rgb_to_oklab,
 )
-from fauxled.effect import Settings, controls, defaults, render, scale
+from fauxled.effect import Memory, Settings, controls, defaults, recall, render, scale
 from fauxled.effects import EFFECTS
 from fauxled.engine import Strip
 from fauxled.manifest import load_palettes
+from fauxled.particles import STEP_MS, Particle
 
 BY_NAME = {spec.meta.name: spec for spec in EFFECTS.values()}
 PALETTES = {palette.name: palette.index for palette in load_palettes()}
+
+PARTICLES = {name for name, spec in BY_NAME.items() if spec.step}
 
 RED, GREEN, BLUE = RGB(255, 0, 0), RGB(0, 255, 0), RGB(0, 0, 255)
 
 type Frame = tuple[RGB, ...]
 
 
-def draw(name: str, ms: float, *, length: int = 8, seed: int = 1, **changes: Any) -> Frame:
-    """Draw an effect this long after its start, with WLED's defaults for all other settings."""
+def shown(
+    name: str, times: Iterable[float], *, length: int = 8, seed: int = 1, **changes: Any
+) -> list[Frame]:
+    """Draw an effect at these times after its start, with WLED's defaults for other settings.
+
+    Like a strip, it remembers its particles from one frame to the next.
+    """
     spec = BY_NAME[name]
     settings = replace(Settings(), **defaults(spec.meta) | changes)
-    t = ms * spec.pace(settings)
-    return render(spec, settings, length=length, t=t, strip_t=ms, seed=seed)
+    pace, memory, frames = spec.pace(settings), None, []
+    for ms in times:
+        moment: dict[str, Any] = {"length": length, "t": ms * pace, "seed": seed}
+        memory = recall(spec, settings, **moment, memory=memory)
+        frames.append(render(spec, settings, **moment, strip_t=ms, memory=memory))
+    return frames
+
+
+def draw(name: str, ms: float, **changes: Any) -> Frame:
+    """Draw one frame of an effect."""
+    return shown(name, [ms], **changes)[0]
 
 
 def film(name: str, seconds: float, *, step: int = 100, **changes: Any) -> list[Frame]:
-    return [draw(name, ms, **changes) for ms in range(0, round(seconds * 1000), step)]
+    return shown(name, range(0, round(seconds * 1000), step), **changes)
 
 
 def level(color: RGB) -> float:
@@ -118,6 +135,15 @@ TOGETHER: dict[tuple[str, str], dict[str, Any]] = {
     ("Percent", "check1"): {"palette": PALETTES["Rainbow"]},  # which it replaces by one colour
     ("Fireworks Starburst", "speed"): {"speed": 0},  # a chance that is small enough to miss a star
     ("Pacifica", "palette"): {"palette": PALETTES["Rainbow"]},  # "Default" stands for Ocean
+    ("PS Pinball", "check1"): {"check1": False},
+    ("PS Fireworks 1D", "check1"): {"check1": False},
+    ("PS Hourglass", "check1"): {"check1": False},
+    ("PS Hourglass", "check2"): {"check2": False},
+    ("PS Hourglass", "check3"): {"check3": False},
+    ("PS 1D Balance", "check1"): {"check1": False},
+    ("PS Spray 1D", "speed"): {"speed": 60},
+    ("PS Sparkler", "palette"): {"custom1": 255},  # sparks that are not white
+    ("PS Sparkler", "custom2"): {"check1": True},  # sparks that move
 }
 
 
@@ -207,7 +233,7 @@ SUDDEN = {
 
 def steep(times: Sequence[float], name: str, **changes: Any) -> list[float]:
     """Return the moments from which a light changes by a tenth or more until the next one."""
-    frames = [[rgb_to_oklab(color) for color in draw(name, ms, **changes)] for ms in times]
+    frames = [[rgb_to_oklab(color) for color in frame] for frame in shown(name, times, **changes)]
     return [
         ms
         for ms, (before, after) in zip(times, pairwise(frames), strict=False)
@@ -252,6 +278,7 @@ ROAMING = {
     *("Flow Stripe", "Wavesins", "Morse Code"),
     *("Fireworks Starburst", "Dancing Shadows", "Bouncing Balls", "Popcorn", "Drip"),
     *("Sinelon Rainbow", "Plasma", "Percent", "Ripple Rainbow", "Pacifica"),
+    *PARTICLES,
 }
 
 
@@ -363,13 +390,13 @@ def test_no_effect_of_the_self_test_passes_three_flashes_a_second(length: int) -
         assert most_flashes(film(spec.meta.name, 10, step=50, length=length, **look)) <= 3
 
 
-@pytest.mark.parametrize("length", [2, 5, 12, 20])
+CROWDED = ["Fireworks Starburst", "Dancing Shadows", "Bouncing Balls", "Popcorn", "Drip"]
+CROWDED += ["Ripple Rainbow", "Candle Multi"]
+
+
 @pytest.mark.parametrize(
-    "name",
-    [
-        *("Fireworks Starburst", "Dancing Shadows", "Bouncing Balls", "Popcorn", "Drip"),
-        *("Ripple Rainbow", "Candle Multi"),
-    ],
+    ("name", "length"),
+    [*product(CROWDED, [2, 5, 12, 20]), *product(sorted(PARTICLES), [2, 5, 12, 16])],
 )
 def test_as_many_lights_as_possible_do_not_flash_too_often_at_other_lengths(
     name: str, length: int
@@ -409,6 +436,7 @@ def test_the_seed_decides_what_a_random_effect_does() -> None:
         *("Xmas Twinkle", "Perlin Move"),
         *("Fireworks Starburst", "Dancing Shadows", "Candle", "Candle Multi", "Popcorn", "Drip"),
         "Ripple Rainbow",
+        *PARTICLES - {"PS Hourglass", "PS Chase"},
     }
 
 
@@ -463,6 +491,8 @@ def test_the_settings_an_effect_is_given_are_all_of_them() -> None:
         *(("Flow Stripe", "Rainbow"), ("Morse Code", "Rainbow")),
         *(("Fireworks Starburst", "Rainbow"), ("Dancing Shadows", "Party")),
         *(("Sinelon Rainbow", "Rainbow"), ("Ripple Rainbow", "Rainbow"), ("Pacifica", "Ocean")),
+        *((name, "Party") for name in sorted(PARTICLES - {"PS Fire 1D"})),
+        ("PS Fire 1D", "Fire"),
     ],
 )
 def test_default_stands_for_a_palette_that_suits_the_effect(name: str, palette: str) -> None:
@@ -4701,3 +4731,1026 @@ def test_the_crests_of_pacifica_are_white_on_a_sea_in_blue_and_green() -> None:
         return 1 - len(water) / len(colors)
 
     assert [*map(white, (0, 128, 255))] == pytest.approx([0, 0.02, 0.15], abs=0.015)
+
+
+# --- the effects with particles -------------------------------------------------------------------
+
+
+def moves(
+    name: str, seconds: float, *, length: int = 20, seed: int = 1, **changes: Any
+) -> list[list[Particle]]:
+    """Return the particles of an effect after each of its steps."""
+    spec = BY_NAME[name]
+    settings, memory, seen = replace(Settings(), **defaults(spec.meta) | changes), None, []
+    for t in range(0, round(seconds * 1000), STEP_MS):
+        memory = recall(spec, settings, length=length, t=t, seed=seed, memory=memory)
+        assert memory is not None
+        seen.append(list(memory.particles))
+    return seen
+
+
+def kinds(steps: list[list[Particle]], kind: int) -> list[list[Particle]]:
+    """Leave out all other particles."""
+    return [[particle for particle in step if particle[5] == kind] for step in steps]
+
+
+def tracks(steps: list[list[Particle]], by: int = 4) -> list[list[Particle]]:
+    """Follow every particle by its hue, if that is a number by chance, or by its kind (5)."""
+    ways: dict[float, list[Particle]] = {}
+    for step in steps:
+        for particle in step:
+            ways.setdefault(particle[by], []).append(particle)
+    return list(ways.values())
+
+
+def places(particles: Iterable[Particle]) -> list[float]:
+    return [particle[0] for particle in particles]
+
+
+def speeds(particles: Iterable[Particle]) -> list[float]:
+    return [particle[1] for particle in particles]
+
+
+def ages(particles: Iterable[Particle]) -> list[float]:
+    return [particle[3] for particle in particles]
+
+
+def every(
+    number: Callable[[Iterable[Particle]], list[float]], steps: Iterable[Iterable[Particle]]
+) -> list[float]:
+    """Return a number of all particles in all of the steps."""
+    return [one for step in steps for one in number(step)]
+
+
+@pytest.mark.parametrize(
+    ("name", "option"),
+    [
+        (name, option)
+        for name in sorted(PARTICLES)
+        for option in ("none", "check1", "check2", "check3")
+        if option in ("none", *controls(BY_NAME[name].meta))
+    ],
+)
+def test_no_particle_and_no_tail_comes_or_goes_at_once(name: str, option: str) -> None:
+    look = {"palette": PALETTES["* Color 1"], "color1": WHITE, **highest(name, "Blur")}
+    if option != "none":
+        look[option] = not defaults(BY_NAME[name].meta).get(option)
+
+    assert not jumps(name, length=7, **look)
+
+
+def highest(name: str, *labels: str) -> dict[str, int]:
+    """Return the highest value of every control that has one of these labels in WLED."""
+    ends = {"custom3": 31, "check1": True, "check2": True, "check3": True}
+    shown = controls(BY_NAME[name].meta).items()
+    return {control: ends.get(control, 255) for control, label in shown if label in labels}
+
+
+@pytest.mark.parametrize(
+    ("name", "control", "most"),
+    [
+        (name, *one)
+        for name in sorted(PARTICLES)
+        for one in highest(name, "Blur", "Size", "Smooth", "Large").items()
+    ],
+)
+def test_the_same_particles_shine_on_more_pixels_if_they_are_larger_or_have_a_tail(
+    name: str, control: str, most: int
+) -> None:
+    spec = BY_NAME[name]
+    look = defaults(spec.meta) | TOGETHER.get((name, control), {}) | {control: most}
+    large = replace(Settings(), **look)
+    small = replace(large, **{control: type(most)()})
+    memory, shines = None, [0, 0]
+    for t in range(0, 10_000, 100):
+        now: dict[str, Any] = {"length": 40, "t": t, "seed": 1}
+        memory = recall(spec, large, **now, memory=memory)
+        for i, settings in enumerate((small, large)):
+            shines[i] += len(lit(render(spec, settings, **now, strip_t=t, memory=memory)))
+
+    assert shines[1] > 1.05 * shines[0]
+
+
+# --- PS DripDrop ----------------------------------------------------------------------------------
+
+DROP, PUDDLE, DROPLET = range(3)
+
+
+@pytest.mark.parametrize(("gravity", "seconds"), [(0, 2.2), (21, 1.2), (31, 1.1)])
+def test_gravity_makes_the_drops_of_ps_dripdrop_faster_on_their_way(
+    gravity: int, seconds: float
+) -> None:
+    drop = tracks(kinds(moves("PS DripDrop", 9, intensity=0, custom3=gravity), DROP))[0]
+    fast = [-v for v in speeds(drop)[:-1]]  # on the last step it stops at the first pixel
+
+    assert places(drop)[0] == 20 > 0.5 > places(drop)[-1]  # then it is a puddle
+    assert len(drop) * STEP_MS / 1000 == pytest.approx(seconds, abs=0.1)
+    assert fast == sorted(fast)
+    assert (fast[-1] > 1.5 * fast[0]) == (gravity > 0)
+
+
+def test_a_drop_of_ps_dripdrop_splashes_in_its_own_colour_and_the_splash_falls_back() -> None:
+    steps = moves("PS DripDrop", 60, intensity=0, custom1=255)
+    splashes = [[p for p in step if p[5] != DROP] for step in steps]
+    tops = [max(places(step), default=0) for step in splashes[:200]]
+    top = tops.index(max(tops))
+
+    assert all(len({hue for *_, hue, _ in step}) <= 1 for step in splashes)
+    assert len({hue for step in splashes for *_, hue, _ in step}) > 15
+    assert 3 < tops[top] < 5
+    assert min(places(kinds(steps, DROPLET)[top])) < 1  # not all of them are as fast
+    assert tops[top + 5] < tops[top]
+    assert max(age for step in splashes for age in ages(step)) < 1100
+
+
+def test_a_drop_of_ps_dripdrop_lands_right_on_the_first_pixel() -> None:
+    look = {"palette": PALETTES["* Color 1"], "color1": WHITE, "custom1": 0, "length": 60}
+    frames = film("PS DripDrop", 3, step=5, speed=128, intensity=0, **look)
+    light = [level(frame[0]) for frame in frames]
+    top = light.index(max(light))
+
+    assert light[top] > 0.99
+    assert light[:top] == sorted(light[:top])
+    assert light[top:] == sorted(light[top:], reverse=True)
+
+
+@pytest.mark.parametrize(("splash", "droplets", "high"), [(0, 0, 0), (100, 2, 0.6), (255, 6, 4)])
+def test_the_slider_makes_the_splash_of_ps_dripdrop_bigger(
+    splash: int, droplets: int, high: float
+) -> None:
+    steps = kinds(moves("PS DripDrop", 9, custom1=splash), DROPLET)
+
+    assert max(map(len, steps)) == droplets
+    assert max([0, *every(places, steps)]) == pytest.approx(high, abs=0.4)
+
+
+def test_the_splash_of_ps_dripdrop_is_too_faint_for_a_flash() -> None:
+    look = {"palette": PALETTES["* Color 1"], "color1": WHITE, "intensity": 0, "custom1": 255}
+    frames = film("PS DripDrop", 9, step=20, length=20, **look)
+    landed = next(i for i, frame in enumerate(frames) if level(frame[0]) > 0.95)
+    splash = [luminance(color) for frame in frames[landed + 5 : landed + 40] for color in frame[1:]]
+
+    assert 0.05 < max(splash) < 0.1
+
+
+def test_the_droplets_of_ps_dripdrop_push_each_other_apart_if_they_should() -> None:
+    def gap(push: bool) -> float:
+        """Return how far the droplets are apart at least, half a second after the splash."""
+        steps = moves("PS DripDrop", 9, intensity=0, custom1=255, check2=push)
+        splash = next(step for step in kinds(steps, DROPLET) if 500 in ages(step))
+        return min(b - a for a, b in pairwise(sorted(places(splash))))
+
+    assert gap(push=True) > 0.8
+    assert gap(push=False) < 0.3
+
+
+def test_the_rain_of_ps_dripdrop_begins_anywhere_and_does_not_splash() -> None:
+    steps = moves("PS DripDrop", 60, check1=True, intensity=128)
+    begins = [x for step in kinds(steps, DROP) for x, _, _, age, *_ in step if 0 <= age < STEP_MS]
+
+    assert not any(kinds(steps, DROPLET))
+    assert max(begins) > 18
+    assert min(begins) < 11
+
+
+def test_the_rain_of_ps_dripdrop_changes_its_colour_on_the_way() -> None:
+    look = {"intensity": 0, "length": 20, "palette": PALETTES["Rainbow"]}
+    for rain in (True, False):
+        drops = [
+            max(frame, key=max) for frame in film("PS DripDrop", 2, step=20, check1=rain, **look)
+        ]
+        way = [rgb_to_hsv(color).hue for color in drops if max(color) > 150]
+        turn = abs(way[-1] - way[0])
+        assert (60 < turn < 300) == rain
+
+
+# --- PS Pinball -----------------------------------------------------------------------------------
+
+
+def test_the_balls_of_ps_pinball_are_shot_in_at_the_start_and_gravity_brings_them_back() -> None:
+    free = moves("PS Pinball", 20, custom3=0)
+    pulled = moves("PS Pinball", 20, custom3=20, check1=False)
+
+    assert all(places(ball)[0] < 0 < speeds(ball)[0] for ball in tracks(free + pulled))
+    assert 15 <= len(tracks(free)) <= 17  # one every 1.2 seconds
+    assert min(every(speeds, free)) > 0
+    assert max(every(places, free)) > 19.5  # out at the end
+    assert max(every(places, pulled)) < 19
+    assert min(speeds(tracks(pulled)[0])) < -5
+
+
+@pytest.mark.parametrize(("bounce", "keeps"), [(0, 0.35), (255, 0.8)])
+def test_a_ball_of_ps_pinball_keeps_a_part_of_its_speed_when_it_bounces(
+    bounce: int, keeps: float
+) -> None:
+    pull = 20 * STEP_MS / 1000  # in each step
+    steps = moves("PS Pinball", 40, intensity=bounce, custom3=31, check1=False)
+    bounces = [
+        after / (before - pull)
+        for ball in tracks(steps)
+        for before, after in pairwise(speeds(ball))
+        if before < 0 < after
+    ]
+
+    assert len(bounces) > 5
+    assert bounces == pytest.approx([-keeps] * len(bounces))
+
+
+def test_a_ball_of_ps_pinball_drops_out_when_it_has_hardly_any_speed_left() -> None:
+    steps = moves("PS Pinball", 40, custom3=31, check1=False)
+    out = [ball for ball in tracks(steps) if ball[-1] not in steps[-1]]
+    bounces = [sum(a < 0 < b for a, b in pairwise(speeds(ball))) for ball in out]
+
+    assert len(out) > 20
+    assert all(places(ball)[-1] < 0 for ball in out)
+    assert 1 <= min(bounces) < max(bounces) <= 5
+
+
+@pytest.mark.parametrize(("size", "width"), [(0, 1), (255, 8.5)])
+def test_the_balls_of_ps_pinball_bounce_off_each_other_if_they_should(
+    size: int, width: float
+) -> None:
+    def closest(collide: bool) -> float:
+        look = {"length": 60, "custom1": size, "custom3": 20, "check1": collide}
+        # Near the start, a new ball may come in on top of one that is on its way out.
+        steps = [sorted(x for x in places(s) if x > 5) for s in moves("PS Pinball", 60, **look)]
+        return min(b - a for step in steps for a, b in pairwise(step))
+
+    assert closest(collide=True) > 0.95 * width
+    assert closest(collide=False) < 0.3
+
+
+def test_the_balls_of_ps_pinball_roll_to_and_fro_for_ever_if_they_should() -> None:
+    steps = moves("PS Pinball", 120, check2=True)
+
+    assert {len(step) for step in steps[400:]} == {3}
+    for some in (steps[1000:2000], steps[3800:]):
+        there = every(places, some)
+        assert (min(there), max(there)) == (pytest.approx(0, abs=0.5), pytest.approx(19, abs=0.5))
+        assert mean(map(abs, every(speeds, some))) > 3
+
+
+def test_nothing_pulls_at_the_balls_of_ps_pinball_that_roll() -> None:
+    steps = moves("PS Pinball", 60, custom3=31, check1=False, check2=True)
+    fast = [{round(abs(v), 6) for v in speeds(ball)} for ball in tracks(steps)]
+
+    assert [len(ways) for ways in fast] == [1, 1, 1]
+    assert all(4 <= v <= 7.2 for (v,) in fast)  # those that are shot begin with 10 to 18
+
+
+# --- PS Dancing Shadows ---------------------------------------------------------------------------
+
+
+def test_every_light_of_ps_dancing_shadows_has_a_way_a_speed_and_a_colour_of_its_own() -> None:
+    lights = tracks(moves("PS Dancing Shadows", 60, length=60), by=5)
+    pace = [speeds(light)[0] / 60 for light in lights]
+
+    assert all(0.2 <= abs(v) <= 0.5 for v in pace)
+    assert 0.3 < mean(v > 0 for v in pace) < 0.7
+    assert max(map(abs, pace)) > 2 * min(map(abs, pace))
+    assert len({round(light[0][4], 3) for light in lights}) > 0.9 * len(lights) > 50
+
+
+def test_the_lights_of_ps_dancing_shadows_are_bands_or_dotted() -> None:
+    groups: dict[int, list[float]] = {}
+    for step in moves("PS Dancing Shadows", 60, length=60):
+        for light in tracks([step], by=5):
+            groups.setdefault(light[0][5], sorted(places(light)))  # when it comes in
+    gaps = [{round(b - a, 6) for a, b in pairwise(group)} for group in groups.values()]
+
+    assert all(gap in (set(), {1}, {2}) for gap in gaps)
+    assert 0.2 < gaps.count({2}) / (gaps.count({1}) + gaps.count({2})) < 0.6
+    lines = [(len(group), gap == {2}) for group, gap in zip(groups.values(), gaps, strict=True)]
+    assert {many for many, dotted in lines if not dotted} == {1, 2, 3, 4, 5, 6, 7}
+    assert {many for many, dotted in lines if dotted} == {2, 3, 4}
+
+
+@pytest.mark.parametrize(
+    ("many", "length", "expected"), [(0, 8, 1), (128, 8, 3), (255, 8, 4), (0, 64, 1), (255, 64, 9)]
+)
+def test_the_slider_is_the_number_of_lights_in_ps_dancing_shadows(
+    many: int, length: int, expected: int
+) -> None:
+    steps = moves("PS Dancing Shadows", 60, length=length, intensity=many)
+
+    assert max(len({number for *_, number in step}) for step in steps) == expected
+
+
+def test_at_most_four_lights_of_ps_dancing_shadows_begin_within_a_second() -> None:
+    steps = moves("PS Dancing Shadows", 120, length=75, intensity=255)
+    begins = [i for i, (before, now) in enumerate(pairwise(steps)) if max_of(now) > max_of(before)]
+
+    assert min(fifth - first for first, fifth in zip(begins, begins[4:], strict=False)) >= 40
+
+
+def max_of(step: list[Particle]) -> int:
+    """Return the highest number of a particle: the newest one has it."""
+    return max((kind for *_, kind in step), default=0)
+
+
+@pytest.mark.parametrize(("cycle", "turn"), [(0, 0), (102, 0.16), (255, 0.4)])
+def test_the_slider_is_how_fast_the_colours_of_ps_dancing_shadows_change(
+    cycle: int, turn: float
+) -> None:
+    for light in tracks(moves("PS Dancing Shadows", 20, length=6, custom2=cycle), by=5)[:-3]:
+        assert (light[40][4] - light[0][4]) % 1 == pytest.approx(turn)  # within a second
+
+
+def test_smear_is_the_longest_tail_of_ps_dancing_shadows() -> None:
+    assert film("PS Dancing Shadows", 9, check1=True) == film("PS Dancing Shadows", 9, custom1=255)
+
+
+# --- PS Fireworks 1D ------------------------------------------------------------------------------
+
+ROCKET, FLASH, SPARK = 1, 2, 3
+
+
+@pytest.mark.parametrize(("slider", "side"), [(0, 1), (255, -1)])
+def test_a_rocket_of_ps_fireworks_1d_climbs_ever_more_slowly_and_then_bursts(
+    slider: int, side: int
+) -> None:
+    steps = moves("PS Fireworks 1D", 60, custom1=slider)
+    rockets = tracks(kinds(steps, side * ROCKET))
+    tops = [step[0][0] / 19 for step in kinds(steps, side * FLASH) if 0 in ages(step)]
+    high = tops if side > 0 else [1 - top for top in tops]
+    climb = [side * v for v in speeds(rockets[0])[1:-1]]
+
+    assert not any(kinds(steps, -side * ROCKET))
+    assert places(rockets[0])[0] == (-1.5 if side > 0 else 20.5)
+    assert climb == sorted(climb, reverse=True)
+    assert climb[-1] < 0.1 * climb[0]
+    assert len(high) > 12
+    assert all(0.4 <= top <= 0.9 for top in high)
+    assert max(high) - min(high) > 0.3
+    assert max(every(ages, kinds(steps, side * FLASH))) < 300
+
+
+@pytest.mark.parametrize(("gravity", "ms"), [(0, 1200), (255, 700)])
+def test_the_gravity_of_ps_fireworks_1d_is_how_soon_a_rocket_has_lost_its_speed(
+    gravity: int, ms: int
+) -> None:
+    rocket = tracks(kinds(moves("PS Fireworks 1D", 3, speed=gravity, custom1=0), ROCKET))[0]
+
+    assert len(rocket) * STEP_MS == ms
+
+
+def test_ps_fireworks_1d_is_dark_for_a_moment_before_the_next_rocket() -> None:
+    steps = moves("PS Fireworks 1D", 60)
+    dark = [len([*some]) * STEP_MS for empty, some in groupby(not step for step in steps) if empty]
+
+    assert 300 < mean(dark) < 900
+    assert max(dark) > 5 * median(dark)
+
+
+@pytest.mark.parametrize(("slider", "side"), [(0, 1), (255, -1)])
+def test_the_sparks_of_ps_fireworks_1d_fly_apart_and_gravity_pulls_them_back(
+    slider: int, side: int
+) -> None:
+    def fallen(gravity: int) -> float:
+        """Return how far the middle of the sparks has gone back after 1.5 seconds."""
+        look = {"length": 60, "speed": gravity, "custom1": slider, "intensity": 50, "seed": 4}
+        sparks = kinds(moves("PS Fireworks 1D", 4, **look), side * SPARK)
+        start, end = (next(step for step in sparks if age in ages(step)) for age in (0, 1500))
+        assert len(set(places(start))) == 1
+        assert max(places(end)) - min(places(end)) > 10
+        return side * (mean(places(start)) - mean(places(end)))
+
+    assert fallen(0) == pytest.approx(0, abs=2)
+    assert fallen(255) > 15
+
+
+def test_a_bigger_explosion_of_ps_fireworks_1d_has_more_sparks_that_fly_farther() -> None:
+    many, far = [], []
+    for explosion in (0, 255):
+        look = {"length": 60, "intensity": explosion, "speed": 0}
+        steps = kinds(moves("PS Fireworks 1D", 3, **look), SPARK)
+        many.append(max(map(len, steps)))
+        far.append(max(max(places(step)) - min(places(step)) for step in steps if step))
+
+    assert many == [4, 24]
+    assert far[1] > 2 * far[0]
+    short, long = (
+        max(map(len, kinds(moves("PS Fireworks 1D", 3, length=n, intensity=255), SPARK)))
+        for n in (8, 200)
+    )
+    assert (short, long) == (7, 24)
+
+
+def sparks(**changes: Any) -> list[RGB]:
+    """Return the colours of the sparks of PS Fireworks 1D from half a second after the burst."""
+    look = {"length": 40, "seed": 3, "palette": PALETTES["Rainbow"], "intensity": 255}
+    frames = film("PS Fireworks 1D", 2, step=20, **look | changes)
+    return [color for frame in frames[75:] for color in frame if max(color) > 30]
+
+
+def shades(colors: list[RGB]) -> int:
+    return len({round(rgb_to_hsv(color).hue / 30) % 12 for color in colors})
+
+
+def test_the_slider_gives_the_sparks_of_ps_fireworks_1d_more_colour() -> None:
+    colorful = [mean(rgb_to_hsv(c).saturation for c in sparks(custom3=n)) for n in (0, 5, 15, 16)]
+
+    assert colorful[0] < 1
+    assert colorful == sorted(colorful)
+    assert colorful[3] > 80
+
+
+def test_the_sparks_of_ps_fireworks_1d_have_colours_of_their_own_if_they_should() -> None:
+    assert shades(sparks(check1=False)) <= 2
+    assert shades(sparks(check1=True)) > 6
+
+
+def test_the_sparks_of_ps_fireworks_1d_can_show_their_speed_their_age_or_their_place() -> None:
+    look = {"palette": PALETTES["Rainbow"], "length": 60, "intensity": 255, "speed": 0, "seed": 3}
+
+    def outermost(custom3: int, frame: int) -> float:
+        """Return the hue of the spark that has got farthest, in a frame after the burst."""
+        shot = film("PS Fireworks 1D", 3, step=20, custom3=custom3, check1=False, **look)[frame]
+        return rgb_to_hsv(next(color for color in shot if max(color) > 20)).hue
+
+    # The palette begins with red and then gets yellow, green and blue.
+    speed, age = ([outermost(custom3, frame) for frame in (75, 110)] for custom3 in (27, 31))
+    assert speed[0] > speed[1] + 40  # it gets slower
+    assert age[0] < age[1] - 40  # it gets older
+    placed = film("PS Fireworks 1D", 3, step=20, custom3=31, check1=True, **look)[75:]
+    for x in (20, 30, 40):
+        seen = {round(rgb_to_hsv(f[x]).hue) for f in placed if max(f[x]) > 60}
+        assert max(seen) - min(seen) < 25
+
+
+def test_a_rocket_of_ps_fireworks_1d_leaves_glowing_dust_behind_if_it_should() -> None:
+    def glows(trail: bool) -> int:
+        """Return how many pixels are orange while the first rocket climbs."""
+        colors = sum(film("PS Fireworks 1D", 1, step=20, length=40, check2=trail), ())
+        bright = [rgb_to_hsv(color) for color in colors if max(color) > 40]
+        return sum(saturation > 60 and 5 < hue < 30 for hue, saturation, _ in bright)
+
+    assert glows(trail=False) == 0
+    assert glows(trail=True) > 100
+
+
+# --- PS Sparkler ----------------------------------------------------------------------------------
+
+
+def lit_by(steps: list[list[Particle]]) -> list[Particle]:
+    """Return the sparks of PS Sparkler, each at the moment when it was lit."""
+    return [spark for step in kinds(steps, 0) for spark in step if spark[3] == 0]
+
+
+def test_a_spark_of_ps_sparkler_flares_up_and_dies_down_where_it_is() -> None:
+    frames = film("PS Sparkler", 60, step=25, length=20, custom3=0)
+    first = next(i for i, frame in enumerate(frames) if lit(frame))
+    (x,) = lit(frames[first])
+    shine = [level(frame[x]) for frame in frames[first : first + 32]]
+    top = shine.index(max(shine))
+
+    assert all(len(set(color)) == 1 for frame in frames for color in frame)  # they are white
+    assert all(lit(frame) == [x] for frame in frames[first : first + 30])
+    assert shine[top] > 0.85
+    assert 50 <= top * 25 <= 100
+    assert shine[top:] == sorted(shine[top:], reverse=True)
+
+
+@pytest.mark.parametrize(("fade", "ms"), [(64, 1600), (128, 800), (192, 400)])
+def test_the_intensity_of_ps_sparkler_is_how_soon_a_spark_has_faded(fade: int, ms: int) -> None:
+    steps = kinds(moves("PS Sparkler", 30, intensity=fade), 0)
+
+    assert max(every(ages, steps)) == ms - STEP_MS
+
+
+def test_the_saturation_gives_the_sparks_of_ps_sparkler_colours() -> None:
+    for saturation, pure in ((0, 0), (128, 45), (255, 100)):
+        look = {"custom1": saturation, "palette": PALETTES["* Color 1"], "color1": BLUE}
+        colors = [max(frame, key=max) for frame in film("PS Sparkler", 9, **look)]
+        bright = [rgb_to_hsv(color).saturation for color in colors if max(color) > 200]
+        assert mean(bright) == pytest.approx(pure, abs=12)
+
+
+def test_the_sparks_of_ps_sparkler_are_where_a_sparkler_is() -> None:
+    look = {"length": 60, "custom3": 1}
+    slow, fast = (places(lit_by(moves("PS Sparkler", 90, speed=v, **look))) for v in (30, 255))
+    leaps = [median(min((b - a) % 60, (a - b) % 60) for a, b in pairwise(x)) for x in (slow, fast)]
+
+    assert leaps[0] < 2
+    assert leaps[1] > 10
+    assert max(slow) - min(slow) > 50  # it gets around
+
+
+def test_the_sparklers_of_ps_sparkler_turn_round_at_the_ends_if_they_should() -> None:
+    def leap(bounce: bool) -> float:
+        """Return how far a sparkler gets at most in a step."""
+        way = every(places, kinds(moves("PS Sparkler", 60, speed=80, check2=bounce), -1))
+        return max(abs(b - a) for a, b in pairwise(way))
+
+    assert leap(bounce=True) < 0.2
+    assert leap(bounce=False) > 19
+
+
+def test_the_sparks_of_ps_sparkler_turn_round_at_the_ends_as_well() -> None:
+    def farthest(bounce: bool) -> float:
+        look = {"length": 12, "check1": True, "check2": bounce}
+        return max(every(places, kinds(moves("PS Sparkler", 60, **look), 0)))
+
+    assert farthest(bounce=True) <= 11 < farthest(bounce=False)
+
+
+def test_more_sparklers_throw_more_sparks() -> None:
+    few, many = (lit_by(moves("PS Sparkler", 60, length=60, custom3=n)) for n in (1, 31))
+
+    assert len(few) == pytest.approx(200, rel=0.1)
+    assert len(many) == pytest.approx(4 * len(few), rel=0.1)
+
+
+def test_every_sparkler_of_ps_sparkler_throws_sparks_and_runs_its_own_way() -> None:
+    still = moves("PS Sparkler", 60, length=60, custom3=31, speed=0)
+    ways = [spark[1] > 0 for spark in moves("PS Sparkler", 1, custom3=31)[-1] if spark[5] < 0]
+
+    assert len(set(places(lit_by(still)))) > 15
+    assert len(ways) == 31
+    assert 8 < sum(ways) < 23
+    assert len({hue for *_, hue, _ in lit_by(still)}) == len(lit_by(still))  # so do the colours
+
+
+def test_the_sparks_of_ps_sparkler_slide_until_they_have_lost_their_speed() -> None:
+    steps = kinds(moves("PS Sparkler", 60, length=60, check1=True), 0)
+    fast = [
+        mean(abs(v) for step in steps for _, v, _, age, *_ in step if age == ms)
+        for ms in (0, 300, 600)
+    ]
+
+    assert fast[0] > 1.5 * fast[1] > 2.2 * fast[2] > 0
+    assert set(speeds(lit_by(moves("PS Sparkler", 60)))) == {0}
+
+
+def test_large_sparks_of_ps_sparkler_cover_more_pixels() -> None:
+    small, large = (
+        mean(len(lit(frame)) for frame in film("PS Sparkler", 30, length=60, check3=on))
+        for on in (False, True)
+    )
+
+    assert large > 3 * small
+
+
+# --- PS Hourglass ---------------------------------------------------------------------------------
+
+
+def begins(steps: list[list[Particle]], does: int) -> list[int]:
+    """Return the first step in which each grain of PS Hourglass waits, falls or goes back (0-2)."""
+    grains = range(len(steps[-1]))
+    return [
+        next(i for i, step in enumerate(steps) if step and step[grain][5] % 4 == does)
+        for grain in grains
+    ]
+
+
+def test_the_grains_of_ps_hourglass_fall_one_by_one_and_pile_up_at_the_start() -> None:
+    frames = film("PS Hourglass", 12, step=50, length=12, custom2=0)
+    bottom, top = list(range(7)), list(range(5, 12))
+    steps = moves("PS Hourglass", 12, length=12)
+    lands = [next(i for i, step in enumerate(steps) if step and step[x][0] == x) for x in bottom]
+
+    assert lit(frames[18]) == top
+    assert [b - a for a, b in pairwise(lands)] == [500 / STEP_MS] * 6
+    rests = [i for i, frame in enumerate(frames) if lit(frame) == bottom]
+    assert len(rests) * 0.05 == pytest.approx(2.3, abs=0.1)
+    assert lit(frames[rests[-1] + 30]) == top  # they are back
+
+
+@pytest.mark.parametrize("tenths", [2, 5, 20])
+def test_the_interval_of_ps_hourglass_is_in_tenths_of_a_second(tenths: int) -> None:
+    falls = begins(moves("PS Hourglass", 45, speed=tenths), 1)
+
+    assert falls[0] * STEP_MS == 1000 + STEP_MS
+    assert [b - a for a, b in pairwise(falls)] == [tenths * 100 / STEP_MS] * 12
+
+
+def test_the_grains_of_ps_hourglass_fall_faster_with_more_gravity() -> None:
+    def fall(gravity: int) -> int:
+        """Return how many steps the first grain needs to get to the first pixel."""
+        steps = moves("PS Hourglass", 9, custom3=gravity)
+        return next(i for i, step in enumerate(steps) if step and step[0][0] == 0)
+
+    assert [b - a for a, b in pairwise([fall(31), fall(4), fall(0)])] == pytest.approx(
+        [32, 102], abs=3
+    )
+
+
+def test_no_grain_of_ps_hourglass_falls_before_it_is_started() -> None:
+    assert len(set(film("PS Hourglass", 30, step=500, check2=False)[2:])) == 1
+
+
+def test_ps_hourglass_fills_the_whole_strip_at_a_density_of_0() -> None:
+    counts = [len(lit(frame)) for frame in film("PS Hourglass", 20, intensity=0)]
+
+    assert counts[0] == 0
+    assert counts.count(8) > 15
+    assert 0 in counts[counts.index(8) :]
+
+
+@pytest.mark.parametrize(("fast", "ms"), [(True, 0), (False, 400)])
+def test_the_grains_of_ps_hourglass_go_back_at_once_or_one_by_one(fast: bool, ms: int) -> None:
+    goes = begins(moves("PS Hourglass", 30, check3=fast), 2)
+
+    assert [a - b for a, b in pairwise(goes)] == [ms / STEP_MS] * 12  # the topmost first
+
+
+def test_a_grain_of_ps_hourglass_goes_back_without_a_jerk() -> None:
+    steps = moves("PS Hourglass", 30)
+    fast = [step[0][1] for step in steps if step and step[0][5] % 4 == 2][:48]
+
+    assert max(fast) > 1.4 * mean(fast)
+    assert 0 < fast[0] < 0.1 * max(fast) > fast[-1] > 0
+
+
+@pytest.mark.parametrize("flips", [True, False])
+def test_a_grain_of_ps_hourglass_takes_the_opposite_colour_if_it_should(flips: bool) -> None:
+    look = {"length": 12, "custom1": 0, "check1": flips, "palette": PALETTES["Rainbow"]}
+    frames = film("PS Hourglass", 6, custom2=0, **look)
+    waits, fallen = (rgb_to_hsv(color).hue for color in (frames[9][11], frames[-1][0]))
+
+    assert waits == 0
+    assert 150 < fallen < 210 if flips else fallen == 0
+
+
+@pytest.mark.parametrize(("mode", "colors"), [(0, 1), (1, 1), (2, 2), (3, 3), (4, 16), (5, 16)])
+def test_the_grains_of_ps_hourglass_have_as_many_colours_as_the_slider_says(
+    mode: int, colors: int
+) -> None:
+    look = {"length": 24, "intensity": 210, "custom1": 32 * mode + 9, "check1": False}
+    frame = draw("PS Hourglass", 900, **look, palette=PALETTES["Rainbow"])
+
+    assert len(lit(frame)) == 16
+    assert len(set(frame) - {BLACK}) == colors
+
+
+@pytest.mark.parametrize(("custom1", "low", "high"), [(137, 90, 180), (169, 300, 360)])
+def test_the_grains_of_ps_hourglass_have_a_part_of_the_palette_or_all_of_it(
+    custom1: int, low: float, high: float
+) -> None:
+    look = {"length": 24, "intensity": 210, "check1": False, "palette": PALETTES["Rainbow"]}
+    frame = draw("PS Hourglass", 900, custom1=custom1, **look)
+
+    assert low < (rgb_to_hsv(frame[23]).hue - rgb_to_hsv(frame[8]).hue) % 360 < high
+
+
+def test_the_colours_of_ps_hourglass_can_change_with_every_turn_or_all_the_time() -> None:
+    look = {"length": 4, "check1": False, "palette": PALETTES["Rainbow"]}
+    still = {"check2": False, "step": 900}
+
+    assert len(set(film("PS Hourglass", 9, custom1=200, **still, **look)[1:])) == 9
+    assert len(set(film("PS Hourglass", 9, custom1=170, **still, **look)[1:])) == 1
+    waits = Counter(frame[3] for frame in film("PS Hourglass", 60, custom1=40, **look))
+    turns = [color for color, often in waits.items() if often > 5 and color != BLACK]
+    assert len(turns) > 6
+    assert len({round(hue / 5) for hue in hues(tuple(turns))}) > 5
+
+
+def test_a_moving_palette_of_ps_hourglass_goes_round_in_20_seconds() -> None:
+    look = {"custom1": 200, "check1": False, "check2": False, "palette": PALETTES["Rainbow"]}
+    first, half, whole = shown("PS Hourglass", [900, 10_900, 20_900], **look)
+
+    assert first == whole != half
+
+
+def test_the_colour_of_a_grain_of_ps_hourglass_can_depend_on_where_it_is() -> None:
+    look = {"length": 12, "check1": False, "custom2": 0, "palette": PALETTES["Rainbow"]}
+    for custom1, alike in ((250, True), (180, False)):
+        frames = film("PS Hourglass", 6, step=50, custom1=custom1, **look)
+        above, below = frames[18], frames[-1]
+        assert (lit(above)[0], lit(below)[-1]) == (5, 6)
+        assert (above[5:7] == below[5:7]) == alike
+
+
+# --- PS Spray 1D ----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("speed", "way"), [(200, 1), (60, -1)])
+def test_the_drops_of_ps_spray_1d_fly_from_the_nozzle_the_way_the_slider_says(
+    speed: int, way: int
+) -> None:
+    drops = tracks(moves("PS Spray 1D", 30, speed=speed, custom1=128))
+
+    assert len(drops) > 30
+    assert {round(places(drop)[0], 6) for drop in drops} == {round(19 * 128 / 255, 6)}
+    assert all(way * v > 3 for drop in drops for v in speeds(drop))
+    assert max(age for drop in drops for age in ages(drop)) < 3000
+
+
+@pytest.mark.parametrize(("gravity", "pull"), [(1, 1), (16, 0), (31, -1)])
+def test_the_gravity_of_ps_spray_1d_pulls_to_either_end_or_not_at_all(
+    gravity: int, pull: int
+) -> None:
+    drops = tracks(moves("PS Spray 1D", 30, custom3=gravity, custom1=128))
+    changes = {round(b - a, 6) for drop in drops for a, b in pairwise(speeds(drop))}
+
+    assert changes == {pull * 0.3}  # 12 pixels per second per second
+
+
+def test_the_drops_of_ps_spray_1d_hardly_move_with_the_slider_in_the_middle() -> None:
+    fast = [speeds(drop)[0] for drop in tracks(moves("PS Spray 1D", 30, speed=128))]
+
+    assert -1.2 <= min(fast) < -0.5 < 0.5 < max(fast) <= 1.2
+
+
+def test_the_drops_of_ps_spray_1d_stay_on_the_strip_if_they_bounce() -> None:
+    def end(bounce: bool) -> float:
+        return max(every(places, moves("PS Spray 1D", 30, check2=bounce)))
+
+    assert end(bounce=True) <= 19
+    assert end(bounce=False) > 19
+    ways = [pairwise(speeds(drop)) for drop in tracks(moves("PS Spray 1D", 30, check2=True))]
+    bounces = [b / a for way in ways for a, b in way if a > 0 > b]
+    assert len(bounces) > 10
+    assert bounces == pytest.approx([-0.7] * len(bounces))
+
+
+def test_the_colours_of_ps_spray_1d_can_show_the_age_or_the_place() -> None:
+    def hue(x: int, speed: int, **changes: Any) -> float:
+        """Return the hue of the drops that pass a pixel, on average."""
+        look = {"palette": PALETTES["Rainbow"], "length": 30, "step": 50, "speed": speed}
+        colors = [frame[x] for frame in film("PS Spray 1D", 30, **look | changes)]
+        return mean(rgb_to_hsv(color).hue for color in colors if max(color) > 60)
+
+    for x in (8, 16):
+        assert hue(x, 255, check3=True) == pytest.approx(hue(x, 190, check3=True), abs=8)
+        assert hue(x, 255, check1=True) < hue(x, 190, check1=True) - 20  # it is younger there
+
+
+# --- PS 1D Balance --------------------------------------------------------------------------------
+
+
+def test_the_balls_of_ps_1d_balance_roll_to_and_fro_and_come_to_rest_side_by_side() -> None:
+    steps = moves("PS 1D Balance", 60, length=12, custom3=10)[1:]
+    piles = {tuple(round(x) for x in places(step)) for step in steps}
+    ends = [mean(places(step)) > 5.5 for step in steps]
+
+    assert {len(step) for step in steps} == {4}
+    assert {(0, 1, 2, 3), (8, 9, 10, 11)} <= piles
+    assert min(b - a for step in steps for a, b in pairwise(places(step))) > 0.98
+    assert 13 <= sum(a != b for a, b in pairwise(ends)) <= 16  # it tilts every four seconds
+
+
+def test_the_balls_of_ps_1d_balance_do_not_roll_equally_fast() -> None:
+    first = moves("PS 1D Balance", 1, length=60, intensity=100)[-1]
+
+    assert max(speeds(first)) > 1.3 * min(speeds(first)) > 0
+
+
+def test_the_balls_of_ps_1d_balance_roll_faster_on_a_steeper_or_longer_strip() -> None:
+    def fastest(tilt: int, length: int) -> float:
+        look = {"length": length, "custom3": tilt, "intensity": 0, "check2": True}  # without ends
+        return max(map(abs, every(speeds, moves("PS 1D Balance", 60, **look))))
+
+    assert fastest(31, 20) > 4 * fastest(5, 20) > 0
+    assert fastest(10, 80) > 1.6 * fastest(10, 20)
+
+
+def test_a_ball_of_ps_1d_balance_needs_a_moment_to_turn_round() -> None:
+    steps = moves("PS 1D Balance", 9, length=20, custom3=10, intensity=0, check2=True)[1:]
+    turns = next(i for i, step in enumerate(steps) if speeds(step)[0] < 0) * STEP_MS
+
+    assert 500 < turns - (2000 + 170 * 20) < 1200  # when the strip begins to tilt to the start
+
+
+@pytest.mark.parametrize(("slider", "balls"), [(0, 1), (128, 7), (255, 13)])
+def test_the_slider_is_the_number_of_balls_of_ps_1d_balance(slider: int, balls: int) -> None:
+    assert len(moves("PS 1D Balance", 1, intensity=slider)[-1]) == balls
+
+
+def test_a_ball_of_ps_1d_balance_comes_back_at_the_other_end_if_it_should() -> None:
+    def leaps(wrap: bool) -> int:
+        steps = moves("PS 1D Balance", 60, intensity=0, custom3=31, check2=wrap)[1:]
+        return sum(abs(b[0][0] - a[0][0]) > 10 for a, b in pairwise(steps))
+
+    assert leaps(wrap=False) == 0
+    assert leaps(wrap=True) > 10
+
+
+def test_the_strip_of_ps_1d_balance_tilts_by_chance_if_it_should() -> None:
+    def ends(seed: int, chance: bool) -> list[bool]:
+        look = {"length": 12, "custom3": 20, "check3": chance, "seed": seed}
+        return [mean(places(step)) > 5.5 for step in moves("PS 1D Balance", 90, **look)[1::20]]
+
+    def alike(chance: bool) -> float:
+        return mean(a == b for a, b in zip(ends(1, chance), ends(2, chance), strict=True))
+
+    assert alike(chance=False) > 0.9
+    assert alike(chance=True) < 0.8
+
+
+def test_the_hard_balls_of_ps_1d_balance_bounce_back() -> None:
+    def back(hardness: int) -> float:
+        """Return how fast a ball rolls back at most while the strip is tilted to the end."""
+        look = {"custom1": hardness, "custom3": 31, "intensity": 0}
+        return -min(every(speeds, moves("PS 1D Balance", 5, **look)))
+
+    assert back(255) > 5
+    assert back(0) < 0.5
+
+
+# --- PS Chase -------------------------------------------------------------------------------------
+
+
+def test_the_lights_of_ps_chase_run_at_even_distances_and_keep_their_colours() -> None:
+    steps = moves("PS Chase", 30, length=40)[1:]
+    gaps = [b - a for step in steps for a, b in pairwise(sorted(places(step)))]
+    lights = tracks(steps, by=5)
+
+    assert max(gaps) - min(gaps) < 1e-6
+    assert len(set(every(speeds, steps))) == 1
+    assert len(lights) > 60
+    assert all(len({hue for *_, hue, _ in light}) == 1 for light in lights)
+
+
+def test_the_strip_is_full_of_the_lights_of_ps_chase_from_the_beginning() -> None:
+    first, later = (len(step) for step in moves("PS Chase", 30, length=40)[1::1000])
+
+    assert first == pytest.approx(later, abs=1)
+    assert len(lit(draw("PS Chase", 600, length=40))) > 20
+
+
+def test_the_sliders_set_the_distance_and_the_size_in_ps_chase() -> None:
+    def spots(**changes: Any) -> list[int]:
+        """Return how many pixels each light covers, on 64 pixels."""
+        look = {"length": 64, "palette": PALETTES["* Color 1"], "color1": WHITE}
+        frame = draw("PS Chase", 40_000, **look | changes)
+        return [len([*run]) for bright, run in groupby(level(c) > 0.75 for c in frame) if bright]
+
+    many = [len(spots(intensity=density, custom1=0)) for density in (0, 100, 255)]
+    assert many[0] <= 1 < 5 < many[1] < many[2]
+    assert many[2] == 32
+    alone = moves("PS Chase", 60, intensity=0)
+    assert {len(step) for step in alone[1:]} <= {1, 2}
+    assert len(tracks(alone, by=5)) > 15  # there is always a next one
+    assert max(spots(custom1=0)) <= 2
+    assert max(spots(custom1=255)) == pytest.approx(9, abs=1)
+
+
+@pytest.mark.parametrize("hue", [0, 5, 60])
+def test_the_colours_of_neighbours_in_ps_chase_differ_by_the_hue(hue: int) -> None:
+    lights = sorted(moves("PS Chase", 10, length=40, custom2=hue)[-1], key=lambda one: one[5])
+    turns = [(b[4] - a[4] + 0.5) % 1 - 0.5 for a, b in pairwise(lights)]
+
+    assert turns == pytest.approx([hue / 255] * len(turns))
+
+
+def test_the_colours_of_ps_chase_come_by_chance_at_the_end_of_the_slider() -> None:
+    lights = moves("PS Chase", 10, length=60, custom2=255, custom1=0)[-1]
+
+    assert len({round((b[4] - a[4]) % 1, 2) for a, b in pairwise(lights)}) > 10
+
+
+def test_everything_in_ps_chase_slowly_changes_if_it_is_playful() -> None:
+    steps = moves("PS Chase", 60, length=40, check1=True, custom2=50)[1:]
+    gaps = [b - a for step in steps for a, b in pairwise(sorted(places(step)))]
+    pace = [step[0][1] for step in steps]
+    lights = [light[0] for light in tracks(steps, by=5)][60:]
+    turns = [(b[4] - a[4]) % 1 for a, b in pairwise(lights)]
+
+    assert max(gaps) > 1.3 * min(gaps)
+    assert max(pace) > 1.5 * min(pace)
+    assert max(turns) > 1.5 * min(turns)
+    assert max(abs(b - a) for a, b in pairwise(pace)) < 0.02 * max(pace)
+
+
+# --- PS Starburst ---------------------------------------------------------------------------------
+
+
+def test_a_star_of_ps_starburst_bursts_white_and_takes_on_a_colour_while_it_fades() -> None:
+    look = {"speed": 0, "length": 30, "palette": PALETTES["Rainbow"], "step": 50}
+    frames = film("PS Starburst", 30, **look)
+    first = next(i for i, frame in enumerate(frames) if lit(frame))
+    pure = [
+        mean(rgb_to_hsv(color).saturation for color in frames[first + i] if max(color) > 30)
+        for i in (1, 5, 12)
+    ]
+    light = [max(map(level, frame)) for frame in frames[first + 3 : first + 44]]
+
+    assert pure[0] < 25 < pure[1] < 75 < pure[2]
+    assert len(lit(frames[first + 1])) < len(lit(frames[first + 12]))  # it has flown apart
+    assert light == sorted(light, reverse=True)
+    assert lit(frames[first + 46]) == []
+
+
+def test_the_fragments_of_ps_starburst_soon_stop() -> None:
+    steps = moves("PS Starburst", 30, length=60)
+    fast = [
+        mean(abs(v) for step in steps for _, v, _, age, *_ in step if age == ms) for ms in (0, 900)
+    ]
+
+    assert fast[1] < 0.06 * fast[0]
+
+
+def test_a_star_of_ps_starburst_bursts_anywhere_and_is_as_big_as_it_likes() -> None:
+    steps = moves("PS Starburst", 90, length=100, intensity=255, custom3=31)
+    stars = tracks(steps)[:-5]  # without those that are not over yet
+    where = [places(star)[0] for star in stars]
+    big = [max(abs(x - places(star)[0]) for x in places(star)) for star in stars]
+
+    assert len(stars) > 40
+    assert min(where) < 10 < 90 < max(where)
+    assert 8 < min(big) < 20 < 35 < max(big) < 45
+
+
+@pytest.mark.parametrize(("slider", "many"), [(0, 2), (128, 7), (255, 12)])
+def test_the_slider_is_the_number_of_fragments_of_ps_starburst(slider: int, many: int) -> None:
+    steps = moves("PS Starburst", 30, length=60, intensity=slider)
+
+    assert {ages(step).count(0) for step in steps} == {0, many}
+
+
+def test_the_sliders_say_how_often_a_star_of_ps_starburst_bursts_and_how_long_it_glows() -> None:
+    def stars(chance: int) -> int:
+        return sum(0 in ages(step) for step in moves("PS Starburst", 60, speed=chance))
+
+    def glows(cooling: int) -> float:
+        return max(every(ages, moves("PS Starburst", 20, custom3=cooling)))
+
+    assert [*map(stars, (0, 128, 255))] == pytest.approx([9, 37, 148], abs=1)
+    assert [glows(0), glows(31)] == [500 - STEP_MS, 3000 - STEP_MS]
+
+
+def test_the_options_let_the_fragments_of_ps_starburst_fall_push_and_differ() -> None:
+    look = {"length": 60, "speed": 0, "custom3": 31, "intensity": 255}
+    options = ({}, {"check1": True}, {"check2": True}, {"check3": True})
+    plain, falling, colorful, pushing = (
+        next(step for step in moves("PS Starburst", 20, **look, **option) if 2000 in ages(step))
+        for option in options
+    )
+    near = [min(b - a for a, b in pairwise(sorted(places(one)))) for one in (plain, pushing)]
+
+    assert mean(places(falling)) < mean(places(plain)) - 5
+    assert near[0] < 1
+    assert near[1] > 4  # they are as wide as that
+    assert [len({hue for *_, hue, _ in one}) for one in (plain, colorful)] == [1, 12]
+
+
+# --- PS Fire 1D -----------------------------------------------------------------------------------
+
+
+def test_ps_fire_1d_glows_at_the_start_and_gets_darker_and_redder_from_there() -> None:
+    frames = film("PS Fire 1D", 60, length=20)
+    glow = [mean(level(frame[x]) for frame in frames) for x in range(20)]
+    embers, tip = ([color for frame in frames if max(color := frame[x]) > 50] for x in (0, 12))
+
+    assert min(level(frame[0]) for frame in frames) > 0.6
+    assert glow == sorted(glow, reverse=True)
+    assert glow[10] > 0.15 > 0.05 > glow[19]
+    assert mean(color.green / color.red for color in embers) > 0.7
+    assert mean(color.green / color.red for color in tip) < 0.3
+
+
+def test_the_embers_of_ps_fire_1d_flicker_and_reach_farther_on_a_longer_strip() -> None:
+    def embers(length: int, t: float) -> Frame:
+        """Draw the fire without any flame."""
+        now: dict[str, Any] = {"length": length, "t": t, "strip_t": t, "seed": 1}
+        look = Settings(palette=PALETTES["Fire"])
+        return render(BY_NAME["PS Fire 1D"], look, **now, memory=Memory(int(t // STEP_MS), ()))
+
+    assert [len(lit(embers(length, 0))) for length in (5, 20, 100)] == [2, 2, 6]
+    glow = [level(embers(20, t)[0]) for t in range(0, 6000, 10)]
+    assert max(glow) - min(glow) > 0.05
+    assert max(abs(b - a) for a, b in pairwise(glow)) < 0.03
+
+
+def test_the_flames_of_ps_fire_1d_rise_from_below_the_strip() -> None:
+    for flame in tracks(moves("PS Fire 1D", 20), by=5):
+        assert places(flame)[0] == -1.5
+        assert places(flame) == sorted(places(flame))
+
+
+def test_a_hot_fire_of_ps_fire_1d_burns_high_and_a_cooled_one_low() -> None:
+    def high(heat: int, cooling: int) -> float:
+        """Return how high the flames get on average, on a strip that is long enough for them."""
+        steps = moves("PS Fire 1D", 60, length=80, intensity=heat, custom1=cooling)
+        return mean(places(flame)[-1] for flame in tracks(steps, by=5)[:-50])
+
+    assert high(160, 200) > 1.5 * high(0, 200)
+    assert high(0, 100) > 1.8 * high(0, 255)
+
+
+def test_the_faster_a_flame_of_ps_fire_1d_rises_the_higher_it_gets() -> None:
+    steps = moves("PS Fire 1D", 60, length=80, intensity=0, custom1=200)
+    flames = [flame for flame in tracks(steps, by=5)[:-50] if flame[0][5] > 0]  # not a small one
+    fast, high = [speeds(flame)[0] for flame in flames], [places(flame)[-1] for flame in flames]
+
+    assert len(flames) > 90
+    assert correlation(fast, high) > 0.95
+    assert max(high) > 1.7 * min(high)
+
+
+def test_there_are_small_flames_in_ps_fire_1d_that_are_too_faint_for_a_flash() -> None:
+    def light(number: int) -> float:
+        """Return how light a pixel is with nothing but this flame on it, in white."""
+        look = Settings(palette=PALETTES["* Color 1"], color1=WHITE)
+        memory = Memory(0, ((9.0, 0.0, 9.0, 0.0, 0.4, number),))
+        now: dict[str, Any] = {"length": 20, "t": 0.0, "strip_t": 0.0, "seed": 1}
+        return luminance(render(BY_NAME["PS Fire 1D"], look, **now, memory=memory)[9])
+
+    numbers = {flame[0][5] for flame in tracks(moves("PS Fire 1D", 30, length=60), by=5)}
+    small = [number for number in numbers if number < 0]
+
+    assert len(small) > 1.5 * (len(numbers) - len(small))
+    assert 0.05 < light(-7) < 0.1 < 0.9 < light(7)
+    begins = tracks(moves("PS Fire 1D", 30, length=60), by=5)
+    assert {flame[0][4] for flame in begins if flame[0][5] < 0} == {0.4}  # They are cooler, too.

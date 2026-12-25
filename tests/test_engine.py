@@ -373,7 +373,125 @@ def test_a_light_that_was_added_since_the_state_was_saved_comes_up_from_dark() -
     assert shorter.advance(0).colors == (RED,)
 
 
+# --- particles, which an effect remembers from step to step ---------------------------------------
+
+PARTICLES = sorted(name for name, code in CODES.items() if EFFECTS[code].step)
+
+
+def places(playing: Strip) -> list[float]:
+    """Return where the particles are."""
+    memory = playing.snapshot()["memory"]
+    assert memory is not None
+    return [particle[0] for particle in memory[1]]
+
+
+def busy(name: str, **options: Any) -> Strip:
+    """Return a strip on which an effect has had some time, and has particles right now."""
+    playing = strip(name, **options)
+    playing.advance(4000)
+    while not places(playing):
+        playing.advance(100)
+    return playing
+
+
+def test_only_an_effect_with_a_step_has_a_memory() -> None:
+    assert all(strip(name).snapshot()["memory"] is None for name in ("Solid", "Fire 2012"))
+    assert {name for name in CODES if name.startswith("PS ")} == set(PARTICLES)
+
+
+def test_a_strip_shows_the_particles_where_they_are() -> None:
+    playing, seen = strip("PS Hourglass"), set()
+    for _ in range(200):
+        first = playing.advance(250).colors[0]
+        memory = playing.snapshot()["memory"]
+        if not any(v for _, v, *_ in memory[1]):  # all grains lie still, either below or above
+            assert (first != BLACK) == (0 in places(playing))
+            seen.add(first != BLACK)
+
+    assert seen == {True, False}
+
+
+@pytest.mark.parametrize("name", PARTICLES)
+def test_no_change_of_speed_moves_a_particle(name: str) -> None:
+    playing = busy(name)
+    before = playing.advance(0).colors
+    memory = playing.snapshot()["memory"]
+
+    playing.master_speed = 5
+    assert playing.advance(0).colors == before
+    playing.settings = replace(playing.settings, speed=255 - playing.settings.speed)
+
+    assert playing.snapshot()["memory"] == memory
+
+
+@pytest.mark.parametrize(
+    ("name", "change"),
+    [
+        ("PS Pinball", {"custom3": 31}),
+        ("PS DripDrop", {"custom3": 0}),
+        ("PS Starburst", {"check1": True}),
+        ("PS Spray 1D", {"custom3": 31}),
+    ],
+)
+def test_another_gravity_pulls_at_the_particles_that_there_are(
+    name: str, change: dict[str, int]
+) -> None:
+    changed, other = strip(name), strip(name)
+    for playing in (changed, other):
+        playing.settings = replace(playing.settings, intensity=255)  # so that there are always some
+        playing.advance(3000)
+    changed.settings = replace(changed.settings, **change)
+
+    assert changed.advance(0).colors == other.advance(0).colors  # so it needs no crossfade
+    assert places(changed) == places(other)
+    changed.advance(150)
+    other.advance(150)
+    assert places(changed) != places(other)
+
+
+def test_an_effect_that_begins_again_has_forgotten_its_particles() -> None:
+    playing = strip("PS Pinball")
+    first = [playing.advance(100).colors for _ in range(50)]
+
+    playing.restart()
+    assert places(playing) == []
+    again = [playing.advance(100).colors for _ in range(50)]
+    assert again[20:] == first[20:]  # when the crossfade is over
+
+    playing.select(CODES["PS Chase"])
+    assert places(playing) == []
+
+
+@pytest.mark.parametrize("name", PARTICLES)
+def test_the_particles_of_a_restored_strip_go_on_from_where_they_were(name: str) -> None:
+    old = busy(name, seed=7)
+    new = Strip(old.fixtures)
+    new.restore(json.loads(json.dumps(old.snapshot())))
+
+    assert places(new) == places(old)
+    assert [new.advance(130).colors for _ in range(40)] == [
+        old.advance(130).colors for _ in range(40)
+    ]
+
+
+@pytest.mark.parametrize("name", PARTICLES)
+@pytest.mark.parametrize("length", [1, 3, 30])
+def test_the_particles_find_their_way_on_a_strip_of_another_length(name: str, length: int) -> None:
+    new = Strip([str(i) for i in range(length)])
+    new.restore(busy(name).snapshot())
+
+    assert len(new.advance(0).colors) == length
+    assert len({new.advance(500).colors for _ in range(40)}) > 1 or length == 1
+
+
 # --- saved state ----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", PARTICLES)
+def test_the_particles_are_saved_as_plain_json(name: str) -> None:
+    state = busy(name).snapshot()
+
+    assert json.loads(json.dumps(state, allow_nan=False)) == state
 
 
 def test_the_saved_state_is_plain_json() -> None:
@@ -457,6 +575,15 @@ def test_what_a_saved_state_does_not_mention_starts_afresh() -> None:
         {"changed_ms": -1},
         {"changed_ms": 1},  # later than the strip time, which is 0 here
         {"seed": 1.5},
+        {"memory": "red"},
+        {"memory": [1]},
+        {"memory": [-1, []]},
+        {"memory": [0.5, []]},
+        {"memory": [0, [[1, 2, 3]]]},
+        {"memory": [0, [[0, 0, 0, 0, 0, "red"]]]},
+        {"memory": [0, [[0, 0, 0, 0, 0, 1.5]]]},
+        {"memory": [0, [[nan, 0, 0, 0, 0, 0]]]},
+        {"memory": [0, [[1e300, 0, 0, 0, 0, 0]]]},
     ],
 )
 def test_a_damaged_state_is_refused_and_changes_nothing(state: dict[str, Any]) -> None:

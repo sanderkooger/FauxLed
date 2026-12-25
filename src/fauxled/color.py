@@ -9,7 +9,7 @@ had to be clipped.
 """
 
 import colorsys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from math import atan2, cbrt, cos, hypot, pi, sin, tau
 from typing import NamedTuple, Self
 
@@ -382,6 +382,31 @@ def _share(dark: float, light: float, part: float) -> float:
     # This is (lightness - dark) / (light - dark), written so that both may be the same.
     whole = dark**2 + dark * light + light**2
     return part * whole / max(dark**2 + dark * lightness + lightness**2, whole / 3)
+
+
+def added(under: RGB, lights: Iterable[tuple[RGB, float]]) -> RGB:
+    """Return the colour of a pixel on which lights shine, each with a part of its light, 0-1.
+
+    Unlike in the blends, nothing gets darker: light adds up, so red and green make yellow. If it is
+    more than the pixel can show, its hue stays as it is.
+    """
+    red, green, blue = rgb_to_linear(under)
+    for color, part in lights:
+        red += _LINEAR[color[0]] * part
+        green += _LINEAR[color[1]] * part
+        blue += _LINEAR[color[2]] * part
+    top = max(red, green, blue, 1.0)
+    return linear_to_rgb(red / top, green / top, blue / top).color
+
+
+FAINT = 0.09  # as a part of the light of white; from a tenth on it would be a flash (WCAG 2.3.1)
+
+
+def faint(color: RGB) -> float:
+    """Return which part of its light a colour may give at once without a flash: a dark one all."""
+    red, green, blue = rgb_to_linear(color)
+    light = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+    return FAINT / light if light > FAINT else 1.0
 
 
 # Exact greys come out below this chroma because of rounding; every other 8-bit colour is above it.

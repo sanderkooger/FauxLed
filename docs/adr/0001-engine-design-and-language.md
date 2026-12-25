@@ -2,10 +2,11 @@
 
 Date: 24 December 2026 · Status: accepted · Scope: Phase 1, the core package
 
-*Phase 3, 25 December 2026:* 114 more effects, in six batches. They needed no change to these
-decisions, but a third way to blend, a way to say that a control does nothing, and one frame of the
-past ([ADR 0004](0004-what-an-effect-knows-of-the-past.md)). The cost of all 124 effects was
-measured again.
+*Phase 3, 25 December 2026:* 125 more effects, in seven batches. The first six needed no change to
+these decisions, but a third way to blend, a way to say that a control does nothing, and one frame
+of the past ([ADR 0004](0004-what-an-effect-knows-of-the-past.md)). The last 11 have particles,
+which the engine keeps for them ([ADR 0005](0005-particles-and-their-memory.md)). The cost of all
+135 effects is below.
 
 ## Decision
 
@@ -156,6 +157,17 @@ frame:
 | Wavesins | 0.038 | 0.095 | 0.171 | 0.306 | 0.554 | 0.17 % |
 | Shimmer | 0.040 | 0.071 | 0.116 | 0.214 | 0.390 | 0.12 % |
 | Morse Code | 0.032 | 0.078 | 0.137 | 0.248 | 0.477 | 0.14 % |
+| PS DripDrop | 0.084 | 0.148 | 0.194 | 0.308 | 0.536 | 0.19 % |
+| PS Pinball | 0.096 | 0.170 | 0.239 | 0.313 | 0.488 | 0.24 % |
+| PS Dancing Shadows | 0.090 | 0.138 | 0.183 | 0.274 | 0.526 | 0.18 % |
+| PS Fireworks 1D | 0.084 | 0.156 | 0.197 | 0.350 | 0.601 | 0.20 % |
+| PS Sparkler | 0.102 | 0.147 | 0.198 | 0.295 | 0.477 | 0.20 % |
+| PS Hourglass | 0.099 | 0.232 | 0.456 | 0.790 | 1.743 | 0.46 % |
+| PS Spray 1D | 0.106 | 0.165 | 0.217 | 0.283 | 0.428 | 0.22 % |
+| PS 1D Balance | 0.097 | 0.137 | 0.232 | 0.413 | 0.702 | 0.23 % |
+| PS Chase | 0.060 | 0.128 | 0.204 | 0.401 | 0.686 | 0.20 % |
+| PS Starburst | 0.139 | 0.245 | 0.330 | 0.481 | 0.770 | 0.33 % |
+| PS Fire 1D | 0.161 | 0.248 | 0.359 | 0.523 | 0.896 | 0.36 % |
 | Color Clouds, busiest | 0.156 | 0.272 | 0.370 | 0.667 | 1.217 | 0.37 % |
 
 "Busiest" is during a crossfade, with the palette that is computed anew for every frame. We measured
@@ -171,7 +183,12 @@ same goes for the sparks of Fireworks 1D, of which there are more on a longer st
 pixels, and for the balls of Rolling Balls, up to eight on 16 pixels. The stars of Fireworks
 Starburst and the waves of Ripple Rainbow come from zones of 16 pixels, and a pixel looks into those
 next to its own as well, once a strip has several. A longer strip also has more spotlights in
-Dancing Shadows, more dots in Perlin Move, and one bird more in Chunchun.
+Dancing Shadows, more dots in Perlin Move, and one bird more in Chunchun. In the particle systems,
+every pixel looks at all particles, and most of them have more on a longer strip.
+
+The particle systems, whose names begin with "PS", were measured later in the same way. With them we
+measured six of the others again, which came out 2 to 16 % above the table for 8 fixtures. So
+their own numbers are a little too high rather than too low.
 
 ### What Home Assistant adds
 
@@ -214,6 +231,11 @@ colour per pixel and keeps nothing between two calls. A native version could tak
 it knows and leave the others to Python. Two things would reopen this decision: effects that
 simulate many particles, or a measured frame of more than about 2 ms for 8 fixtures.
 
+*Added later in Phase 3:* the particles have come, with a second function of the same kind,
+`recall`. They did not reopen the decision, because the most expensive of these effects takes 0.46
+ms for 8 fixtures. Only at the highest speeds do two of them take a little more than 2 ms
+([ADR 0005](0005-particles-and-their-memory.md#what-it-costs)).
+
 ## Effects
 
 - An effect gets a `Context` and returns the colour of one pixel (R1). It holds the pixel, the strip
@@ -236,11 +258,11 @@ simulate many particles, or a measured frame of more than about 2 ms for 8 fixtu
   first colour only with a palette that is made of it. `@effect(…, idle=("color1",))` says so in one
   place. The tests check that such a control changes nothing, and that every other one does. The
   integration hides the colour picker while the first colour is idle.
-- **The price.** Effects that build on their previous frame, such as the particle systems, do not
-  fit this model. They will need state that the engine keeps for them. None of the first 124 needs
-  it, so it is not designed yet. Even the pile of Tetrix, the flames of Fire 2012 and the balls that
-  collide in Rolling Balls [follow from the time](../parity.md#the-fifth-batch). Only Slow
-  Transition and Percent ask for [one frame of the past](0004-what-an-effect-knows-of-the-past.md).
+- **The price.** Effects that build on their previous frame do not fit this model. None of the first
+  124 has to. Even the pile of Tetrix, the flames of Fire 2012 and the balls that collide in Rolling
+  Balls [follow from the time](../parity.md#the-fifth-batch). Only Slow Transition and Percent ask
+  for [one frame of the past](0004-what-an-effect-knows-of-the-past.md). The 11 particle systems do
+  need more, and [the engine keeps their particles for them](0005-particles-and-their-memory.md).
 
 ## The first ten effects
 

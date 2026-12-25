@@ -33,11 +33,11 @@ def hears(effect: Effect) -> bool:
     return bool({"v", "f"} & set(effect.flags_raw or ""))
 
 
-def test_planned_is_every_other_effect_for_a_strip_that_needs_no_sound_or_particles() -> None:
+def test_planned_is_every_other_effect_for_a_strip_that_needs_no_sound() -> None:
     wanted = {
         effect.code
         for effect in load_effects()
-        if effect.dimension != 2 and effect.category == "standard" and not hears(effect)
+        if effect.dimension != 2 and effect.category != "copy" and not hears(effect)
     }
 
     assert set(EFFECTS) <= wanted
@@ -48,9 +48,6 @@ def test_planned_is_every_other_effect_for_a_strip_that_needs_no_sound_or_partic
 REASONS: dict[str, Callable[[Effect], bool]] = {
     "2d": lambda effect: effect.dimension == 2,
     "audio": lambda effect: effect.dimension == 1 and hears(effect),
-    "particle": lambda effect: (
-        effect.dimension == 1 and effect.category == "particle" and not hears(effect)
-    ),
     "copy-segment": lambda effect: effect.category == "copy",
     # Only as long as it is planned. Nobody asks any more once it works.
     "undetermined-dimension": lambda effect: (
@@ -71,7 +68,6 @@ def test_the_status_goes_with_the_reason() -> None:
         ("implemented", None),
         ("planned", None),
         ("planned", "undetermined-dimension"),
-        ("partial", "particle"),
         ("out_of_scope", "2d"),
         ("out_of_scope", "audio"),
         ("out_of_scope", "copy-segment"),
@@ -91,7 +87,7 @@ def test_the_status_goes_with_the_reason() -> None:
         ("Image", "planned", None),  # it shows a picture file, which FauxLed cannot be given
         ("Matrix", "out_of_scope", "2d"),
         ("Gravimeter", "out_of_scope", "audio"),
-        ("PS Fire 1D", "partial", "particle"),
+        ("PS Fire 1D", "implemented", None),
         ("PS Fire", "out_of_scope", "2d"),
         ("PS GEQ 1D", "out_of_scope", "audio"),
         ("Copy Segment", "out_of_scope", "copy-segment"),
@@ -110,9 +106,8 @@ def test_the_numbers_add_up() -> None:
     counts = Counter(status for status, _ in PARITY.values())
 
     assert counts["out_of_scope"] == 54 + 28 + 1  # 2-D, sound and Copy Segment
-    assert counts["partial"] == 11
     assert counts["implemented"] == len(EFFECTS)
-    assert counts["implemented"] + counts["planned"] == 125
+    assert counts["implemented"] + counts["planned"] == 136
     assert counts.total() == 219
 
 

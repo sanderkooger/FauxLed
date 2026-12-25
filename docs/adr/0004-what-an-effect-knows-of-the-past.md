@@ -22,7 +22,7 @@ middle of a transition that the user has interrupted.
 *Added later in Phase 3:* Percent needs it too. When it is told a new value, its bar goes on from
 where it stands, as it does in WLED.
 
-The other 122 of the 124 effects so far work out their past. PacMan knows from the number of his
+The other 122 of the first 124 effects work out their past. PacMan knows from the number of his
 steps what he has eaten and what "Smear" has left behind. Blends averages the palette at six earlier
 moments, a dot of Perlin Move looks up where it was a moment ago, and a pixel of Sinelon when the
 dot went by.
@@ -51,6 +51,6 @@ dot went by.
 
 ## Left open
 
-The particle systems need more than this: a state that goes on step by step. Where that is kept is
-still [an open question](../architecture.md#open-questions). Fire 2012 does without: its flames
-[follow from the time](../parity.md#the-fifth-batch).
+The particle systems need more than this: a state that goes on step by step. *Settled later in Phase
+3:* the engine keeps their particles as well ([ADR 0005](0005-particles-and-their-memory.md)). Fire
+2012 does without: its flames [follow from the time](../parity.md#the-fifth-batch).

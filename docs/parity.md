@@ -7,16 +7,15 @@ How far FauxLed is with each of WLED's 219 effects. Programs find the same in
 |---|---|
 | `implemented` | It works, and a golden test makes sure that it still draws the same. |
 | `planned` | It runs on a strip and needs no sound. It is still to come. |
-| `partial` | Put off, and none of them works yet: the particle systems for strips. Whether they come in version 1 depends on their computing time ([P1](requirements.md)). |
+| `partial` | Put off because it takes too much computing time ([P1](requirements.md)). No effect does: the particle systems for strips had this status until they were built. |
 | `out_of_scope` | Not in version 1. It needs a matrix (`2d`), reacts to sound (`audio`), or copies another segment of the strip (`copy-segment`), and a strip here has only one. |
 
 <!-- tools/build_parity.py writes the table from here -->
 
 | Status | Reason | Effects | Names |
 |---|---|---|---|
-| `implemented` |  | 124 | Solid, Blink, Breathe, Wipe, Wipe Random, Random Colors, Sweep, Dynamic, Colorloop, Rainbow, Scan, Scan Dual, Fade, Theater, Theater Rainbow, Running, Saw, Twinkle, Dissolve, Dissolve Rnd, Sparkle Dark, Sparkle+, Strobe, Strobe Rainbow, Strobe Mega, Blink Rainbow, Android, Chase, Chase Random, Chase Rainbow, Chase Flash, Chase Flash Rnd, Rainbow Runner, Colorful, Traffic Light, Sweep Random, Chase 2, Aurora, Color Clouds, Stream, Scanner, Rain, Pride 2015, Colorwaves, Fireworks, Tetrix, Fire Flicker, Gradient, Loading, Fairy, Two Dots, Fairytwinkle, Running Dual, Chase 3, Tri Wipe, Tri Fade, Lightning, ICU, Scanner Dual, Stream 2, Oscillate, Juggle, Palette, Bpm, Fill Noise, Noise 1, Noise 2, Noise 3, Noise 4, Colortwinkles, Lake, Meteor, Railway, Ripple, Twinklefox, Twinklecat, Halloween Eyes, Solid Pattern, Solid Pattern Tri, Spots, Spots Fade, Lighthouse, Fire 2012, Fireworks 1D, Sparkle, Glitter, Solid Glitter, Multi Comet, Rolling Balls, Fireworks Starburst, Dancing Shadows, Candle, Bouncing Balls, Popcorn, Drip, Sinelon, Sinelon Dual, Sinelon Rainbow, Plasma, Percent, Ripple Rainbow, Heartbeat, Pacifica, Candle Multi, Sunrise, Phased, Twinkleup, Noise Pal, Sine, Phased Noise, Flow, Chunchun, Washing Machine, Blends, TV Simulator, Dynamic Smooth, PacMan, Slow Transition, Xmas Twinkle, Perlin Move, Flow Stripe, Wavesins, Shimmer, Morse Code |
+| `implemented` |  | 135 | Solid, Blink, Breathe, Wipe, Wipe Random, Random Colors, Sweep, Dynamic, Colorloop, Rainbow, Scan, Scan Dual, Fade, Theater, Theater Rainbow, Running, Saw, Twinkle, Dissolve, Dissolve Rnd, Sparkle Dark, Sparkle+, Strobe, Strobe Rainbow, Strobe Mega, Blink Rainbow, Android, Chase, Chase Random, Chase Rainbow, Chase Flash, Chase Flash Rnd, Rainbow Runner, Colorful, Traffic Light, Sweep Random, Chase 2, Aurora, Color Clouds, Stream, Scanner, Rain, Pride 2015, Colorwaves, Fireworks, Tetrix, Fire Flicker, Gradient, Loading, Fairy, Two Dots, Fairytwinkle, Running Dual, Chase 3, Tri Wipe, Tri Fade, Lightning, ICU, Scanner Dual, Stream 2, Oscillate, Juggle, Palette, Bpm, Fill Noise, Noise 1, Noise 2, Noise 3, Noise 4, Colortwinkles, Lake, Meteor, Railway, Ripple, Twinklefox, Twinklecat, Halloween Eyes, Solid Pattern, Solid Pattern Tri, Spots, Spots Fade, Lighthouse, Fire 2012, Fireworks 1D, Sparkle, Glitter, Solid Glitter, Multi Comet, Rolling Balls, Fireworks Starburst, Dancing Shadows, Candle, Bouncing Balls, Popcorn, Drip, Sinelon, Sinelon Dual, Sinelon Rainbow, Plasma, Percent, Ripple Rainbow, Heartbeat, Pacifica, Candle Multi, Sunrise, Phased, Twinkleup, Noise Pal, Sine, Phased Noise, Flow, Chunchun, Washing Machine, Blends, TV Simulator, Dynamic Smooth, PacMan, Slow Transition, Xmas Twinkle, Perlin Move, Flow Stripe, Wavesins, Shimmer, Morse Code, PS DripDrop, PS Pinball, PS Dancing Shadows, PS Fireworks 1D, PS Sparkler, PS Hourglass, PS Spray 1D, PS 1D Balance, PS Chase, PS Starburst, PS Fire 1D |
 | `planned` |  | 1 | Image |
-| `partial` | `particle` | 11 | PS DripDrop, PS Pinball, PS Dancing Shadows, PS Fireworks 1D, PS Sparkler, PS Hourglass, PS Spray 1D, PS 1D Balance, PS Chase, PS Starburst, PS Fire 1D |
 | `out_of_scope` | `2d` | 54 | Rotozoomer, Spaceships, Crazy Bees, Ghost Rider, Blobs, Scrolling Text, Drift Rose, Distortion Waves, GEQ, Analog Clock 2D, Noise2D, Firenoise, Squared Swirl, DNA, Matrix, Metaballs, Funky Plank, Pulser, Drift, Waverly, Sun Radiation, Colored Bursts, Julia, Game Of Life, Tartan, Polar Lights, Swirl, Lissajous, Frizzles, Plasma Ball, Hiphotic, Sindots, DNA Spiral, Black Hole, Soap, Octopus, Waving Cell, Akemi, PS Volcano, PS Fire, PS Fireworks, PS Vortex, PS Fuzzy Noise, PS Ballpit, PS Box, PS Attractor, PS Impact, PS Waterfall, PS Spray, PS GEQ 2D, PS GEQ Nova, PS Ghost Rider, PS Blobs, PS Galaxy |
 | `out_of_scope` | `audio` | 28 | Pixels, Pixelwave, Juggles, Matripix, Gravimeter, Plasmoid, Puddles, Midnoise, Noisemeter, Freqwave, Freqmatrix, Waterfall, Freqpixels, Noisefire, Puddlepeak, Noisemove, Ripple Peak, Freqmap, Gravcenter, Gravcentric, Gravfreq, DJ Light, Blurz, Rocktaves, PS GEQ 1D, PS Sonic Stream, PS Sonic Boom, PS Springy |
 | `out_of_scope` | `copy-segment` | 1 | Copy Segment |
@@ -236,3 +235,49 @@ So that a few bulbs can show them, and do not flash too often, some of them are 
 than in WLED. There are fewer balls and kernels, the waves of Ripple Rainbow are slower, and those
 of Plasma and Pacifica are shorter. [provenance.md](provenance.md#undetermined) lists what nothing
 explained.
+
+## The particle systems
+
+WLED has an engine of its own for effects that are made of particles: points that fly, fall, bounce
+and glow. Of its 31 particle systems, 16 need a matrix and four react to sound. These are the other
+11, all that work on a strip without sound:
+
+| Effect | What it brings |
+|---|---|
+| PS DripDrop | Drops that fall, leave a puddle and splash, or rain that does not |
+| PS Pinball | Balls that are shot in, roll back and bounce off each other |
+| PS Dancing Shadows | Spotlights that rush across the strip, some of them with dark lines in them |
+| PS Fireworks 1D | A rocket that bursts into sparks, and a slider with four ways to colour them |
+| PS Sparkler | Sparklers that run along the strip unseen, and the sparks that they throw |
+| PS Hourglass | Sand that falls grain by grain, piles up and goes back |
+| PS Spray 1D | A nozzle anywhere on the strip that sprays to either side, against gravity or with it |
+| PS 1D Balance | A strip that tilts like a seesaw, and balls that roll and pile up on it |
+| PS Chase | Lights at even distances, or "Playful" ones that keep changing |
+| PS Starburst | Stars that burst into glowing fragments, which can push each other |
+| PS Fire 1D | Flames that rise from the embers and cool down |
+
+Some have the same subject as an older effect, such as PS Fireworks 1D and Fireworks 1D. In WLED,
+the new one replaces the old one if the firmware has the particle engine. FauxLed has both, because
+WLED's list of effects does.
+
+These are the first effects that cannot work out where everything is from the time alone. A ball
+that has been pushed is where it is because of all the pushes before. So each of them has a second
+function that takes its particles on by a step of 25 ms, and the engine keeps the particles in
+between and saves them ([ADR 0005](adr/0005-particles-and-their-memory.md)). The same seed still
+gives the same frames, which is not so in WLED.
+
+A few bulbs show less than the 75 LEDs of WLED's previews, and they must not flash too often. So
+some things are different here:
+
+- **Fewer at a time.** At its default speed, no effect adds more than two or three drops, balls,
+  shadows, stars or flames a second, however long the strip is. WLED's previews show more of them.
+- **Faint droplets and flames.** The droplets of PS DripDrop and the small flames of PS Fire 1D give
+  less than a tenth of the light of white.
+- **Speeds that grow with the strip.** They are parts of the strip per second and not numbers of
+  pixels, so that an effect looks alike on five and on fifty bulbs. Only the lights of PS Chase and
+  the balls of PS 1D Balance also need some time for every bulb.
+- **Grains that go back together.** With "Fast Reset", all grains of PS Hourglass take the same 1.2
+  seconds to go back. In WLED's preview they do so one after another, about nine a second.
+
+[provenance.md](provenance.md#undetermined) lists what nothing explained, and
+[the guide](guide.md#flashing) when they flash too often.

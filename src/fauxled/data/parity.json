@@ -1227,62 +1227,62 @@
     {
       "code": "FX_MODE_PSDRIP",
       "name": "PS DripDrop",
-      "reason": "particle",
-      "status": "partial"
+      "reason": null,
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PSPINBALL",
       "name": "PS Pinball",
-      "reason": "particle",
-      "status": "partial"
+      "reason": null,
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PSDANCINGSHADOWS",
       "name": "PS Dancing Shadows",
-      "reason": "particle",
-      "status": "partial"
+      "reason": null,
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PSFIREWORKS1D",
       "name": "PS Fireworks 1D",
-      "reason": "particle",
-      "status": "partial"
+      "reason": null,
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PSSPARKLER",
       "name": "PS Sparkler",
-      "reason": "particle",
-      "status": "partial"
+      "reason": null,
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PSHOURGLASS",
       "name": "PS Hourglass",
-      "reason": "particle",
-      "status": "partial"
+      "reason": null,
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PS1DSPRAY",
       "name": "PS Spray 1D",
-      "reason": "particle",
-      "status": "partial"
+      "reason": null,
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PSBALANCE",
       "name": "PS 1D Balance",
-      "reason": "particle",
-      "status": "partial"
+      "reason": null,
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PSCHASE",
       "name": "PS Chase",
-      "reason": "particle",
-      "status": "partial"
+      "reason": null,
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PSSTARBURST",
       "name": "PS Starburst",
-      "reason": "particle",
-      "status": "partial"
+      "reason": null,
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PS1DGEQ",
@@ -1293,8 +1293,8 @@
     {
       "code": "FX_MODE_PSFIRE1D",
       "name": "PS Fire 1D",
-      "reason": "particle",
-      "status": "partial"
+      "reason": null,
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PS1DSONICSTREAM",

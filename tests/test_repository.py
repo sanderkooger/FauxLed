@@ -41,6 +41,7 @@ DOCUMENTS = {
         "tools/build_parity.py",
         "tests/ha",
         "Adding an effect",
+        "An effect with particles",
         "Adding a service or an entity",
         "Definition of done",
         "source-available",
@@ -66,6 +67,7 @@ DOCUMENTS = {
         "**Image**",
         "last 20",
         "last 14",
+        "The particle systems",
     ),
     "docs/architecture.md": (EFFECT_COUNT, "custom_components/fauxled", "monotonic", "R2"),
     "docs/guide.md": (EFFECT_COUNT, "Lights that work", "Calibrat", "recorder", "flash", "Remove"),
@@ -73,6 +75,7 @@ DOCUMENTS = {
     "docs/adr/0002-shipping-the-core.md": ("fauxled.zip", "PyPI", "HACS", "pytest-homeassistant"),
     "docs/adr/0003-driving-real-lights.md": ("S5", "K5", "recorder", "three flashes", "Left open"),
     "docs/adr/0004-what-an-effect-knows-of-the-past.md": ("ctx.before", "S9", "Left open"),
+    "docs/adr/0005-particles-and-their-memory.md": ("recall", "S9", "ms per frame", "Left open"),
     "tools/PARSE_NOTES.md": ("219", "Flow Stripe", "Undetermined"),
 }
 
@@ -114,7 +117,7 @@ def test_the_core_needs_only_the_standard_library() -> None:
 
 
 def test_an_effect_has_no_way_to_do_more_than_compute() -> None:
-    allowed = re.compile(r"math|fauxled\.(color|effect|effects\.\w+)")
+    allowed = re.compile(r"math|collections\.abc|fauxled\.(color|effect|effects\.\w+|particles)")
 
     for path in (PACKAGE / "effects").glob("[!_]*.py"):
         assert all(allowed.fullmatch(name) for name in imports(path)), path

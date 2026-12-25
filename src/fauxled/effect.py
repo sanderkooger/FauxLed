@@ -3,16 +3,20 @@
 An effect is a pure function from a ``Context`` to the colour of one pixel. It does no I/O, reads no
 clock and keeps nothing between calls (R1). What WLED says about an effect, such as its name, its
 controls and its defaults, is read from the manifest and never repeated in code (D6).
+
+Some effects have particles. They have a second pure function, a step, which returns the particles
+that follow from others. Whoever draws the effect keeps them (ADR 0005).
 """
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, NamedTuple
 
 from fauxled.color import BLACK, RGB
 from fauxled.manifest import Effect, load_effects, load_palettes
 from fauxled.palette import Meta, Sampler, Wrap, sampler
+from fauxled.particles import STEP_MS, Particle, Particles, shining
 from fauxled.rng import Random
 
 # --- what a user can set --------------------------------------------------------------------------
@@ -103,11 +107,17 @@ class Context:
     random: Random
     before: RGB  # what the pixel showed when the effect or a setting was last changed
     since: float  # strip time in ms since that change
+    particles: Particles  # those of the last step; none if the effect has no step
+    lag: float  # effect time in ms since that step
 
     @property
     def along(self) -> float:
         """The place on the strip, from 0 at the first pixel to 1 at the last."""
         return self.x / max(self.length - 1, 1)
+
+    def near(self, width: float = 1.0, blur: int = 0) -> Iterator[tuple[Particle, float]]:
+        """Yield the particles that shine on the pixel, each with the part of its light, 0-1."""
+        return shining(self.particles, self.x, self.lag, width, blur)
 
     def palette_or(self, color: RGB) -> RGB:
         """Return the palette, spread along the strip, or a colour while the palette is "Default".
@@ -116,6 +126,33 @@ class Context:
         palette. In many effects the background is such a part.
         """
         return color if self.palette_is_default else self.palette(self.along)
+
+
+@dataclass(frozen=True, slots=True)
+class Step:
+    """Everything an effect may look at to let its particles go on for ``STEP_MS``."""
+
+    number: int  # counted from the start of the effect
+    length: int  # the number of pixels on the strip
+    settings: Settings
+    random: Random
+
+    def due(self, every: float, *key: int) -> bool:
+        """Return whether something that happens about every so many ms does so in this step.
+
+        It happens once in each stretch of this length, at a random moment of its first half. So
+        four of them never happen within a second if ``every`` is 400 or more.
+        """
+        stretch, into = divmod(self.number * STEP_MS, every)
+        moment = self.random(*key, int(stretch)) * every / 2
+        return moment <= into < moment + STEP_MS
+
+
+class Memory(NamedTuple):
+    """What an effect with a step remembers: how many steps it has taken, and its particles."""
+
+    step: int
+    particles: Particles
 
 
 # --- the registry ---------------------------------------------------------------------------------
@@ -129,6 +166,7 @@ class EffectSpec:
     function: Callable[[Context], RGB]
     default_palette: int  # the ID of the palette that "Default" stands for
     idle: frozenset[str] = frozenset()  # the controls that WLED shows but that change nothing here
+    step: Callable[[Step, Particles], Iterable[Particle]] | None = None  # for one with particles
 
     def pace(self, settings: Settings) -> float:
         """Return how fast effect time runs compared with strip time."""
@@ -139,7 +177,11 @@ _registry: dict[str, EffectSpec] = {}
 
 
 def effect[RenderT: Callable[[Context], RGB]](
-    code: str, *, default_palette: str = "* Color 1", idle: tuple[str, ...] = ()
+    code: str,
+    *,
+    default_palette: str = "* Color 1",
+    idle: tuple[str, ...] = (),
+    step: Callable[[Step, Particles], Iterable[Particle]] | None = None,
 ) -> Callable[[RenderT], RenderT]:
     """Register a function as the WLED effect with this ``FX_MODE_*`` code.
 
@@ -149,6 +191,9 @@ def effect[RenderT: Callable[[Context], RGB]](
     ``idle`` names the controls that WLED shows for the effect but that change nothing here, because
     nothing tells what they are for. The first colour is also idle if it only shows once the user
     has chosen a palette that is made of it.
+
+    ``step`` returns the particles that follow from others after a step. The effect finds them in
+    ``ctx.particles``. At first there are none.
     """
     meta = next((entry for entry in load_effects() if entry.code == code), None)
     palette = next((entry for entry in load_palettes() if entry.name == default_palette), None)
@@ -163,7 +208,7 @@ def effect[RenderT: Callable[[Context], RGB]](
             raise ValueError(f"{meta.name} has no control {name!r}")
 
     def register(function: RenderT) -> RenderT:
-        _registry[code] = EffectSpec(meta, function, palette.index, frozenset(idle))
+        _registry[code] = EffectSpec(meta, function, palette.index, frozenset(idle), step)
         return function
 
     return register
@@ -172,6 +217,35 @@ def effect[RenderT: Callable[[Context], RGB]](
 def registered() -> dict[str, EffectSpec]:
     """Return the effects registered so far by code, in WLED's order."""
     return dict(sorted(_registry.items(), key=lambda item: item[1].meta.index))
+
+
+WARM_UP = 400  # steps before a frame that is drawn on its own: 10 seconds of effect time
+CATCH_UP = 4000  # the longest gap that is made up for, 100 seconds: 5 at the highest speeds
+
+
+def recall(
+    spec: EffectSpec,
+    settings: Settings,
+    *,
+    length: int,
+    t: float,
+    seed: int,
+    memory: Memory | None = None,
+) -> Memory | None:
+    """Return what an effect remembers at a time: an earlier memory of it, taken on step by step.
+
+    The steps lie at fixed moments of effect time, so it does not matter how often one asks. Without
+    a memory, or with one from too long ago, the effect has had 10 seconds to begin.
+    """
+    if spec.step is None:
+        return None
+    now = int(t // STEP_MS)
+    if memory is None or not now - CATCH_UP <= memory.step <= now:
+        memory = Memory(max(now - WARM_UP, 0), ())
+    random, particles = Random(seed), memory.particles
+    for number in range(memory.step + 1, now + 1):
+        particles = tuple(spec.step(Step(number, length, settings, random), particles))
+    return Memory(now, particles)
 
 
 def render(
@@ -185,14 +259,18 @@ def render(
     wrap: Wrap = Wrap.IF_MOVING,
     before: Sequence[RGB] | None = None,
     since: float | None = None,
+    memory: Memory | None = None,
 ) -> tuple[RGB, ...]:
     """Draw one frame: the colour of every pixel at one moment.
 
     ``before`` is the frame that the strip showed when its look was last changed, and ``since`` is
     the strip time since then. Without them, the strip has come up from dark (ADR 0004).
 
-    A native core would replace this function and nothing else. It is given plain values, the
-    colours are all it returns, and it keeps nothing between two calls (ADR 0001).
+    ``memory`` is what ``recall`` has returned for this moment or an earlier one. It saves the steps
+    since the effect began, and tells an effect with particles where they really are (ADR 0005).
+
+    A native core would replace this function and ``recall``, and nothing else. They are given plain
+    values, return plain values, and keep nothing between two calls (ADR 0001).
     """
     colors = settings.color1, settings.color2, settings.color3
     is_default = settings.palette == Meta.DEFAULT
@@ -213,7 +291,10 @@ def render(
     frame = before or (BLACK,) * length
     passed = strip_t if since is None else since
     same = length, t, strip_t, *chosen, *colors, palette, is_default, random
-    return tuple(spec.function(Context(x, *same, frame[x], passed)) for x in range(length))
+    now = recall(spec, settings, length=length, t=t, seed=seed, memory=memory)
+    particles = now.particles if now else ()
+    rest = passed, particles, t % STEP_MS
+    return tuple(spec.function(Context(x, *same, frame[x], *rest)) for x in range(length))
 
 
 # --- WLED's metadata ------------------------------------------------------------------------------
@@ -278,7 +359,8 @@ def has_speed(entry: Effect, settings: Settings) -> bool:
     Some effects use the slider for something else, such as the "Phase" of Plasma, or hide it. The
     "Shift" of Palette is a speed as long as its option "Animate Shift" is on. The "Spread" of Spots
     Fade is one with a wrong label, says WLED's pull request 5341. The "Gravity" of Bouncing Balls
-    and Drip is one too, because everything that moves in them falls.
+    and Drip is one too, because everything that moves in them falls. The "Speed(+/-)" of PS Spray
+    1D is none: it has two directions, and stands still in the middle.
     """
     shown = controls(entry)
     label = shown.get("speed", "")
@@ -286,4 +368,4 @@ def has_speed(entry: Effect, settings: Settings) -> bool:
         return settings.check1
     if entry.code in ("FX_MODE_SPOTS_FADE", "FX_MODE_BOUNCINGBALLS", "FX_MODE_DRIP"):
         return True
-    return "speed" in label.lower() or label == "Frequency"
+    return ("speed" in label.lower() and "+/-" not in label) or label == "Frequency"

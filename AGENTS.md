@@ -1,8 +1,9 @@
 # AGENTS.md
 
 The working manual for coding agents and people. [docs/requirements.md](docs/requirements.md) is the
-specification. FauxLed is in Phase 3: it runs in Home Assistant, and more effects are added in
-batches. [docs/parity.md](docs/parity.md) says how far it is with each of them.
+specification. FauxLed is in Phase 3: it runs in Home Assistant, and has all of WLED's effects for
+strips that need no sound, except Image. [docs/parity.md](docs/parity.md) says how far it is with
+each of them.
 
 ## Repo map
 
@@ -10,8 +11,9 @@ batches. [docs/parity.md](docs/parity.md) says how far it is with each of them.
 |---|---|
 | `src/fauxled/` | Core package. Must never import `homeassistant`; standard library only. |
 | `src/fauxled/engine.py` | `Strip`: time, crossfades, skipped targets, saved state |
-| `src/fauxled/effect.py` | The effect API: `Settings`, `Context`, the `@effect` registry, `render()` |
-| `src/fauxled/effects/` | The effects, one file each |
+| `src/fauxled/effect.py` | The effect API: `Settings`, `Context`, the `@effect` registry, `render()`, and `recall()` for particles |
+| `src/fauxled/effects/` | The effects, one file each. Those that begin with `ps_` have particles. |
+| `src/fauxled/particles.py` | How particles move, collide, leave a tail and give light |
 | `src/fauxled/palette.py`, `color.py`, `rng.py` | Palettes, colour conversions and blending, seeded randomness |
 | `src/fauxled/cli.py` | The `fauxled` command. Its pictures need Pillow, the `cli` extra. |
 | `src/fauxled/manifest.py` | Typed loaders: `load_effects()`, `load_palettes()`, `load_parity()` |
@@ -100,6 +102,8 @@ the checks in `tools/PARSE_NOTES.md`.
 - **One direction.** The integration imports the core, never the other way round. Do not copy the
   core into the integration; a release does that.
 - **Do not commit or push** if you are an agent. Leave changes in the working tree for review.
+- **No AI co-author trailers.** Commit messages are authored by Sander Kooger alone. Never add
+  `Co-Authored-By:` (or similar) lines naming an AI tool or model; a commit hook strips them.
 - **Tests first.** Every deliverable has a test that fails without it.
 - **Strict typing.** `mypy --strict` stays clean on `src/fauxled` and `custom_components/fauxled`.
 - **No guessing.** A rule for reading WLED data must hold on at least three entries checked by hand.
@@ -112,7 +116,8 @@ the checks in `tools/PARSE_NOTES.md`.
 
 1. **Pick one** that is planned: `uv run fauxled list` marks it neither with `*` nor with `-`.
    `--json` shows its code, controls and defaults. They come from `effects.json`; do not repeat them
-   in code.
+   in code. Only Image is left, and [docs/parity.md](docs/parity.md#the-fifth-batch) says what it
+   lacks. A new version of WLED brings others.
 2. **Find out how it looks** from [WLED's effect list](https://kno.wled.ge/features/effects/) and
    the preview there, never from its source.
 3. **Write tests** in `tests/test_effects.py` for what makes it recognisable. The tests at the top
@@ -135,9 +140,11 @@ the checks in `tools/PARSE_NOTES.md`.
      with a palette that is made of it: then Home Assistant hides the colour picker.
    - `ctx.random(1, 7)` always gives the same number for a seed, and `ctx.random.noise()` is smooth.
      Use nothing from `random` or `time`, and keep nothing between calls.
-   - Work out the past from the time, as Blends and PacMan do. Only what the strip showed before the
-     user changed something is given: `ctx.before` is the colour of the pixel then, and `ctx.since`
-     the time in ms since ([ADR 0004](docs/adr/0004-what-an-effect-knows-of-the-past.md)).
+   - Work out the past from the time, as Blends and PacMan do. If that is not possible because
+     things push each other, give the effect [particles](#an-effect-with-particles). What the strip
+     showed before the user changed something is given: `ctx.before` is the colour of the pixel
+     then, and `ctx.since` the time in ms since
+     ([ADR 0004](docs/adr/0004-what-an-effect-knows-of-the-past.md)).
    - `mix` is for levels of light, `crossfade` for going from one colour to another, and `cover` for
      what moves along the strip and covers only a part of a pixel. A light that is evenly blended
      between two bulbs flickers.
@@ -156,6 +163,36 @@ the checks in `tools/PARSE_NOTES.md`.
 6. **Store its golden hash** with `uv run python tests/test_golden.py`. Only the line of your effect
    may change. Then run `uv run python tools/build_parity.py`, draw the README's gallery again and
    update the counts in the documents.
+
+### An effect with particles
+
+Such an effect has a second pure function, its step, which returns the particles as they are 25 ms
+later. The engine keeps them in between
+([ADR 0005](docs/adr/0005-particles-and-their-memory.md)).
+[`ps_spray_1d.py`](src/fauxled/effects/ps_spray_1d.py) is a small example.
+
+- **A particle** is a tuple: its place, its speed, the end of its tail, its age, its hue and its
+  kind. Places are in pixels, and 0 is the middle of the first one. The last two mean what the
+  effect wants them to.
+- **The step.** `@effect("FX_MODE_…", step=step)` registers `step(now, particles)`. Let the old
+  particles go on with `moved(particles, blur)`, change their speeds, leave out those that are too
+  old or `lost`, and add new ones. The first step is given none.
+- **When something happens.** `now.due(600)` is true about every 600 ms. With 400 ms or more, that
+  is never four times in a second. `now.random(1, now.number)` is another number in every step.
+- **Walls and collisions.** `bounced` turns a particle round at a wall. `pushed` lets balls bounce
+  off each other and pile up.
+- **Coming and going.** Nothing may light up or vanish at once, and no tail either. A particle that
+  is `width` pixels wide shines up to `(width + 1) / 2` pixels away. So let it come in from that far
+  outside the strip, or light up with `flare`. `lost` waits until its tail has left the strip too.
+- **Strips of any length.** Let speeds and sizes grow with `now.length`. A place that is worked out
+  from it must still make sense after the strip has got longer or shorter.
+- **Drawing.** `ctx.near(width, blur)` yields the particles that shine on the pixel, each with a
+  part of its light. Add them up with `added(ctx.color2, lights)`. `flare(age + ctx.lag, …)` lets a
+  particle light up and fade. `faint` is how much of a colour does not count as a flash.
+- **Cost.** A step runs four times in a frame at the usual speed, and up to 79 times at the highest
+  ones. So look up random numbers when a particle is made, and not in every step.
+- **Tests.** `moves` in `tests/test_effects.py` returns the particles after each step, and `tracks`
+  follows each of them.
 
 ## Adding a service or an entity
 

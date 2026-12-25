@@ -2,24 +2,32 @@
 
 import re
 import sys
+from collections.abc import Iterable
 from dataclasses import fields, replace
+from itertools import pairwise
 
 import pytest
 
 from fauxled.color import BLACK, RGB
 from fauxled.effect import (
+    WARM_UP,
     Context,
     EffectSpec,
+    Memory,
     Settings,
+    Step,
     controls,
     defaults,
     effect,
     has_speed,
+    recall,
     render,
     scale,
 )
 from fauxled.effects import EFFECTS
 from fauxled.manifest import load_effects, load_palettes
+from fauxled.particles import STEP_MS, Particle
+from fauxled.rng import Random
 
 BY_NAME = {entry.name: entry for entry in load_effects()}
 # fmt: off
@@ -51,6 +59,9 @@ BATCHES = {
     "Fireworks Starburst", "Dancing Shadows", "Candle", "Bouncing Balls", "Popcorn", "Drip",
     "Sinelon", "Sinelon Dual", "Sinelon Rainbow", "Plasma", "Percent", "Ripple Rainbow", "Pacifica",
     "Candle Multi",
+    # Phase 3, the particle systems
+    "PS DripDrop", "PS Pinball", "PS Dancing Shadows", "PS Fireworks 1D", "PS Sparkler",
+    "PS Hourglass", "PS Spray 1D", "PS 1D Balance", "PS Chase", "PS Starburst", "PS Fire 1D",
 }
 # fmt: on
 
@@ -361,3 +372,132 @@ def test_an_effect_can_have_a_colour_for_the_default_palette() -> None:
     assert drawn("Default") == (second, second)
     assert drawn("* Color 1") == (first, first)  # chosen by hand, it is a palette like any other
     assert drawn("* Colors 1&2") == (first, second)  # spread along the strip
+
+
+# --- effects with a memory ------------------------------------------------------------------------
+
+
+def count(now: Step, particles: tuple[Particle, ...]) -> Iterable[Particle]:
+    """Add a particle in every step, and let the others get older."""
+    grown = [(x, v, tail, age + 1, hue, kind) for x, v, tail, age, hue, kind in particles]
+    return [*grown, (float(now.length), 0.0, 0.0, 0.0, now.random(now.number), now.number)]
+
+
+COUNTING = EffectSpec(BY_NAME["PS Chase"], black, default_palette=2, step=count)
+
+
+def remembered(t: float, memory: Memory | None = None, *, seed: int = 1) -> Memory:
+    after = recall(COUNTING, Settings(), length=3, t=t, seed=seed, memory=memory)
+    assert after is not None
+    return after
+
+
+def test_an_effect_without_a_step_remembers_nothing() -> None:
+    spec = EffectSpec(BY_NAME["Blink"], black, default_palette=2)
+
+    assert recall(spec, Settings(), length=3, t=1e6, seed=1) is None
+
+
+def test_a_memory_goes_on_in_steps_of_the_same_length() -> None:
+    memory = remembered(4 * STEP_MS + 1)
+
+    assert memory.step == 4
+    assert [(age, kind) for _, _, _, age, _, kind in memory.particles] == [
+        (3, 1),
+        (2, 2),
+        (1, 3),
+        (0, 4),
+    ]
+
+
+@pytest.mark.parametrize("stops", [[], [10], [2 * STEP_MS, 2 * STEP_MS, 210], range(0, 400, 7)])
+def test_what_is_remembered_does_not_depend_on_how_often_one_asks(stops: Iterable[float]) -> None:
+    memory = None
+    for t in stops:
+        memory = remembered(t, memory)
+
+    assert remembered(400, memory) == remembered(400)
+
+
+def test_nothing_can_change_a_memory() -> None:
+    assert hash(remembered(100))  # which would fail if there were a list anywhere in it
+
+
+def test_the_seed_decides_what_is_remembered() -> None:
+    assert remembered(100, seed=1) != remembered(100, seed=2)
+
+
+def test_a_frame_that_is_drawn_on_its_own_has_a_memory_of_the_last_ten_seconds() -> None:
+    late = remembered(1e10)
+
+    assert late.step == 1e10 / STEP_MS
+    assert len(late.particles) == WARM_UP == 10_000 / STEP_MS
+    assert late == remembered(1e10)
+
+
+def test_a_gap_is_made_up_for_unless_it_is_longer_than_100_seconds() -> None:
+    before, late = remembered(1000), 101_000
+
+    assert len(remembered(late, before).particles) == late / STEP_MS
+    assert remembered(late + STEP_MS, before) == remembered(late + STEP_MS)
+
+
+def test_a_memory_of_the_future_is_forgotten() -> None:
+    assert remembered(100, remembered(5000)) == remembered(100)
+
+
+def test_an_effect_is_told_what_it_remembers_and_how_long_ago_the_last_step_was() -> None:
+    seen: list[Context] = []
+
+    def probe(ctx: Context) -> RGB:
+        seen.append(ctx)
+        return BLACK
+
+    spec = EffectSpec(BY_NAME["PS Chase"], probe, default_palette=2, step=count)
+    t = 30_010  # so late that a frame on its own knows less
+    memory = remembered(t, remembered(0))
+    render(spec, Settings(), length=3, t=t, strip_t=t, seed=1, memory=memory)
+    render(spec, Settings(), length=3, t=t, strip_t=t, seed=1)
+
+    assert [len(ctx.particles) for ctx in seen] == [1200] * 3 + [WARM_UP] * 3
+    assert seen[0].particles == memory.particles
+    assert {ctx.lag for ctx in seen} == {10}
+
+
+def test_a_step_is_given_the_settings_of_the_moment() -> None:
+    seen: list[Step] = []
+
+    def probe(now: Step, particles: tuple[Particle, ...]) -> Iterable[Particle]:
+        seen.append(now)
+        return particles
+
+    spec = EffectSpec(BY_NAME["PS Chase"], black, default_palette=2, step=probe)
+    memory = recall(spec, Settings(custom1=5), length=2, t=2 * STEP_MS, seed=1)
+    recall(spec, Settings(custom1=9), length=2, t=3 * STEP_MS, seed=1, memory=memory)
+
+    assert [(now.number, now.settings.custom1, now.length) for now in seen] == [
+        (1, 5, 2),
+        (2, 5, 2),
+        (3, 9, 2),
+    ]
+
+
+@pytest.mark.parametrize("every", [400, 505, 1600])
+def test_what_is_due_now_and_then_never_happens_four_times_in_a_second(every: float) -> None:
+    steps = [Step(number, 3, Settings(), Random(5)) for number in range(16_000)]
+    happened = [now.number * STEP_MS for now in steps if now.due(every)]
+    gaps = [after - before for before, after in pairwise(happened)]
+
+    assert len(happened) == pytest.approx(16_000 * STEP_MS / every, abs=1)
+    assert len(set(gaps)) > 5  # by chance
+    assert all(
+        fourth - first >= 1000 for first, fourth in zip(happened, happened[3:], strict=False)
+    )
+    assert happened != [now.number * STEP_MS for now in steps if now.due(every, 1)]
+
+
+def test_the_two_directions_of_a_speed_are_no_pace() -> None:
+    assert controls(BY_NAME["PS Spray 1D"])["speed"] == "Speed(+/-)"
+    assert not has_speed(BY_NAME["PS Spray 1D"], Settings())
+    assert has_speed(BY_NAME["PS Pinball"], Settings())  # "Speed"
+    assert not has_speed(BY_NAME["PS Hourglass"], Settings())  # "Interval"

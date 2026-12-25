@@ -65,10 +65,10 @@ def test_list_shows_the_strip_effects_and_marks_the_ones_that_work(
     lines = capsys.readouterr().out.splitlines()
 
     assert f"{len(EFFECTS)} of WLED's 165" in lines[0]
-    assert f"{len(EFFECTS)} implemented, {125 - len(EFFECTS)} planned, 11 partial" in lines[1]
+    assert f"{len(EFFECTS)} implemented, {136 - len(EFFECTS)} planned, 0 partial" in lines[1]
     assert "83 out of scope" in lines[1]
     assert sum(line.startswith("* ") for line in lines) == len(EFFECTS)
-    assert sum(line.startswith("- ") for line in lines) == 28 + 11 + 1  # sound, particles, a copy
+    assert sum(line.startswith("- ") for line in lines) == 28 + 1  # sound and a copy
     assert any(line.startswith("* Blink ") and "Duty cycle" in line for line in lines)
     assert any(line.startswith("  Image ") for line in lines)
     assert any(line.startswith("* Flow Stripe ") for line in lines)
@@ -83,8 +83,8 @@ def test_list_as_json_has_the_whole_manifest(capsys: pytest.CaptureFixture[str])
     assert (len(listed["effects"]), len(listed["palettes"])) == (219, 73)
     assert {e["code"] for e in listed["effects"] if e["implemented"]} == set(EFFECTS)
     assert listed["palettes"][11] == {"id": 11, "name": "Rainbow"}
-    drip = next(e for e in listed["effects"] if e["name"] == "PS DripDrop")
-    assert (drip["implemented"], drip["status"], drip["reason"]) == (False, "partial", "particle")
+    volcano = next(e for e in listed["effects"] if e["name"] == "PS Volcano")
+    assert (volcano["status"], volcano["reason"]) == ("out_of_scope", "2d")
     assert next(e for e in listed["effects"] if e["name"] == "Fireworks") == {
         "code": "FX_MODE_FIREWORKS",
         "name": "Fireworks",
@@ -235,12 +235,27 @@ def test_the_gallery_shows_every_effect(tmp_path: Path) -> None:
     out = tmp_path / "gallery.png"
     assert main(["gallery", "--out", str(out)]) == 0
 
-    with Image.open(out) as image:
-        shown = set(pixels(image))
+    with Image.open(out) as image:  # it is too large to look at every pixel of it in Python
+        shown = {color for _, color in image.getcolors(image.width * image.height) or ()}
     for code in EFFECTS:
         strip = Strip([str(i) for i in range(8)])
         strip.select(code)
         assert set(flat(film(strip, 200, 100))) <= shown, code
+
+
+def test_no_title_in_the_gallery_runs_into_the_next_one(tmp_path: Path) -> None:
+    out, gap = tmp_path / "gallery.png", 14
+    assert main(["gallery", "--seconds", "0.1", "--out", str(out)]) == 0
+
+    with Image.open(out) as image:
+        across = (image.width - gap) // 10
+        between = [
+            image.getpixel((gap + column * across - x, y))
+            for column in range(11)
+            for x in range(1, gap)
+            for y in range(image.height)
+        ]
+    assert set(between) == {(32, 32, 32)}
 
 
 def test_the_gallery_is_a_png(capsys: pytest.CaptureFixture[str]) -> None:

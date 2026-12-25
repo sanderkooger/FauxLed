@@ -11,13 +11,15 @@ from dataclasses import dataclass, fields, replace
 from typing import Any
 
 from fauxled.color import BLACK, RGB, crossfade
-from fauxled.effect import EffectSpec, Settings, defaults, is_color, render
+from fauxled.effect import EffectSpec, Memory, Settings, defaults, is_color, recall, render
 from fauxled.effects import EFFECTS
 from fauxled.palette import Wrap
+from fauxled.particles import Particle
 
 SOLID = "FX_MODE_STATIC"  # the effect a strip starts with, as in WLED
 MIN_SPEED, MAX_SPEED = 0.1, 5.0  # the limits of the master speed (P2a)
 MAX_FLOAT = sys.float_info.max  # leaves out infinity
+MAX_PARTICLE = 1e12  # the most for each of the numbers that a particle is made of
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,9 +82,11 @@ class Strip:
         # Time is added up tick by tick, already scaled, so a change of speed never makes it jump.
         self._effect_ms = 0.0
         self._strip_ms = 0.0
-        # All that is kept of the past: the frame shown when the look was last changed (ADR 0004).
+        # What is kept of the past: the frame shown when the look was last changed (ADR 0004), and
+        # the particles of an effect that has some (ADR 0005).
         self._before = (BLACK,) * len(self.fixtures)
         self._changed_ms = 0.0  # the strip time of that moment
+        self._memory: Memory | None = None
 
         self._last_tick: float | None = None
         self._fade_left_ms = 0.0
@@ -102,11 +106,11 @@ class Strip:
         The settings WLED presets with the effect are applied; all others stay as they are.
         """
         spec = _find(code)
-        self._change(spec, replace(self._settings, **defaults(spec.meta)), effect_ms=0.0)
+        self._change(spec, replace(self._settings, **defaults(spec.meta)), afresh=True)
 
     def restart(self) -> None:
         """Start the active effect from its beginning again, with its settings as they are."""
-        self._change(self._spec, self._settings, effect_ms=0.0)
+        self._change(self._spec, self._settings, afresh=True)
 
     @property
     def settings(self) -> Settings:
@@ -116,7 +120,7 @@ class Strip:
     @settings.setter
     def settings(self, settings: Settings) -> None:
         if settings != self._settings:
-            self._change(self._spec, settings, self._effect_ms)
+            self._change(self._spec, settings)
 
     @property
     def master_speed(self) -> float:
@@ -127,13 +131,15 @@ class Strip:
     def master_speed(self, speed: float) -> None:
         self._master_speed = _number("master_speed", speed, MIN_SPEED, MAX_SPEED)
 
-    def _change(self, spec: EffectSpec, settings: Settings, effect_ms: float) -> None:
+    def _change(self, spec: EffectSpec, settings: Settings, *, afresh: bool = False) -> None:
         """Take over a new look, and fade over to it if it differs from the old one right now."""
         old = self._draw()
         if self._shown or self._strip_ms:  # else the strip is new, and all its lights are dark
             self._before = self._shown or old
         self._changed_ms = self._strip_ms
-        self._spec, self._settings, self._effect_ms = spec, settings, effect_ms
+        self._spec, self._settings = spec, settings
+        if afresh:
+            self._effect_ms, self._memory = 0.0, Memory(0, ()) if spec.step else None
         if self._draw() != old:
             self._fade_left_ms = self.crossfade_ms
 
@@ -152,6 +158,14 @@ class Strip:
         passed = elapsed_ms * self._master_speed
         self._strip_ms += passed
         self._effect_ms += passed * self._spec.pace(self._settings)
+        self._memory = recall(
+            self._spec,
+            self._settings,
+            length=len(self.fixtures),
+            t=self._effect_ms,
+            seed=self._seed,
+            memory=self._memory,
+        )
 
         colors = self._draw()
         if self._shown is None or elapsed_ms >= self._fade_left_ms:
@@ -177,6 +191,7 @@ class Strip:
             wrap=self._wrap,
             before=self._before,
             since=self._strip_ms - self._changed_ms,
+            memory=self._memory,
         )
 
     def _target(self, fixture: str, color: RGB) -> Target:
@@ -205,6 +220,7 @@ class Strip:
     def snapshot(self) -> dict[str, Any]:
         """Return everything that is needed to go on from here, as plain JSON values (S9, H5)."""
         settings = {field.name: getattr(self._settings, field.name) for field in fields(Settings)}
+        memory = self._memory
         return {
             "effect": self.effect,
             **{name: list(v) if isinstance(v, RGB) else v for name, v in settings.items()},
@@ -214,6 +230,7 @@ class Strip:
             "strip_ms": self._strip_ms,
             "before": [list(color) for color in self._before],
             "changed_ms": self._changed_ms,
+            "memory": memory and [memory.step, [list(particle) for particle in memory.particles]],
         }
 
     def restore(self, state: Mapping[str, Any]) -> None:
@@ -230,13 +247,14 @@ class Strip:
         strip_ms = _number("strip_ms", state.get("strip_ms", 0.0), 0)
         before = _frame("before", state.get("before", []), len(self.fixtures))
         changed_ms = _number("changed_ms", state.get("changed_ms", 0.0), 0, strip_ms)
+        memory = _memory("memory", state.get("memory"))
         seed = state.get("seed", 0)
         if not isinstance(seed, int):
             raise ValueError("seed must be a whole number")
 
         self._spec, self._settings, self._master_speed = spec, settings, master_speed
         self._effect_ms, self._strip_ms, self._seed = effect_ms, strip_ms, seed
-        self._before, self._changed_ms = before, changed_ms
+        self._before, self._changed_ms, self._memory = before, changed_ms, memory
         self._fade_left_ms = self.crossfade_ms
         self._sent.clear()
 
@@ -260,6 +278,27 @@ def _frame(name: str, value: object, length: int) -> tuple[RGB, ...]:
     if not isinstance(value, list | tuple) or not all(map(is_color, colors)):
         raise ValueError(f"{name} must be a list of RGB colours with channels from 0 to 255")
     return (*colors, *(BLACK,) * length)[:length]
+
+
+def _memory(name: str, value: object) -> Memory | None:
+    """Return the saved memory of an effect that has particles."""
+    match value:
+        case None:
+            return None
+        case [int(step), [*particles]] if step >= 0:
+            return Memory(step, tuple(_particle(name, particle) for particle in particles))
+    raise ValueError(f"{name} must be the number of a step and a list of particles")
+
+
+def _particle(name: str, value: object) -> Particle:
+    match value:
+        case [x, v, tail, age, hue, int(kind)]:
+            limits = -MAX_PARTICLE, MAX_PARTICLE
+            place, speed, end, old, color = (
+                _number(name, n, *limits) for n in (x, v, tail, age, hue)
+            )
+            return place, speed, end, old, color, int(_number(name, kind, *limits))
+    raise ValueError(f"{name} must have six numbers for every particle, the last a whole one")
 
 
 def _setting(value: Any) -> Any:

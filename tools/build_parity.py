@@ -32,8 +32,6 @@ def status(effect: Effect) -> tuple[str, str | None]:
         return "out_of_scope", "2d"
     if {"v", "f"} & set(effect.flags_raw or ""):  # it listens to the volume or the frequencies
         return "out_of_scope", "audio"
-    if effect.category == "particle":
-        return "partial", "particle"
     return "planned", None if effect.dimension == 1 else "undetermined-dimension"
 
 

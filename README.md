@@ -6,7 +6,7 @@ FauxLed is a Home Assistant custom integration that makes a group of ordinary sm
 one [WLED](https://github.com/wled/WLED) 1-D LED strip. Each bulb is one pixel: pick the lights, put
 them in order, and run WLED's 1-D effects and palettes across them under the names WLED uses.
 
-![124 effects on a strip of eight bulbs, 12 seconds from top to bottom](docs/images/gallery.png)
+![135 effects on a strip of eight bulbs, 12 seconds from top to bottom](docs/images/gallery.png)
 
 Each column is a bulb, and time runs from top to bottom: 12 seconds on a strip of 8 bulbs. Sunrise
 is still dark then, because it takes an hour.
@@ -14,8 +14,9 @@ is still dark then, because it takes an hour.
 ## Status: Phase 3 — more effects
 
 - Any mix of lights that can be dimmed becomes a strip, in Home Assistant's user interface.
-- 124 of WLED's 165 strip effects and all 73 palettes work, with WLED's defaults.
-  [The list of all effects](docs/parity.md) says which ones are still to come, and which are not.
+- 135 of WLED's 165 strip effects and all 73 palettes work, with WLED's defaults, and 11 of its
+  particle systems are among them. [The list of all effects](docs/parity.md) says why the others do
+  not: nearly all of them react to sound.
 - Services change effect, palette, speed and intensity. A self-test shows whether the lights keep
   up.
 
@@ -24,7 +25,7 @@ It has been tested with simulated lights only, not yet on real bulbs.
 ## Before you start
 
 - **Some effects flash**, such as Strobe, Chase Flash, Lightning and Blink. With more speed or some
-  palettes, many effects can pass three flashes a second. On more than ten lights, three can without
+  palettes, many effects can pass three flashes a second. On more than ten lights, some can without
   either. That may trigger seizures in people with photosensitive epilepsy.
   [More about this](docs/guide.md#flashing)
 - **Keep the lights of a strip out of Home Assistant's history**, or its database grows by gigabytes
@@ -103,6 +104,7 @@ A `.gif` plays in real time. A `.png` shows the whole run at once, as above.
 - [ADR 0002](docs/adr/0002-shipping-the-core.md): how the core gets into Home Assistant
 - [ADR 0003](docs/adr/0003-driving-real-lights.md): how lights are driven, and what that costs
 - [ADR 0004](docs/adr/0004-what-an-effect-knows-of-the-past.md): what an effect knows of the past
+- [ADR 0005](docs/adr/0005-particles-and-their-memory.md): particles and their memory
 - [tools/PARSE_NOTES.md](tools/PARSE_NOTES.md): how the lists of effects and palettes in
   [`data/`](src/fauxled/data) were derived from WLED
 

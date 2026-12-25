@@ -244,7 +244,7 @@ needs a file of its own, named after the platform, and a place in `PLATFORMS` in
 
 For maintainers. Set the version in `src/fauxled/__init__.py`, in
 `custom_components/fauxled/manifest.json` and in `tests/test_repository.py`, and give "Unreleased"
-in `CHANGELOG.md` its number and date. After the merge, push a tag such as `v0.1.0`. `release.yml`
+in `CHANGELOG.md` its number and date. After the merge, push a tag such as `v0.0.1`. `release.yml`
 runs all checks and publishes the release with `fauxled.zip`.
 
 ## Definition of done

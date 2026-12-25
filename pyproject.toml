@@ -117,6 +117,8 @@ filterwarnings = [
   "ignore:It is recommended to use web.(App|Request)Key instances for keys:UserWarning",
   "ignore:Inheritance class HomeAssistantApplication:DeprecationWarning",
   "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning",
+  # Hypothesis's own entropy bookkeeping, raised on garbage-collection timing in busy CI runners.
+  "ignore:It looks like `register_random` was passed:hypothesis.errors.HypothesisWarning",
 ]
 xfail_strict = true
 

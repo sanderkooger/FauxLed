@@ -108,8 +108,8 @@ Half speed for whatever is playing, for example in a script:
 
 ## Self-test
 
-The self-test plays every effect for two seconds, about 20 seconds in all, and then goes on with
-what the strip was doing. Switching the strip on or off stops it.
+The self-test plays every effect for two seconds, about a minute in all, and then goes on with what
+the strip was doing. Switching the strip on or off stops it.
 
 ```yaml
 - action: fauxled.self_test
@@ -158,13 +158,17 @@ changes only when you change it.
 
 ## Flashing
 
-**Blink and Fireworks flash.** With the speed and the master speed turned up, Blink can pass three
-flashes a second, which may trigger seizures in people with photosensitive epilepsy. FauxLed does
-not limit this. The self-test plays all effects, at their default speeds.
+**Blink, Heartbeat, Lightning, Strobe, Strobe Mega and Strobe Rainbow flash**, on the whole strip or
+a part of it. In other effects, such as Fireworks, Sparkle and Twinkle, single lights come and go.
+
+At its default speed, no effect flashes more than three times a second. **With more speed, they
+can**, and that may trigger seizures in people with photosensitive epilepsy. Heartbeat passes this
+limit from a speed of about 165, and with the master speed turned up most effects do. FauxLed warns,
+but does not stop you. The self-test plays all effects at their default speeds.
 
 ## Limitations
 
-- 10 of WLED's 164 strip effects are built.
+- 30 of WLED's 164 strip effects are built. [The list of all effects](parity.md) has the others.
 - WLED's second and third colour, and the extra sliders and checkboxes of some effects, keep their
   defaults. No service changes them yet.
 - A scene brings back the effect, the brightness and the first colour. Speeds, intensity and palette

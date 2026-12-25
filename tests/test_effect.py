@@ -22,18 +22,17 @@ from fauxled.effects import EFFECTS
 from fauxled.manifest import load_effects, load_palettes
 
 BY_NAME = {entry.name: entry for entry in load_effects()}
-BATCH = [
-    "Solid",
-    "Blink",
-    "Breathe",
-    "Wipe",
-    "Wipe Random",
-    "Sweep",
-    "Rainbow",
-    "Rainbow Runner",
-    "Color Clouds",
-    "Fireworks",
-]
+# fmt: off
+BATCHES = {
+    # Phase 1
+    "Solid", "Blink", "Breathe", "Wipe", "Wipe Random", "Sweep", "Rainbow", "Rainbow Runner",
+    "Color Clouds", "Fireworks",
+    # Phase 3, batch 1
+    "Fade", "Heartbeat", "Strobe", "Strobe Rainbow", "Strobe Mega", "Running", "Saw",
+    "Running Dual", "Gradient", "Loading", "Theater", "Theater Rainbow", "Chase", "Chase Rainbow",
+    "Chase 2", "Sparkle", "Twinkle", "Twinklefox", "Lightning", "Juggle",
+}
+# fmt: on
 
 
 def black(ctx: Context) -> RGB:
@@ -43,10 +42,10 @@ def black(ctx: Context) -> RGB:
 # --- registry -------------------------------------------------------------------------------------
 
 
-def test_the_first_batch_is_registered_in_wleds_order() -> None:
+def test_all_batches_are_registered_in_wleds_order() -> None:
     names = [spec.meta.name for spec in EFFECTS.values()]
 
-    assert set(BATCH) <= set(names)
+    assert set(names) >= BATCHES
     assert names == [entry.name for entry in load_effects() if entry.code in EFFECTS]
 
 
@@ -275,3 +274,19 @@ def test_the_default_palette_is_the_effects_own() -> None:
         return render(spec, Settings(palette=palette), length=1, t=0, strip_t=0, seed=1)
 
     assert drawn(0) == drawn(party.index) != drawn(party.index + 1)
+
+
+def test_an_effect_can_have_a_colour_for_the_default_palette() -> None:
+    palettes = {palette.name: palette.index for palette in load_palettes()}
+    first, second = RGB(255, 0, 0), RGB(0, 0, 255)
+    spec = EffectSpec(
+        BY_NAME["Chase"], lambda ctx: ctx.palette_or(ctx.color2), palettes["* Color 1"]
+    )
+
+    def drawn(palette: str) -> tuple[RGB, ...]:
+        settings = Settings(palette=palettes[palette], color1=first, color2=second)
+        return render(spec, settings, length=2, t=0, strip_t=0, seed=1)
+
+    assert drawn("Default") == (second, second)
+    assert drawn("* Color 1") == (first, first)  # chosen by hand, it is a palette like any other
+    assert drawn("* Colors 1&2") == (first, second)  # spread along the strip

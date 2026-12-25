@@ -1,8 +1,8 @@
 # AGENTS.md
 
 The working manual for coding agents and people. [docs/requirements.md](docs/requirements.md) is the
-specification. FauxLed is in Phase 2: the core package draws effects, and the integration sends them
-to the lights in Home Assistant.
+specification. FauxLed is in Phase 3: it runs in Home Assistant, and more effects are added in
+batches. [docs/parity.md](docs/parity.md) says how far it is with each of them.
 
 ## Repo map
 
@@ -14,8 +14,8 @@ to the lights in Home Assistant.
 | `src/fauxled/effects/` | The effects, one file each |
 | `src/fauxled/palette.py`, `color.py`, `rng.py` | Palettes, colour conversions and blending, seeded randomness |
 | `src/fauxled/cli.py` | The `fauxled` command. Its pictures need Pillow, the `cli` extra. |
-| `src/fauxled/manifest.py` | Typed loaders: `load_effects()`, `load_palettes()` |
-| `src/fauxled/data/` | `effects.json`, `palettes.json`. Generated; never edit by hand. |
+| `src/fauxled/manifest.py` | Typed loaders: `load_effects()`, `load_palettes()`, `load_parity()` |
+| `src/fauxled/data/` | `effects.json`, `palettes.json`, `parity.json`. Generated; never edit by hand. |
 | `data` | Symlink to `src/fauxled/data` |
 | `custom_components/fauxled/` | The Home Assistant integration. It imports the core through `_core.py`. |
 | `…/runtime.py` | `Runtime`: the frame loop of a strip, and its worker thread |
@@ -25,13 +25,15 @@ to the lights in Home Assistant.
 | `…/config_flow.py`, `diagnostics.py`, `self_test.py` | Setting up, the file for bug reports, the self-test |
 | `…/strings.json`, `translations/en.json` | All texts. The two files are the same. |
 | `hacs.json` | Tells HACS to install `fauxled.zip` from a release |
-| `tools/build_manifest.py` | Generates the manifests from a WLED clone (standard library only) |
-| `tools/PARSE_NOTES.md` | How every manifest field was derived, and what is undetermined |
+| `tools/build_manifest.py` | Generates the first two manifests from a WLED clone (standard library only) |
+| `tools/PARSE_NOTES.md` | How every field of them was derived, and what is undetermined |
+| `tools/build_parity.py` | Generates `parity.json`, the status of every effect, and the table in `docs/parity.md` |
 | `tools/bench_frame.py` | Measures the processor time per frame |
 | `tools/build_bundle.py` | Packs the integration and the core into `fauxled.zip` |
 | `tests/` | The tests of the core; `golden_frames.json` holds a hash of what each effect draws |
 | `tests/ha/` | The tests of the integration, with fake lights and fake time in `fakes.py` |
 | `docs/guide.md` | How to use FauxLed in Home Assistant. Tests run its examples and those in the README. |
+| `docs/parity.md` | Which WLED effects are implemented, planned, partial or out of scope, and why |
 | `docs/architecture.md` | How it is built, and what is still open |
 | `docs/adr/` | Decisions, with their reasons and measurements |
 | `docs/provenance.md` | What was taken from WLED, what was read, and what is undetermined |
@@ -52,9 +54,10 @@ uvx pre-commit run --all-files                        # all gates at once
 
 uv run fauxled list                                   # effects (* marks the built ones), palettes
 uv run fauxled preview --effect "Wipe" --out wipe.png # a row for each frame; .gif for an animation
-uv run fauxled gallery --seed 4 --out docs/images/gallery.png  # the picture in the README
+uv run fauxled gallery --seed 4 --seconds 12 --out docs/images/gallery.png  # for the README
 uv run python tests/test_golden.py                    # store new golden hashes
-uv run python tools/bench_frame.py                    # processor time per frame, in 10 seconds
+uv run python tools/build_parity.py                   # the status of every effect, after adding one
+uv run python tools/bench_frame.py                    # processor time per frame, in 40 seconds
 uv run python tools/build_bundle.py                   # what a release installs: dist/fauxled.zip
 ```
 
@@ -83,6 +86,7 @@ git clone --filter=blob:none --sparse https://github.com/wled/WLED .wled-ref
 git -C .wled-ref sparse-checkout set wled00
 git -C .wled-ref checkout 8122976c6c2acfe03bd150af198edee12ea3be12
 uv run python -I tools/build_manifest.py .wled-ref --out data/
+uv run python tools/build_parity.py
 ```
 
 If the output changes on purpose, update the golden hashes in `tests/test_manifest.py` and repeat
@@ -106,13 +110,14 @@ the checks in `tools/PARSE_NOTES.md`.
 
 ## Adding an effect
 
-1. **Pick one** that `uv run fauxled list` does not mark with `*`. `--json` shows its code, controls
-   and defaults. They come from `effects.json`; do not repeat them in code.
+1. **Pick one** that is planned: `uv run fauxled list` marks it neither with `*` nor with `-`.
+   `--json` shows its code, controls and defaults. They come from `effects.json`; do not repeat them
+   in code.
 2. **Find out how it looks** from [WLED's effect list](https://kno.wled.ge/features/effects/) and
    the preview there, never from its source.
 3. **Write tests** in `tests/test_effects.py` for what makes it recognisable. The tests at the top
-   of that file check every effect by themselves. Two of them name the effects that flash and the
-   ones that use chance; add yours if it does.
+   of that file check every effect by themselves. Some name the effects that they are about, such as
+   those that change suddenly, use chance or move along the strip. Add yours where it belongs.
 4. **Write the effect** in `src/fauxled/effects/`, in a file named after it. It is found and
    registered by itself. [`blink.py`](src/fauxled/effects/blink.py) is a complete, small example.
    - The docstring starts with the name and has one line `Source: …` that says where the behaviour
@@ -121,14 +126,22 @@ the checks in `tools/PARSE_NOTES.md`.
      for motion. `ctx.strip_t` leaves out the speed slider, for motion that another slider controls.
    - `ctx.palette(position)` takes 0–1. Pass `moving=True` if the palette slides along the strip.
      Name the palette that "Default" stands for if it is not the first colour:
-     `@effect("FX_MODE_…", default_palette="Rainbow")`.
+     `@effect("FX_MODE_…", default_palette="Rainbow")`. For a background,
+     `ctx.palette_or(ctx.color2)` is the second colour until the user chooses a palette.
    - `ctx.random(1, 7)` always gives the same number for a seed, and `ctx.random.noise()` is smooth.
      Use nothing from `random` or `time`, and keep nothing between calls.
-   - `mix` is for levels of light, `crossfade` for going from one colour to another.
+   - `mix` is for levels of light, `crossfade` for going from one colour to another, and `cover` for
+     what moves along the strip and covers only a part of a pixel. A light that is evenly blended
+     between two bulbs flickers.
+   - Colours that change while they are blended need `mix`, also inside `cover`. A crossfade jumps
+     when one of them passes the opposite of the other on the colour circle. That also happens where
+     three colours meet on a pixel.
+   - At its default speed, an effect may not flash more than three times a second.
 5. **Look at it**, on very short strips too:
    `uv run fauxled preview --effect "Blink" --fixtures 3 --out blink.png`.
 6. **Store its golden hash** with `uv run python tests/test_golden.py`. Only the line of your effect
-   may change. Then draw the README's gallery again and update the counts in the documents.
+   may change. Then run `uv run python tools/build_parity.py`, draw the README's gallery again and
+   update the counts in the documents.
 
 ## Adding a service or an entity
 

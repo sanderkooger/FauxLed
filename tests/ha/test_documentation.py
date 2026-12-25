@@ -10,7 +10,7 @@ from homeassistant.components.recorder import CONFIG_SCHEMA as RECORDER_SCHEMA
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 
-from fakes import FakeLight, FakeTime, add_strip
+from fakes import SELF_TEST, FakeLight, FakeTime, add_strip
 
 ROOT = Path(__file__).parents[2]
 ATTRIBUTES = {"effect", "palette", "speed", "master_speed", "intensity"}
@@ -44,7 +44,8 @@ async def test_the_example_works(
     running = hass.async_create_task(
         hass.services.async_call("automation", "trigger", run, blocking=True)
     )
-    await clock.passes(60)
+    await clock.passes(SELF_TEST)
+    assert running.done()
     await running
     await hass.services.async_call("automation", "turn_off", run, blocking=True)
 

@@ -13,7 +13,11 @@ from homeassistant.components.light.const import ColorMode, LightEntityFeature
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 
+from fauxled.effects import EFFECTS
 from harness import MockConfigEntry
+
+# Seconds in which a self-test ends: it plays each effect for two, and then waits for slow lights.
+SELF_TEST = 3 * len(EFFECTS)
 
 
 class FakeTime:

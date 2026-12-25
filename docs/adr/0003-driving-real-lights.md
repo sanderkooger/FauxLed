@@ -104,7 +104,7 @@ second. Processor time over 20 seconds, for all of Home Assistant:
 - **The budget of 5 % (K5) is just missed.** FauxLed takes about 1.4 %. Of that, 0.4 % is for
   drawing the frames and turning them into commands, and the rest for keeping time and sending. Home
   Assistant takes the other 4 % to carry out the commands.
-- ADR 0001 expected 2.4 % together. Its fake lights answered at once, and its script did nothing but
+- ADR 0001 expected 2.5 % together. Its fake lights answered at once, and its script did nothing but
   send.
 - **The recorder is the bigger problem.** It stored 89 rows a second, which is about 6 GB a day. The
   guide says how to [leave the lights out](../guide.md#keep-the-lights-out-of-the-history).
@@ -117,6 +117,10 @@ guidelines (WCAG 2.3.1) draw the line. Fireworks lights up single lights at rand
 
 A limit would have to know how often every effect flashes at every setting, and would take away
 values that WLED has. So the service descriptions, the README and the guide warn instead.
+
+*Added in Phase 3:* Strobe, Lightning, Heartbeat and others flash too. A test makes sure that at its
+default speed no effect passes three flashes a second, on one light or on the whole strip, with any
+intensity. More speed can still do it: Heartbeat needs no master speed for that.
 
 ## Left open
 

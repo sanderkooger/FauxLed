@@ -2,10 +2,13 @@
 
 Date: 24 December 2026 · Status: accepted · Scope: Phase 1, the core package
 
+*Phase 3, 25 December 2026:* 20 more effects. They needed no change to these decisions, but a third
+way to blend. The cost of all 30 effects was measured again.
+
 ## Decision
 
 1. **The engine is pure Python and needs only the standard library.** Drawing a frame for 8 fixtures
-   at 10 frames a second takes at most 0.5 % of a core. The budget is 5 % (K5).
+   at 10 frames a second takes at most 0.6 % of a core. The budget is 5 % (K5).
 2. **An effect is a stateless function of time.** Any frame can be drawn on its own, so the tick
    rate, a restart and a change of speed cannot disturb an effect.
 3. **One function, `fauxled.effect.render`, is the seam for a native core**, should one ever be
@@ -21,26 +24,50 @@ E5-2673 v3 at 2.40 GHz. At 10 frames a second, 1 ms per frame is 1 % of a core.
 ### What the engine costs
 
 `uv run python tools/bench_frame.py` measures `Strip.advance`: effect, palette lookup, colour
-pipeline and the comparison with what was sent before. Rainbow on 32 fixtures took **0.337 ms per
+pipeline and the comparison with what was sent before. Rainbow on 32 fixtures took **0.362 ms per
 frame**, the median of five rounds of 2,000 frames. All effects, in ms per frame:
 
 | Fixtures | 1 | 4 | 8 | 16 | 32 | 8 at 10 fps |
 |---|---|---|---|---|---|---|
-| Solid | 0.010 | 0.021 | 0.035 | 0.064 | 0.120 | 0.04 % |
-| Blink | 0.011 | 0.024 | 0.041 | 0.074 | 0.142 | 0.04 % |
-| Breathe | 0.024 | 0.060 | 0.108 | 0.203 | 0.387 | 0.11 % |
-| Wipe | 0.030 | 0.048 | 0.070 | 0.113 | 0.200 | 0.07 % |
-| Wipe Random | 0.052 | 0.117 | 0.199 | 0.374 | 0.694 | 0.20 % |
-| Sweep | 0.031 | 0.048 | 0.072 | 0.118 | 0.203 | 0.07 % |
-| Rainbow | 0.021 | 0.053 | 0.094 | 0.175 | 0.332 | 0.09 % |
-| Rainbow Runner | 0.022 | 0.071 | 0.110 | 0.187 | 0.350 | 0.11 % |
-| Color Clouds | 0.037 | 0.112 | 0.202 | 0.425 | 0.827 | 0.20 % |
-| Fireworks | 0.039 | 0.227 | 0.497 | 0.891 | 1.905 | **0.50 %** |
-| Color Clouds, busiest | 0.145 | 0.243 | 0.358 | 0.628 | 1.146 | 0.36 % |
+| Solid | 0.010 | 0.022 | 0.036 | 0.064 | 0.126 | 0.04 % |
+| Blink | 0.012 | 0.025 | 0.042 | 0.077 | 0.145 | 0.04 % |
+| Breathe | 0.025 | 0.063 | 0.118 | 0.232 | 0.458 | 0.12 % |
+| Wipe | 0.034 | 0.050 | 0.075 | 0.115 | 0.205 | 0.07 % |
+| Wipe Random | 0.051 | 0.116 | 0.201 | 0.371 | 0.793 | 0.20 % |
+| Sweep | 0.031 | 0.050 | 0.073 | 0.117 | 0.204 | 0.07 % |
+| Rainbow | 0.021 | 0.055 | 0.096 | 0.178 | 0.335 | 0.10 % |
+| Fade | 0.028 | 0.071 | 0.127 | 0.236 | 0.468 | 0.13 % |
+| Theater | 0.017 | 0.043 | 0.080 | 0.140 | 0.259 | 0.08 % |
+| Theater Rainbow | 0.021 | 0.057 | 0.102 | 0.192 | 0.373 | 0.10 % |
+| Running | 0.027 | 0.074 | 0.162 | 0.245 | 0.463 | 0.16 % |
+| Saw | 0.028 | 0.075 | 0.137 | 0.252 | 0.510 | 0.14 % |
+| Twinkle | 0.017 | 0.074 | 0.192 | 0.640 | 2.186 | 0.19 % |
+| Strobe | 0.011 | 0.024 | 0.040 | 0.072 | 0.136 | 0.04 % |
+| Strobe Rainbow | 0.013 | 0.025 | 0.042 | 0.076 | 0.153 | 0.04 % |
+| Strobe Mega | 0.012 | 0.025 | 0.043 | 0.077 | 0.147 | 0.04 % |
+| Chase | 0.031 | 0.065 | 0.092 | 0.133 | 0.244 | 0.09 % |
+| Chase Rainbow | 0.033 | 0.096 | 0.141 | 0.249 | 0.437 | 0.14 % |
+| Rainbow Runner | 0.023 | 0.071 | 0.116 | 0.195 | 0.394 | 0.12 % |
+| Chase 2 | 0.015 | 0.055 | 0.088 | 0.123 | 0.243 | 0.09 % |
+| Color Clouds | 0.036 | 0.109 | 0.199 | 0.435 | 1.016 | 0.20 % |
+| Fireworks | 0.046 | 0.244 | 0.485 | 0.939 | 1.935 | 0.48 % |
+| Gradient | 0.018 | 0.050 | 0.083 | 0.154 | 0.298 | 0.08 % |
+| Loading | 0.012 | 0.062 | 0.102 | 0.178 | 0.311 | 0.10 % |
+| Running Dual | 0.026 | 0.063 | 0.108 | 0.203 | 0.382 | 0.11 % |
+| Lightning | 0.020 | 0.051 | 0.085 | 0.169 | 0.304 | 0.09 % |
+| Juggle | 0.089 | 0.302 | 0.579 | 1.132 | 2.361 | **0.58 %** |
+| Twinklefox | 0.038 | 0.108 | 0.197 | 0.377 | 0.740 | 0.20 % |
+| Sparkle | 0.012 | 0.029 | 0.052 | 0.092 | 0.176 | 0.05 % |
+| Heartbeat | 0.028 | 0.065 | 0.119 | 0.232 | 0.421 | 0.12 % |
+| Color Clouds, busiest | 0.147 | 0.247 | 0.367 | 0.633 | 1.134 | 0.37 % |
 
-"Busiest" is during a crossfade, with the palette that is computed anew for every frame. This is one
-run of three. The runs differed by 8 % at the median and more in a few cells, but with 8 fixtures no
-effect took more than 0.5 ms in any of them, nor on Python 3.13.17.
+"Busiest" is during a crossfade, with the palette that is computed anew for every frame. Each number
+is the median of three runs. These differed by 12 % at the median, and by a factor of two in a few
+cells, because the machine had other work too. On Python 3.13.17, Juggle was the most expensive as
+well, with 0.54 ms for 8 fixtures.
+
+The cost grows with the length of the strip, except for Twinkle: there it grows with the square,
+because each pixel compares its random number with those of all others.
 
 ### What Home Assistant adds
 
@@ -58,16 +85,16 @@ installation costs more. Two runs gave:
 
 | | Share of a core |
 |---|---|
-| Drawing the most expensive effect | 0.5 % |
+| Drawing the most expensive effect | 0.6 % |
 | Sending, without a real light protocol | 1.9 % |
-| **Together** | **2.4 %**, against a budget of 5 % |
+| **Together** | **2.5 %**, against a budget of 5 % |
 
-On a processor four times slower, drawing would take 2 % and sending 7.6 %. A slow home server would
-exceed the budget because of the service calls, not because of the engine.
+On a processor four times slower, drawing would take 2.4 % and sending 7.6 %. A slow home server
+would exceed the budget because of the service calls, not because of the engine.
 
 ### Alternatives
 
-- **A native core (Rust with PyO3).** It could save at most the 0.5 % and nothing of the 1.9 %. In
+- **A native core (Rust with PyO3).** It could save at most the 0.6 % and nothing of the 1.9 %. In
   return, every release would need wheels for two processor types and two C libraries (B3). Not
   worth it.
 - **numpy.** The same Rainbow, with identical colours, took 0.071 ms instead of 0.083 ms for 8
@@ -96,8 +123,8 @@ that simulate many particles, or a measured frame of more than about 2 ms for 8 
   on the order or number of calls (R4), so the same seed gives the same frames at any tick rate
   (R5).
 - **The price.** Effects that build on their previous frame, such as fire and the particle systems,
-  do not fit this model. They will need state that the engine keeps for them. None of the ten needs
-  it, so it is not designed yet.
+  do not fit this model. They will need state that the engine keeps for them. None of the first 30
+  needs it, so it is not designed yet.
 
 ## The first ten effects
 
@@ -145,9 +172,12 @@ sliders.
 - **Oklab for all blending (S3).** WLED blends RGB values, so between two stops our palettes differ
   slightly: by 0.014 on average and 0.145 at worst (in Tiamat), on a scale where black and white are
   1 apart.
-- **Two ways to blend.** `mix` is the straight line, for levels of light. `crossfade` goes round the
-  colour circle and never gets paler than its paler end. Bulbs show grey as white, and on the way
-  from red to cyan the straight line gets 92 % white.
+- **Three ways to blend.** `mix` is the straight line, for levels of light. `crossfade` goes round
+  the colour circle and never gets paler than its paler end. Bulbs show grey as white, and on the
+  way from red to cyan the straight line gets 92 % white. `cover` is for a pixel that something
+  covers in part, such as a light on its way from one bulb to the next. It gives the light of both
+  parts together. With an even blend that light would almost go out between two bulbs, because half
+  the lightness is an eighth of the light.
 
 ## Palettes
 

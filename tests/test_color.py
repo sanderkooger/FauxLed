@@ -17,6 +17,7 @@ from fauxled.color import (
     XY,
     ColorTemperature,
     Oklab,
+    cover,
     crossfade,
     hs_to_rgb,
     hsv_to_rgb,
@@ -299,6 +300,62 @@ def test_a_crossfade_taken_in_steps_is_even_and_arrives() -> None:
 
     assert shown == BLUE
     assert max(strides) < 1.6 * min(strides)
+
+
+@given(colors, colors, amounts)
+def test_a_pixel_that_is_covered_or_not_shows_one_colour(
+    under: RGB, over: RGB, part: float
+) -> None:
+    assert cover(under, over, 0) == under
+    assert cover(under, over, 1) == over
+    assert cover(under, under, part) == under
+
+
+def luminance(color: RGB) -> float:
+    red, green, blue = rgb_to_linear(color)
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+@pytest.mark.parametrize("ground", [BLACK, RGB(60, 60, 60), BLUE, RGB(255, 160, 0)])
+@pytest.mark.parametrize("light", [WHITE, YELLOW, GREEN, RED])
+def test_a_pixel_gives_as_much_light_as_its_two_parts(ground: RGB, light: RGB) -> None:
+    brighter = max(luminance(ground), luminance(light))
+    for part in (i / 20 for i in range(21)):
+        parts = luminance(ground) * (1 - part) + luminance(light) * part
+        covered = luminance(cover(ground, light, part, mix))
+        assert covered == pytest.approx(parts, abs=0.1 * brighter)
+
+    # This is why it exists: evenly blended, a light between two black pixels almost goes out.
+    assert 2 * luminance(mix(BLACK, light, 0.5)) < 0.3 * luminance(light)
+
+
+def test_a_covered_pixel_does_not_light_up_at_once() -> None:
+    # A hundredth of the light of white looks a fifth as light as white.
+    levels = [rgb_to_oklab(cover(BLACK, WHITE, i / 100)).lightness for i in range(101)]
+
+    assert levels[1] < 0.1
+    assert max(after - before for before, after in pairwise(levels)) < 0.07
+
+
+@pytest.mark.parametrize("light", [WHITE, YELLOW, GREEN, RED, BLUE, RGB(130, 0, 255)])
+def test_on_black_both_blends_cover_a_pixel_alike(light: RGB) -> None:
+    for i in range(1, 20):
+        assert furthest(cover(BLACK, light, i / 20), cover(BLACK, light, i / 20, mix)) <= 1
+
+
+@given(colors, colors, amounts)
+def test_it_does_not_matter_which_colour_covers_the_other(
+    one: RGB, other: RGB, part: float
+) -> None:
+    assert furthest(cover(one, other, part), cover(other, one, 1 - part)) <= 2
+
+
+def test_colours_that_are_equally_light_share_a_pixel_evenly() -> None:
+    red, green = RGB(200, 60, 60), RGB(0, 141, 55)
+    assert rgb_to_oklab(red).lightness == pytest.approx(rgb_to_oklab(green).lightness, abs=0.01)
+
+    for blend in (mix, crossfade):
+        assert furthest(cover(red, green, 0.3, blend), blend(red, green, 0.3)) <= 2
 
 
 # --- types ----------------------------------------------------------------------------------------

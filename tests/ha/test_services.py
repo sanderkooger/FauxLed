@@ -8,7 +8,7 @@ import voluptuous as vol
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
-from fakes import FakeLight, FakeTime, add_strip, call, settle
+from fakes import SELF_TEST, FakeLight, FakeTime, add_strip, call, settle
 from fauxled.effects import EFFECTS
 
 NAMES = sorted(spec.meta.name for spec in EFFECTS.values())
@@ -153,7 +153,7 @@ async def self_test(hass: HomeAssistant, clock: FakeTime) -> dict[str, Any]:
             return_response=True,
         )
     )
-    await clock.passes(60)
+    await clock.passes(SELF_TEST)
     assert testing.done()
     report: dict[str, Any] = (await testing)["light.shelf"]
     return report
@@ -271,7 +271,8 @@ async def test_only_one_self_test_runs_at_a_time(hass: HomeAssistant, clock: Fak
     with pytest.raises(HomeAssistantError, match="already running"):
         await call(hass, "fauxled.self_test")
 
-    await clock.passes(60)
+    await clock.passes(SELF_TEST)
+    assert testing.done()
     await testing
 
 

@@ -65,6 +65,11 @@ readable flags: 54 give up, 164 do not.
 
 The flags also show 37 audio-reactive effects (`v` or `f`), 28 of them 1-D.
 
+WLED's [list of effects](https://kno.wled.ge/features/effects/) has 213 of the 219, with signs for
+strip, matrix and sound. They agree with the manifest for all but five: Flow Stripe has the sign for
+a strip, PS Springy has none for sound, and the 2-D effects PS Attractor, PS Spray and PS Blobs
+differ in theirs for sound.
+
 ## Category
 
 - `particle` (31: 15 in 1-D, 16 in 2-D): the code starts with `FX_MODE_PARTICLE` or `FX_MODE_PS`
@@ -127,6 +132,6 @@ repository and compared with the manifests. All 219 effects (code and metadata, 
 1. **`dimension` of Flow Stripe is null.** WLED's metadata has `pal=11`, a default, where the flags
    belong. No other effect does this, so no rule for it can be checked on three entries. The
    evidence points to 1-D: it is registered among the 1-D effects, its code does not need a matrix,
-   and WLED's interface marks it 1-D. WLED reads defaults from the last field, so palette 11 does
-   work as its default there.
+   and WLED's interface and its documentation mark it 1-D. WLED reads defaults from the last field,
+   so palette 11 does work as its default there.
 2. **The seven sixteen-colour palettes have no positions**, because the reference gives none.

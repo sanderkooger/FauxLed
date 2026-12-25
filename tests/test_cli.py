@@ -65,9 +65,13 @@ def test_list_shows_the_strip_effects_and_marks_the_ones_that_work(
     lines = capsys.readouterr().out.splitlines()
 
     assert f"{len(EFFECTS)} of WLED's 164" in lines[0]
+    assert f"{len(EFFECTS)} implemented, {125 - len(EFFECTS)} planned, 11 partial" in lines[1]
+    assert "83 out of scope" in lines[1]
     assert sum(line.startswith("* ") for line in lines) == len(EFFECTS)
+    assert sum(line.startswith("- ") for line in lines) == 28 + 11 + 1  # sound, particles, a copy
     assert any(line.startswith("* Blink ") and "Duty cycle" in line for line in lines)
     assert any(line.startswith("  Aurora ") for line in lines)
+    assert any(line.startswith("- Gravimeter ") for line in lines)
     assert any(line.split() == ["11", "Rainbow"] for line in lines)
 
 
@@ -78,11 +82,15 @@ def test_list_as_json_has_the_whole_manifest(capsys: pytest.CaptureFixture[str])
     assert (len(listed["effects"]), len(listed["palettes"])) == (219, 73)
     assert {e["code"] for e in listed["effects"] if e["implemented"]} == set(EFFECTS)
     assert listed["palettes"][11] == {"id": 11, "name": "Rainbow"}
+    drip = next(e for e in listed["effects"] if e["name"] == "PS DripDrop")
+    assert (drip["implemented"], drip["status"], drip["reason"]) == (False, "partial", "particle")
     assert next(e for e in listed["effects"] if e["name"] == "Fireworks") == {
         "code": "FX_MODE_FIREWORKS",
         "name": "Fireworks",
         "dimension": 1,
         "implemented": True,
+        "status": "implemented",
+        "reason": None,
         "controls": {
             "intensity": "Frequency",
             "color1": "Fx",

@@ -6,24 +6,25 @@ FauxLed is a Home Assistant custom integration that makes a group of ordinary sm
 one [WLED](https://github.com/wled/WLED) 1-D LED strip. Each bulb is one pixel: pick the lights, put
 them in order, and run WLED's 1-D effects and palettes across them under the names WLED uses.
 
-![Ten effects on a strip of eight bulbs, 20 seconds from top to bottom](docs/images/gallery.png)
+![Thirty effects on a strip of eight bulbs, 12 seconds from top to bottom](docs/images/gallery.png)
 
-Each column is a bulb, and time runs from top to bottom: 20 seconds on a strip of 8 bulbs.
+Each column is a bulb, and time runs from top to bottom: 12 seconds on a strip of 8 bulbs.
 
-## Status: Phase 2 — it runs in Home Assistant
+## Status: Phase 3 — more effects
 
 - Any mix of lights that can be dimmed becomes a strip, in Home Assistant's user interface.
-- 10 of WLED's 164 strip effects and all 73 palettes work, with WLED's defaults.
+- 30 of WLED's 164 strip effects and all 73 palettes work, with WLED's defaults.
+  [The list of all effects](docs/parity.md) says which ones are still to come, and which are not.
 - Services change effect, palette, speed and intensity. A self-test shows whether the lights keep
   up.
 
-It has been tested with simulated lights only, not yet on real bulbs. The other effects are still to
-come.
+It has been tested with simulated lights only, not yet on real bulbs.
 
 ## Before you start
 
-- **Some effects flash.** Blink, turned up, can pass three flashes a second, which may trigger
-  seizures in people with photosensitive epilepsy. [More about this](docs/guide.md#flashing)
+- **Some effects flash**, such as Strobe, Lightning, Blink and Heartbeat. Turned up, they can pass
+  three flashes a second, which may trigger seizures in people with photosensitive epilepsy.
+  [More about this](docs/guide.md#flashing)
 - **Keep the lights of a strip out of Home Assistant's history**, or its database grows by gigabytes
   a day. [How to do that](docs/guide.md#keep-the-lights-out-of-the-history)
 
@@ -93,6 +94,7 @@ A `.gif` plays in real time. A `.png` shows the whole run at once, as above.
 ## Documentation
 
 - [docs/guide.md](docs/guide.md): using FauxLed in Home Assistant
+- [docs/parity.md](docs/parity.md): every WLED effect, and whether FauxLed has it
 - [docs/requirements.md](docs/requirements.md): the full specification
 - [docs/architecture.md](docs/architecture.md): how it is built, and what is still open
 - [ADR 0001](docs/adr/0001-engine-design-and-language.md): the design of the engine, with benchmarks

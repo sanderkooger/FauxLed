@@ -9,6 +9,7 @@ had to be clipped.
 """
 
 import colorsys
+from collections.abc import Callable
 from math import atan2, cbrt, cos, hypot, pi, sin, tau
 from typing import NamedTuple, Self
 
@@ -348,6 +349,39 @@ def crossfade(start: RGB, end: RGB, progress: float) -> RGB:
     lightness = from_.lightness + (to.lightness - from_.lightness) * progress
     faded = oklab_to_rgb(Oklab(lightness, chroma * cos(hue), chroma * sin(hue))).color
     return _saturated(faded, min(_saturation(start), _saturation(end)))
+
+
+type Blend = Callable[[RGB, RGB, float], RGB]  # such as mix or crossfade
+
+
+def cover(under: RGB, over: RGB, part: float, fade: Blend = crossfade) -> RGB:
+    """Return the colour of a pixel when something in another colour covers a part of it, 0-1.
+
+    This is for what moves along the strip: on its way from one pixel to the next it covers a part
+    of each. Every pixel gives as much light here as its two parts together, so the light of the
+    strip stays the same. With an even blend, a light half-way between two pixels would almost go
+    out, because half the lightness is an eighth of the light.
+    """
+    if part <= 0 or under == over:
+        return under
+    if part >= 1:
+        return over
+    one, other = rgb_to_oklab(under).lightness, rgb_to_oklab(over).lightness
+    if one > other:
+        return fade(over, under, _share(other, one, 1 - part))
+    return fade(under, over, _share(one, other, part))
+
+
+def _share(dark: float, light: float, part: float) -> float:
+    """Return how far it is from one lightness to a higher one for a part of the light between them.
+
+    A little light looks like a lot next to black. So that a pixel does not light up at once, the
+    way is never more than three times the part.
+    """
+    lightness = cbrt(dark**3 + (light**3 - dark**3) * part)
+    # This is (lightness - dark) / (light - dark), written so that both may be the same.
+    whole = dark**2 + dark * light + light**2
+    return part * whole / max(dark**2 + dark * lightness + lightness**2, whole / 3)
 
 
 # Exact greys come out below this chroma because of rounding; every other 8-bit colour is above it.

@@ -95,12 +95,21 @@ class Context:
     color2: RGB
     color3: RGB
     palette: Sampler
+    palette_is_default: bool  # then `palette` is the one that the effect chose for "Default"
     random: Random
 
     @property
     def along(self) -> float:
         """The place on the strip, from 0 at the first pixel to 1 at the last."""
         return self.x / max(self.length - 1, 1)
+
+    def palette_or(self, color: RGB) -> RGB:
+        """Return the palette, spread along the strip, or a colour while the palette is "Default".
+
+        For a part of an effect that has another colour than the first one until the user chooses a
+        palette. In many effects the background is such a part.
+        """
+        return color if self.palette_is_default else self.palette(self.along)
 
 
 # --- the registry ---------------------------------------------------------------------------------
@@ -167,7 +176,8 @@ def render(
     colours are all it returns, and it keeps nothing between two calls (ADR 0001).
     """
     colors = settings.color1, settings.color2, settings.color3
-    number = spec.default_palette if settings.palette == Meta.DEFAULT else settings.palette
+    is_default = settings.palette == Meta.DEFAULT
+    number = spec.default_palette if is_default else settings.palette
     # The palette draws from its own numbers, so a random palette is unrelated to a random effect.
     palette = sampler(number, colors, Random(~seed), strip_t, wrap)
     random = Random(seed)
@@ -182,7 +192,7 @@ def render(
         settings.check3,
     )
     return tuple(
-        spec.function(Context(x, length, t, strip_t, *chosen, *colors, palette, random))
+        spec.function(Context(x, length, t, strip_t, *chosen, *colors, palette, is_default, random))
         for x in range(length)
     )
 

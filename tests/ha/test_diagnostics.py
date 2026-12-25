@@ -11,7 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
-from fakes import FakeLight, FakeTime, add_strip, call
+from fakes import SELF_TEST, FakeLight, FakeTime, add_strip, call
 from harness import async_fire_time_changed, get_diagnostics_for_config_entry
 
 SENSORS = {"frames_sent", "frames_skipped", "frames_dropped", "tick_rate", "highest_latency"}
@@ -99,7 +99,8 @@ async def test_the_diagnostics_can_be_shown_to_strangers(
     lights = [FakeLight("anna_s_bed", clock, error=HomeAssistantError("10.0.0.7 is down"))]
     entry = await add_strip(hass, *lights)
     testing = hass.async_create_task(call(hass, "fauxled.self_test"))
-    await clock.passes(60)
+    await clock.passes(SELF_TEST)
+    assert testing.done()
     await testing
 
     report = await get_diagnostics_for_config_entry(hass, hass_client, entry)

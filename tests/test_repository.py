@@ -23,7 +23,7 @@ GATES = ("ruff check", "ruff format --check", "mypy src custom_components", "pyt
 EFFECT_COUNT = f"{len(EFFECTS)} of WLED's 164"
 DOCUMENTS = {
     "README.md": (
-        "Phase 2",
+        "Phase 3",
         EFFECT_COUNT,
         "source-available",
         "MITNC-1.1",
@@ -38,6 +38,7 @@ DOCUMENTS = {
         "tests/test_golden.py",
         "tools/bench_frame.py",
         "tools/build_bundle.py",
+        "tools/build_parity.py",
         "tests/ha",
         "Adding an effect",
         "Adding a service or an entity",
@@ -51,10 +52,12 @@ DOCUMENTS = {
         "EUPL",
         "read in Phase 1",
         "read in Phase 2",
+        "read in Phase 3",
         "Undetermined",
     ),
+    "docs/parity.md": ("parity.json", "tools/build_parity.py", "Flow Stripe", "second batch"),
     "docs/architecture.md": (EFFECT_COUNT, "custom_components/fauxled", "monotonic", "R2"),
-    "docs/guide.md": ("Lights that work", "Calibrat", "recorder", "flash", "Remove"),
+    "docs/guide.md": (EFFECT_COUNT, "Lights that work", "Calibrat", "recorder", "flash", "Remove"),
     "docs/adr/0001-engine-design-and-language.md": ("pure Python", "K5", "seam", "ms per frame"),
     "docs/adr/0002-shipping-the-core.md": ("fauxled.zip", "PyPI", "HACS", "pytest-homeassistant"),
     "docs/adr/0003-driving-real-lights.md": ("S5", "K5", "recorder", "three flashes", "Left open"),

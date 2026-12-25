@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 import sys
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from difflib import get_close_matches
@@ -21,7 +22,7 @@ from fauxled.color import RGB
 from fauxled.effect import controls, defaults
 from fauxled.effects import EFFECTS
 from fauxled.engine import MAX_SPEED, MIN_SPEED, Strip
-from fauxled.manifest import load_effects, load_palettes
+from fauxled.manifest import load_effects, load_palettes, load_parity
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -122,6 +123,7 @@ def _code(name: str) -> str:
 
 def _list(options: argparse.Namespace) -> None:
     effects, palettes = load_effects(), load_palettes()
+    parity = {entry.code: entry for entry in load_parity()}
     if options.json:
         listed = {
             "effects": [
@@ -130,6 +132,8 @@ def _list(options: argparse.Namespace) -> None:
                     "name": entry.name,
                     "dimension": entry.dimension,
                     "implemented": entry.code in EFFECTS,
+                    "status": parity[entry.code].status,
+                    "reason": parity[entry.code].reason,
                     "controls": controls(entry),
                     "defaults": defaults(entry),
                 }
@@ -141,9 +145,16 @@ def _list(options: argparse.Namespace) -> None:
         return
 
     strip = sorted((e for e in effects if e.dimension == 1), key=lambda entry: entry.name.lower())
-    print(f"Effects: {len(EFFECTS)} of WLED's {len(strip)} strip effects work, marked *\n")
+    counts = Counter(entry.status for entry in parity.values())
+    print(f"Effects: {len(EFFECTS)} of WLED's {len(strip)} strip effects work, marked *")
+    print(
+        f"All {len(effects)}: {counts['implemented']} implemented, {counts['planned']} planned, "
+        f"{counts['partial']} partial, {counts['out_of_scope']} out of scope"
+    )
+    print("Those marked - are not planned for now; docs/parity.md says why\n")
+    marks = {"implemented": "*", "planned": " "}
     for entry in strip:
-        mark = "*" if entry.code in EFFECTS else " "
+        mark = marks.get(parity[entry.code].status, "-")
         print(f"{mark} {entry.name:24} {', '.join(controls(entry).values())}")
     print("\nPalettes\n")
     for palette in palettes:

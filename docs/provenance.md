@@ -70,6 +70,18 @@ its docstring where its behaviour comes from.
 Nothing from WLED. The integration uses what the core already had, and the names of its effects and
 palettes come from the manifests.
 
+## What was read in Phase 3
+
+- WLED's documentation, at the same commit: again the pages about effects, palettes and the JSON
+  API, and the one about the web interface, for the signs that mark strip, matrix and sound effects.
+- The previews of 78 effects in WLED-Utils, at the same commit. We measured timing, direction and
+  widths on those of the 20 new effects, and read the script that recorded them once more: it used
+  speed 127, but 224 for Strobe and Strobe Rainbow, and 255 for Lightning.
+- The list of effects in the README of [WS2812FX](https://github.com/kitesurfer1404/WS2812FX) (MIT
+  licence) at commit `6f5783d33bd81a5723f2a2d12f055d16ccdbc500`. WLED names it among its credits.
+  Two descriptions there helped: those of Twinkle and Multi Strobe.
+- No effect implementation.
+
 ## Other sources
 
 - The conversion to and from Oklab uses the numbers published by its author,
@@ -102,6 +114,33 @@ compares it with a real WLED strip:
   for Wipe Random, Rainbow and Rainbow Runner, and Party for Color Clouds.
 - **`palFunc`.** The Phase 1 brief calls the palette blending modes by this name. It does not occur
   in the reference. The documented setting is "Palette wrapping", and that is what is built.
+
+And from Phase 3:
+
+- **The previews.** The script that recorded them does not set the intensity, so we took it to be
+  WLED's 128. Its files say 60 ms for a frame that took 65 or 66 ms. The new effects allow for that.
+  Rainbow, Rainbow Runner and Breathe do not, so they are about 9 % too fast.
+- **The intensity** of Heartbeat, Strobe Mega, Twinkle and Lightning. Nothing says what it does.
+  Here it is how long a beat glows, how many flashes follow each other, how many pixels light up,
+  and how many flashes a strike has.
+- **Sliders with a name but no scale:** "Wave width", "Width", "Spread", "Fade", "Trail" and
+  "Twinkle rate". The previews show one value. Most of ours double every 64 steps, like the speed.
+  "Gap size" is known at two points: 2 pixels by the documentation, and 10 in the preview.
+- **Running and Saw.** Whether narrow waves follow each other faster. Here they do not.
+- **Running Dual.** Which way the waves "L" and "R" run. Here to the left, which is the start of the
+  strip, and to the right.
+- **Strobe, Strobe Rainbow, Strobe Mega and Lightning.** How long and how often they flash. Their
+  flashes are shorter than a frame of the previews, which miss most of them.
+- **Lightning.** What the speed does. Here it is how often lightning strikes.
+- **Twinkle.** When it starts over: after a set number of pixels or a set time. Here it is the
+  number.
+- **Twinklefox.** What "Cool" does. Here a twinkle gets redder as it goes dark.
+- **"Overlay"** in Sparkle and Lightning. WLED shows the segment below. A strip here has none, so
+  the background stays dark.
+- **Blink Rainbow** is not built yet because of this: WLED offers a first colour for it, and neither
+  the documentation nor the preview shows where that goes.
+- **Flow Stripe and PS Springy.** Their metadata and the documentation do not say the same;
+  [parity.md](parity.md) has the details.
 
 ## Derivative-work stance
 

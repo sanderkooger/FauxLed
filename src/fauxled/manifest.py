@@ -1,8 +1,9 @@
-"""Typed, read-only access to the WLED effect and palette manifests shipped with FauxLed.
+"""Typed, read-only access to the manifests shipped with FauxLed.
 
-``tools/build_manifest.py`` generates the JSON files and ``tools/PARSE_NOTES.md`` documents them.
-Fields ending in ``_raw`` hold WLED's metadata verbatim: ``None`` means WLED leaves the field out,
-an empty string or tuple means the field is there but empty.
+Two describe WLED's effects and palettes: ``tools/build_manifest.py`` generates them and
+``tools/PARSE_NOTES.md`` documents them. Fields ending in ``_raw`` hold WLED's metadata verbatim:
+``None`` means WLED leaves the field out, an empty string or tuple means the field is there but
+empty. The third says how far FauxLed is with each effect; see ``docs/parity.md``.
 """
 
 import json
@@ -48,6 +49,17 @@ class Palette:
     note: str | None
 
 
+@dataclass(frozen=True, slots=True)
+class Parity:
+    """How far FauxLed is with one of WLED's effects."""
+
+    code: str
+    name: str
+    status: Literal["implemented", "planned", "partial", "out_of_scope"]
+    # Why it is not simply one of the effects that FauxLed has or will get next.
+    reason: Literal["2d", "audio", "copy-segment", "particle", "undetermined-dimension"] | None
+
+
 @cache
 def load_effects() -> tuple[Effect, ...]:
     """Return every effect registered in the WLED reference, in registry order."""
@@ -63,6 +75,12 @@ def load_palettes() -> tuple[Palette, ...]:
             record["stops"] = [PaletteStop(**_frozen(stop)) for stop in record["stops"]]
         palettes.append(Palette(**_frozen(record)))
     return tuple(palettes)
+
+
+@cache
+def load_parity() -> tuple[Parity, ...]:
+    """Return the status of every effect in the WLED reference, in registry order."""
+    return tuple(Parity(**record) for record in _records("parity.json", "effects"))
 
 
 def _frozen(record: dict[str, Any]) -> dict[str, Any]:

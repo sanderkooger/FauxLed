@@ -1,0 +1,1318 @@
+{
+  "effects": [
+    {
+      "code": "FX_MODE_STATIC",
+      "name": "Solid",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_COPY",
+      "name": "Copy Segment",
+      "reason": "copy-segment",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_BLINK",
+      "name": "Blink",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_BREATH",
+      "name": "Breathe",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_COLOR_WIPE",
+      "name": "Wipe",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_COLOR_WIPE_RANDOM",
+      "name": "Wipe Random",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_RANDOM_COLOR",
+      "name": "Random Colors",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_COLOR_SWEEP",
+      "name": "Sweep",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_DYNAMIC",
+      "name": "Dynamic",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_RAINBOW",
+      "name": "Colorloop",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_RAINBOW_CYCLE",
+      "name": "Rainbow",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_SCAN",
+      "name": "Scan",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_DUAL_SCAN",
+      "name": "Scan Dual",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_FADE",
+      "name": "Fade",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_THEATER_CHASE",
+      "name": "Theater",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_THEATER_CHASE_RAINBOW",
+      "name": "Theater Rainbow",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_RUNNING_LIGHTS",
+      "name": "Running",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_SAW",
+      "name": "Saw",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_TWINKLE",
+      "name": "Twinkle",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_DISSOLVE",
+      "name": "Dissolve",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_DISSOLVE_RANDOM",
+      "name": "Dissolve Rnd",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_FLASH_SPARKLE",
+      "name": "Sparkle Dark",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_HYPER_SPARKLE",
+      "name": "Sparkle+",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_STROBE",
+      "name": "Strobe",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_STROBE_RAINBOW",
+      "name": "Strobe Rainbow",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_MULTI_STROBE",
+      "name": "Strobe Mega",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_BLINK_RAINBOW",
+      "name": "Blink Rainbow",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_ANDROID",
+      "name": "Android",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_CHASE_COLOR",
+      "name": "Chase",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_CHASE_RANDOM",
+      "name": "Chase Random",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_CHASE_RAINBOW",
+      "name": "Chase Rainbow",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_CHASE_FLASH",
+      "name": "Chase Flash",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_CHASE_FLASH_RANDOM",
+      "name": "Chase Flash Rnd",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_CHASE_RAINBOW_WHITE",
+      "name": "Rainbow Runner",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_COLORFUL",
+      "name": "Colorful",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_TRAFFIC_LIGHT",
+      "name": "Traffic Light",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_COLOR_SWEEP_RANDOM",
+      "name": "Sweep Random",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_RUNNING_COLOR",
+      "name": "Chase 2",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_AURORA",
+      "name": "Aurora",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_COLORCLOUDS",
+      "name": "Color Clouds",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_RUNNING_RANDOM",
+      "name": "Stream",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_LARSON_SCANNER",
+      "name": "Scanner",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_RAIN",
+      "name": "Rain",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_PRIDE_2015",
+      "name": "Pride 2015",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_COLORWAVES",
+      "name": "Colorwaves",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_FIREWORKS",
+      "name": "Fireworks",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_TETRIX",
+      "name": "Tetrix",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_FIRE_FLICKER",
+      "name": "Fire Flicker",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_GRADIENT",
+      "name": "Gradient",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_LOADING",
+      "name": "Loading",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_FAIRY",
+      "name": "Fairy",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_TWO_DOTS",
+      "name": "Two Dots",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_FAIRYTWINKLE",
+      "name": "Fairytwinkle",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_RUNNING_DUAL",
+      "name": "Running Dual",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_IMAGE",
+      "name": "Image",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_TRICOLOR_CHASE",
+      "name": "Chase 3",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_TRICOLOR_WIPE",
+      "name": "Tri Wipe",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_TRICOLOR_FADE",
+      "name": "Tri Fade",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_LIGHTNING",
+      "name": "Lightning",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_ICU",
+      "name": "ICU",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_DUAL_LARSON_SCANNER",
+      "name": "Scanner Dual",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_RANDOM_CHASE",
+      "name": "Stream 2",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_OSCILLATE",
+      "name": "Oscillate",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_JUGGLE",
+      "name": "Juggle",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_PALETTE",
+      "name": "Palette",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_BPM",
+      "name": "Bpm",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_FILLNOISE8",
+      "name": "Fill Noise",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_NOISE16_1",
+      "name": "Noise 1",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_NOISE16_2",
+      "name": "Noise 2",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_NOISE16_3",
+      "name": "Noise 3",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_NOISE16_4",
+      "name": "Noise 4",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_COLORTWINKLE",
+      "name": "Colortwinkles",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_LAKE",
+      "name": "Lake",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_METEOR",
+      "name": "Meteor",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_RAILWAY",
+      "name": "Railway",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_RIPPLE",
+      "name": "Ripple",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_TWINKLEFOX",
+      "name": "Twinklefox",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_TWINKLECAT",
+      "name": "Twinklecat",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_HALLOWEEN_EYES",
+      "name": "Halloween Eyes",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_STATIC_PATTERN",
+      "name": "Solid Pattern",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_TRI_STATIC_PATTERN",
+      "name": "Solid Pattern Tri",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_SPOTS",
+      "name": "Spots",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_SPOTS_FADE",
+      "name": "Spots Fade",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_COMET",
+      "name": "Lighthouse",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_FIRE_2012",
+      "name": "Fire 2012",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_EXPLODING_FIREWORKS",
+      "name": "Fireworks 1D",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_SPARKLE",
+      "name": "Sparkle",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_GLITTER",
+      "name": "Glitter",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_SOLID_GLITTER",
+      "name": "Solid Glitter",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_MULTI_COMET",
+      "name": "Multi Comet",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_ROLLINGBALLS",
+      "name": "Rolling Balls",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_STARBURST",
+      "name": "Fireworks Starburst",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_DANCING_SHADOWS",
+      "name": "Dancing Shadows",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_CANDLE",
+      "name": "Candle",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_BOUNCINGBALLS",
+      "name": "Bouncing Balls",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_POPCORN",
+      "name": "Popcorn",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_DRIP",
+      "name": "Drip",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_SINELON",
+      "name": "Sinelon",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_SINELON_DUAL",
+      "name": "Sinelon Dual",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_SINELON_RAINBOW",
+      "name": "Sinelon Rainbow",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_PLASMA",
+      "name": "Plasma",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_PERCENT",
+      "name": "Percent",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_RIPPLE_RAINBOW",
+      "name": "Ripple Rainbow",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_HEARTBEAT",
+      "name": "Heartbeat",
+      "reason": null,
+      "status": "implemented"
+    },
+    {
+      "code": "FX_MODE_PACIFICA",
+      "name": "Pacifica",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_CANDLE_MULTI",
+      "name": "Candle Multi",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_SUNRISE",
+      "name": "Sunrise",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_PHASED",
+      "name": "Phased",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_TWINKLEUP",
+      "name": "Twinkleup",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_NOISEPAL",
+      "name": "Noise Pal",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_SINEWAVE",
+      "name": "Sine",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_PHASEDNOISE",
+      "name": "Phased Noise",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_FLOW",
+      "name": "Flow",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_CHUNCHUN",
+      "name": "Chunchun",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_WASHING_MACHINE",
+      "name": "Washing Machine",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_BLENDS",
+      "name": "Blends",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_TV_SIMULATOR",
+      "name": "TV Simulator",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_DYNAMIC_SMOOTH",
+      "name": "Dynamic Smooth",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_PACMAN",
+      "name": "PacMan",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_SLOW_TRANSITION",
+      "name": "Slow Transition",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_XMASTWINKLE",
+      "name": "Xmas Twinkle",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_PIXELS",
+      "name": "Pixels",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PIXELWAVE",
+      "name": "Pixelwave",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_JUGGLES",
+      "name": "Juggles",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_MATRIPIX",
+      "name": "Matripix",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_GRAVIMETER",
+      "name": "Gravimeter",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PLASMOID",
+      "name": "Plasmoid",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PUDDLES",
+      "name": "Puddles",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_MIDNOISE",
+      "name": "Midnoise",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_NOISEMETER",
+      "name": "Noisemeter",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_FREQWAVE",
+      "name": "Freqwave",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_FREQMATRIX",
+      "name": "Freqmatrix",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_WATERFALL",
+      "name": "Waterfall",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_FREQPIXELS",
+      "name": "Freqpixels",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_NOISEFIRE",
+      "name": "Noisefire",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PUDDLEPEAK",
+      "name": "Puddlepeak",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_NOISEMOVE",
+      "name": "Noisemove",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PERLINMOVE",
+      "name": "Perlin Move",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_RIPPLEPEAK",
+      "name": "Ripple Peak",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_FREQMAP",
+      "name": "Freqmap",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_GRAVCENTER",
+      "name": "Gravcenter",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_GRAVCENTRIC",
+      "name": "Gravcentric",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_GRAVFREQ",
+      "name": "Gravfreq",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_DJLIGHT",
+      "name": "DJ Light",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_BLURZ",
+      "name": "Blurz",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_FLOWSTRIPE",
+      "name": "Flow Stripe",
+      "reason": "undetermined-dimension",
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_WAVESINS",
+      "name": "Wavesins",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_ROCKTAVES",
+      "name": "Rocktaves",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_SHIMMER",
+      "name": "Shimmer",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_MORSECODE",
+      "name": "Morse Code",
+      "reason": null,
+      "status": "planned"
+    },
+    {
+      "code": "FX_MODE_2DPLASMAROTOZOOM",
+      "name": "Rotozoomer",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DSPACESHIPS",
+      "name": "Spaceships",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DCRAZYBEES",
+      "name": "Crazy Bees",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DGHOSTRIDER",
+      "name": "Ghost Rider",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DBLOBS",
+      "name": "Blobs",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DSCROLLTEXT",
+      "name": "Scrolling Text",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DDRIFTROSE",
+      "name": "Drift Rose",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DDISTORTIONWAVES",
+      "name": "Distortion Waves",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DGEQ",
+      "name": "GEQ",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DANALOGCLOCK",
+      "name": "Analog Clock 2D",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DNOISE",
+      "name": "Noise2D",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DFIRENOISE",
+      "name": "Firenoise",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DSQUAREDSWIRL",
+      "name": "Squared Swirl",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DDNA",
+      "name": "DNA",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DMATRIX",
+      "name": "Matrix",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DMETABALLS",
+      "name": "Metaballs",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DFUNKYPLANK",
+      "name": "Funky Plank",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DPULSER",
+      "name": "Pulser",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DDRIFT",
+      "name": "Drift",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DWAVERLY",
+      "name": "Waverly",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DSUNRADIATION",
+      "name": "Sun Radiation",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DCOLOREDBURSTS",
+      "name": "Colored Bursts",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DJULIA",
+      "name": "Julia",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DGAMEOFLIFE",
+      "name": "Game Of Life",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DTARTAN",
+      "name": "Tartan",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DPOLARLIGHTS",
+      "name": "Polar Lights",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DSWIRL",
+      "name": "Swirl",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DLISSAJOUS",
+      "name": "Lissajous",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DFRIZZLES",
+      "name": "Frizzles",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DPLASMABALL",
+      "name": "Plasma Ball",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DHIPHOTIC",
+      "name": "Hiphotic",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DSINDOTS",
+      "name": "Sindots",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DDNASPIRAL",
+      "name": "DNA Spiral",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DBLACKHOLE",
+      "name": "Black Hole",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DSOAP",
+      "name": "Soap",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DOCTOPUS",
+      "name": "Octopus",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DWAVINGCELL",
+      "name": "Waving Cell",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_2DAKEMI",
+      "name": "Akemi",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PARTICLEVOLCANO",
+      "name": "PS Volcano",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PARTICLEFIRE",
+      "name": "PS Fire",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PARTICLEFIREWORKS",
+      "name": "PS Fireworks",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PARTICLEVORTEX",
+      "name": "PS Vortex",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PARTICLEPERLIN",
+      "name": "PS Fuzzy Noise",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PARTICLEPIT",
+      "name": "PS Ballpit",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PARTICLEBOX",
+      "name": "PS Box",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PARTICLEATTRACTOR",
+      "name": "PS Attractor",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PARTICLEIMPACT",
+      "name": "PS Impact",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PARTICLEWATERFALL",
+      "name": "PS Waterfall",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PARTICLESPRAY",
+      "name": "PS Spray",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PARTICLESGEQ",
+      "name": "PS GEQ 2D",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PARTICLECENTERGEQ",
+      "name": "PS GEQ Nova",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PARTICLEGHOSTRIDER",
+      "name": "PS Ghost Rider",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PARTICLEBLOBS",
+      "name": "PS Blobs",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PARTICLEGALAXY",
+      "name": "PS Galaxy",
+      "reason": "2d",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PSDRIP",
+      "name": "PS DripDrop",
+      "reason": "particle",
+      "status": "partial"
+    },
+    {
+      "code": "FX_MODE_PSPINBALL",
+      "name": "PS Pinball",
+      "reason": "particle",
+      "status": "partial"
+    },
+    {
+      "code": "FX_MODE_PSDANCINGSHADOWS",
+      "name": "PS Dancing Shadows",
+      "reason": "particle",
+      "status": "partial"
+    },
+    {
+      "code": "FX_MODE_PSFIREWORKS1D",
+      "name": "PS Fireworks 1D",
+      "reason": "particle",
+      "status": "partial"
+    },
+    {
+      "code": "FX_MODE_PSSPARKLER",
+      "name": "PS Sparkler",
+      "reason": "particle",
+      "status": "partial"
+    },
+    {
+      "code": "FX_MODE_PSHOURGLASS",
+      "name": "PS Hourglass",
+      "reason": "particle",
+      "status": "partial"
+    },
+    {
+      "code": "FX_MODE_PS1DSPRAY",
+      "name": "PS Spray 1D",
+      "reason": "particle",
+      "status": "partial"
+    },
+    {
+      "code": "FX_MODE_PSBALANCE",
+      "name": "PS 1D Balance",
+      "reason": "particle",
+      "status": "partial"
+    },
+    {
+      "code": "FX_MODE_PSCHASE",
+      "name": "PS Chase",
+      "reason": "particle",
+      "status": "partial"
+    },
+    {
+      "code": "FX_MODE_PSSTARBURST",
+      "name": "PS Starburst",
+      "reason": "particle",
+      "status": "partial"
+    },
+    {
+      "code": "FX_MODE_PS1DGEQ",
+      "name": "PS GEQ 1D",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PSFIRE1D",
+      "name": "PS Fire 1D",
+      "reason": "particle",
+      "status": "partial"
+    },
+    {
+      "code": "FX_MODE_PS1DSONICSTREAM",
+      "name": "PS Sonic Stream",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PS1DSONICBOOM",
+      "name": "PS Sonic Boom",
+      "reason": "audio",
+      "status": "out_of_scope"
+    },
+    {
+      "code": "FX_MODE_PS1DSPRINGY",
+      "name": "PS Springy",
+      "reason": "audio",
+      "status": "out_of_scope"
+    }
+  ]
+}

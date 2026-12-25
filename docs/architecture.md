@@ -24,12 +24,12 @@ the core inside the integration. In a checkout, the integration uses the install
 
 | Part | Location | Status |
 |---|---|---|
-| Effect and palette manifests, and their loaders | `data/`, `manifest.py` | built |
+| Manifests of effects, palettes and parity, and their loaders | `data/`, `manifest.py` | built |
 | Colour types, conversions and blending | `color.py` | built |
 | Palettes | `palette.py` | built |
 | Seeded randomness | `rng.py` | built |
 | Effect API and registry | `effect.py` | built |
-| Effects, one file each | `effects/` | 10 of WLED's 164 |
+| Effects, one file each | `effects/` | 30 of WLED's 164 |
 | Strip: time, crossfades, skipped targets, saved state | `engine.py` | built |
 | Lists and previews (D5) | `cli.py` | built |
 
@@ -46,8 +46,8 @@ the core inside the integration. In a checkout, the integration uses the install
 | Setting up and changing a strip (H1, H4) | `config_flow.py` | built |
 | Sensors and the file for bug reports (H6) | `sensor.py`, `diagnostics.py` | built |
 
-CI runs the tests of both, hassfest and the HACS validation. A tag makes a release. What belongs in
-Phase 3 is not specified yet.
+CI runs the tests of both, hassfest and the HACS validation. A tag makes a release. Phase 3 adds
+effects in batches.
 
 ## The strip
 
@@ -101,9 +101,13 @@ worker thread                  └─► Strip.advance ─► Adapter.command, i
 ## Effects and the manifest
 
 An effect is one file: a pure function, registered under WLED's `FX_MODE_*` code. Its name, controls
-and defaults come from `effects.json` and are not repeated in code (D6). `fauxled list` shows which
-effects are built. A published parity list that also covers partial and out-of-scope effects (P6)
-does not exist yet. [AGENTS.md](../AGENTS.md) has the steps for adding an effect.
+and defaults come from `effects.json` and are not repeated in code (D6).
+[AGENTS.md](../AGENTS.md) has the steps for adding an effect.
+
+`parity.json` says for each of WLED's 219 effects whether it is implemented, planned, partial or out
+of scope, and why (P6). A tool derives it from `effects.json` and the registry, and the tests fail
+if it is out of date or if an effect that counts as implemented does not draw its golden frames.
+[parity.md](parity.md) shows the list to people, and `fauxled list` its numbers.
 
 ## Open questions
 
@@ -119,4 +123,5 @@ does not exist yet. [AGENTS.md](../AGENTS.md) has the steps for adding an effect
 | Scenes (H5) | **Partly.** Home Assistant brings back effect, brightness and the first colour, and an integration cannot add to that. |
 | Lowest and highest level, colour correction of a light (C5) | **Open.** Brightness and transitions can be calibrated. |
 | Playlists and the previous effect (H3) | **Open** |
-| Where do effects with a memory keep it? Fire and the particle systems build on their previous frame. | **Open.** The effect API has no place for it. |
+| Should Rainbow Runner use `cover`, like the later effects? Over a dark first colour, its block gets darker between two bulbs. | **Open.** It would change how a built effect looks. |
+| Where do effects with a memory keep it? Fire and the particle systems build on their previous frame. | **Open.** The effect API has no place for it, and the first 30 effects do without. |

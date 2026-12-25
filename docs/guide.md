@@ -251,7 +251,7 @@ FauxLed warns, but does not stop you. In the self-test, no effect passes the lim
 
 ## Limitations
 
-- 90 of WLED's 165 strip effects are built. [The list of all effects](parity.md) has the others.
+- 104 of WLED's 165 strip effects are built. [The list of all effects](parity.md) has the others.
 - WLED's second and third colour, and the extra sliders and checkboxes of some effects, keep their
   defaults. No service changes them yet.
 - A scene brings back the effect, the brightness and the first colour. Speeds, intensity and palette

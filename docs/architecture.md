@@ -30,7 +30,7 @@ the core inside the integration. In a checkout, the integration uses the install
 | Palettes | `palette.py` | built |
 | Seeded randomness | `rng.py` | built |
 | Effect API and registry | `effect.py` | built |
-| Effects, one file each | `effects/` | 90 of WLED's 165 |
+| Effects, one file each | `effects/` | 104 of WLED's 165 |
 | Strip: time, crossfades, skipped targets, saved state | `engine.py` | built |
 | Lists and previews (D5) | `cli.py` | built |
 

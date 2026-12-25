@@ -14,7 +14,7 @@ is still dark then, because it takes an hour.
 ## Status: Phase 3 — more effects
 
 - Any mix of lights that can be dimmed becomes a strip, in Home Assistant's user interface.
-- 90 of WLED's 165 strip effects and all 73 palettes work, with WLED's defaults.
+- 104 of WLED's 165 strip effects and all 73 palettes work, with WLED's defaults.
   [The list of all effects](docs/parity.md) says which ones are still to come, and which are not.
 - Services change effect, palette, speed and intensity. A self-test shows whether the lights keep
   up.

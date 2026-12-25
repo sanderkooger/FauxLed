@@ -84,6 +84,8 @@ some.
 - While the first colour has no influence on what is shown, as in Rainbow, the strip reports the
   mode `brightness` and no colour.
 - Choosing the effect that is already running changes nothing, because a scene does so every time.
+  *Added in Phase 3:* if the strip was off, the effect begins again, with the settings that it had.
+  Otherwise the sun of Sunrise would rise on the first morning only.
 - FauxLed's services change what the strip shows. They never switch it on or off.
 
 ## What it costs
@@ -119,21 +121,29 @@ A limit would have to know how often every effect flashes at every setting, and 
 values that WLED has. So the service descriptions, the README and the guide warn instead.
 
 *Added in Phase 3:* Strobe, Lightning, Heartbeat and others flash too. Tests make sure that at its
-default speed no effect passes three flashes a second, on one light or on the whole strip, with any
-intensity, with its default palette or a plain colour, and in the self-test. For that, some effects
-are slower or calmer than in WLED: Chase Flash, Fairy, Fill Noise, Noise 1, Noise 2, Bpm, and the
-waves of brightness in Pride 2015 and Colorwaves.
+default speed no effect passes three flashes a second, on one light or on the whole strip, at its
+lowest, usual and highest intensity, with its default palette or a plain colour, and in the
+self-test. For that, some effects are slower or calmer than in WLED: Chase Flash, Fairy, Fill Noise,
+Noise 1, Noise 2, Bpm, Phased Noise, Chunchun, PacMan, and the waves of brightness in Pride 2015 and
+Colorwaves.
 
-The user can still pass the limit in three ways, and the guide warns of each:
+The user can still pass the limit in four ways, and the guide warns of each:
 
-- **More speed.** 38 of the first 70 effects need no master speed for that. Bpm needs only a speed
-  of about 80, and Chase 2 and Chase Flash one of about 130.
+- **More speed.** 49 of the first 90 effects need no master speed for that. Bpm needs only a speed
+  of about 80, and Chase 2 and Chase Flash one of about 130. PacMan is at the limit with the speed
+  that it presets, 192.
 - **A palette with many light and dark bands** that moves past the lights. We tried the 70 palettes
-  from 3 to 72 with each effect at its default speed. Eight effects pass the limit with some of
-  them: Noise 2 with 17, Chase Rainbow, Rainbow, Rainbow Runner and Colorwaves with four each,
-  Noise 1 with three, and Colorloop and Fill Noise with Rainbow Bands only.
+  from 3 to 72 with each effect at its default speed. Twelve effects pass the limit with some of
+  them: Noise 2 with 17, Washing Machine with 11, Chase Rainbow, Rainbow, Rainbow Runner and
+  Colorwaves with four each, Noise 1 and PacMan with three each, Flow and Noise Pal with two each,
+  and Colorloop and Fill Noise with Rainbow Bands only.
 - **Chance.** In Rain at its highest intensity, four drops pass one of eight lights within a second
   about once in two minutes. At its default intensity we saw that twice in five hours.
+- **Pixels in step.** In Saw at an intensity of 64, and in Two Dots on six lights at 255, all edges
+  pass from one bulb to the next at the same moment. In white or yellow, the light of the whole
+  strip then goes up and down by an eighth of white or a little more, three to four times a second.
+  We found that when we tried all 90 effects at 17 intensities on four, six and eight lights. No
+  other one does it.
 
 ## Left open
 

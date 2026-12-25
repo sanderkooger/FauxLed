@@ -37,11 +37,11 @@ def test_planned_is_every_other_effect_for_a_strip_that_needs_no_sound_or_partic
     wanted = {
         effect.code
         for effect in load_effects()
-        if effect.dimension == 1 and effect.category == "standard" and not hears(effect)
+        if effect.dimension != 2 and effect.category == "standard" and not hears(effect)
     }
 
     assert set(EFFECTS) <= wanted
-    planned = {code for code, entry in PARITY.items() if entry == ("planned", None)}
+    planned = {code for code, (status, _) in PARITY.items() if status == "planned"}
     assert planned == wanted - set(EFFECTS)
 
 
@@ -52,7 +52,10 @@ REASONS: dict[str, Callable[[Effect], bool]] = {
         effect.dimension == 1 and effect.category == "particle" and not hears(effect)
     ),
     "copy-segment": lambda effect: effect.category == "copy",
-    "undetermined-dimension": lambda effect: effect.dimension is None,
+    # Only as long as it is planned. Nobody asks any more once it works.
+    "undetermined-dimension": lambda effect: (
+        effect.dimension is None and effect.code not in EFFECTS
+    ),
 }
 
 
@@ -91,7 +94,8 @@ def test_the_status_goes_with_the_reason() -> None:
         ("PS Fire", "out_of_scope", "2d"),
         ("PS GEQ 1D", "out_of_scope", "audio"),
         ("Copy Segment", "out_of_scope", "copy-segment"),
-        ("Flow Stripe", "planned", "undetermined-dimension"),
+        ("Flow Stripe", "implemented", None),
+        ("Morse Code", "implemented", None),
     ],
 )
 def test_an_effect_that_was_looked_up_by_hand(name: str, status: str, reason: str | None) -> None:

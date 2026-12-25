@@ -139,7 +139,8 @@ class StripLight(LightEntity, RestoreEntity):
         """Switch the strip on, or change it while it is on."""
         fade: float | None = kwargs.get(ATTR_TRANSITION)
         effect: str | None = kwargs.get(ATTR_EFFECT)
-        select = None if effect is None else _selection(_effect_code(effect))
+        runs = self._runtime.on
+        select = None if effect is None else _selection(_effect_code(effect), restart=not runs)
         color: tuple[int, int, int] | None = kwargs.get(ATTR_RGB_COLOR)
         if (kelvin := kwargs.get(ATTR_COLOR_TEMP_KELVIN)) is not None:
             color = temperature_to_rgb(ColorTemperature(kelvin)).color
@@ -208,12 +209,18 @@ class StripLight(LightEntity, RestoreEntity):
         self._refresh()
 
 
-def _selection(code: str) -> Callable[[Strip], None]:
-    """Return a change that starts an effect, unless it is running: scenes choose it every time."""
+def _selection(code: str, *, restart: bool = False) -> Callable[[Strip], None]:
+    """Return a change that starts an effect.
+
+    If it is the active one already, it goes on: scenes choose it every time. With ``restart``, it
+    begins again. That is for a strip that was off, so that Sunrise works every morning.
+    """
 
     def select(strip: Strip) -> None:
         if strip.effect != code:
             strip.select(code)
+        elif restart:
+            strip.restart()
 
     return select
 

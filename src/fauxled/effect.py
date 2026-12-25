@@ -6,7 +6,7 @@ controls and its defaults, is read from the manifest and never repeated in code 
 """
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -58,9 +58,13 @@ class Settings:
             if not isinstance(getattr(self, name), bool):
                 raise ValueError(f"{name} must be true or false")
         for name in ("color1", "color2", "color3"):
-            color = getattr(self, name)
-            if not (isinstance(color, RGB) and all(_is_whole(channel, 255) for channel in color)):
+            if not is_color(getattr(self, name)):
                 raise ValueError(f"{name} must be an RGB colour with channels from 0 to 255")
+
+
+def is_color(value: object) -> bool:
+    """Return whether this is an RGB colour with whole channels from 0 to 255."""
+    return isinstance(value, RGB) and all(_is_whole(channel, 255) for channel in value)
 
 
 def _is_whole(value: object, top: int) -> bool:
@@ -97,6 +101,8 @@ class Context:
     palette: Sampler
     palette_is_default: bool  # then `palette` is the one that the effect chose for "Default"
     random: Random
+    before: RGB  # what the pixel showed when the effect or a setting was last changed
+    since: float  # strip time in ms since that change
 
     @property
     def along(self) -> float:
@@ -177,8 +183,13 @@ def render(
     strip_t: float,
     seed: int,
     wrap: Wrap = Wrap.IF_MOVING,
+    before: Sequence[RGB] | None = None,
+    since: float | None = None,
 ) -> tuple[RGB, ...]:
     """Draw one frame: the colour of every pixel at one moment.
+
+    ``before`` is the frame that the strip showed when its look was last changed, and ``since`` is
+    the strip time since then. Without them, the strip has come up from dark (ADR 0004).
 
     A native core would replace this function and nothing else. It is given plain values, the
     colours are all it returns, and it keeps nothing between two calls (ADR 0001).
@@ -199,10 +210,10 @@ def render(
         settings.check2,
         settings.check3,
     )
-    return tuple(
-        spec.function(Context(x, length, t, strip_t, *chosen, *colors, palette, is_default, random))
-        for x in range(length)
-    )
+    frame = before or (BLACK,) * length
+    passed = strip_t if since is None else since
+    same = length, t, strip_t, *chosen, *colors, palette, is_default, random
+    return tuple(spec.function(Context(x, *same, frame[x], passed)) for x in range(length))
 
 
 # --- WLED's metadata ------------------------------------------------------------------------------

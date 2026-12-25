@@ -14,9 +14,8 @@ How far FauxLed is with each of WLED's 219 effects. Programs find the same in
 
 | Status | Reason | Effects | Names |
 |---|---|---|---|
-| `implemented` |  | 70 | Solid, Blink, Breathe, Wipe, Wipe Random, Random Colors, Sweep, Dynamic, Colorloop, Rainbow, Scan, Scan Dual, Fade, Theater, Theater Rainbow, Running, Saw, Twinkle, Dissolve, Dissolve Rnd, Sparkle Dark, Sparkle+, Strobe, Strobe Rainbow, Strobe Mega, Blink Rainbow, Android, Chase, Chase Random, Chase Rainbow, Chase Flash, Chase Flash Rnd, Rainbow Runner, Colorful, Traffic Light, Sweep Random, Chase 2, Aurora, Color Clouds, Stream, Scanner, Rain, Pride 2015, Colorwaves, Fireworks, Tetrix, Fire Flicker, Gradient, Loading, Fairy, Two Dots, Fairytwinkle, Running Dual, Chase 3, Tri Wipe, Tri Fade, Lightning, ICU, Scanner Dual, Stream 2, Oscillate, Juggle, Palette, Bpm, Fill Noise, Noise 1, Noise 2, Twinklefox, Sparkle, Heartbeat |
-| `planned` |  | 54 | Image, Noise 3, Noise 4, Colortwinkles, Lake, Meteor, Railway, Ripple, Twinklecat, Halloween Eyes, Solid Pattern, Solid Pattern Tri, Spots, Spots Fade, Lighthouse, Fire 2012, Fireworks 1D, Glitter, Solid Glitter, Multi Comet, Rolling Balls, Fireworks Starburst, Dancing Shadows, Candle, Bouncing Balls, Popcorn, Drip, Sinelon, Sinelon Dual, Sinelon Rainbow, Plasma, Percent, Ripple Rainbow, Pacifica, Candle Multi, Sunrise, Phased, Twinkleup, Noise Pal, Sine, Phased Noise, Flow, Chunchun, Washing Machine, Blends, TV Simulator, Dynamic Smooth, PacMan, Slow Transition, Xmas Twinkle, Perlin Move, Wavesins, Shimmer, Morse Code |
-| `planned` | `undetermined-dimension` | 1 | Flow Stripe |
+| `implemented` |  | 90 | Solid, Blink, Breathe, Wipe, Wipe Random, Random Colors, Sweep, Dynamic, Colorloop, Rainbow, Scan, Scan Dual, Fade, Theater, Theater Rainbow, Running, Saw, Twinkle, Dissolve, Dissolve Rnd, Sparkle Dark, Sparkle+, Strobe, Strobe Rainbow, Strobe Mega, Blink Rainbow, Android, Chase, Chase Random, Chase Rainbow, Chase Flash, Chase Flash Rnd, Rainbow Runner, Colorful, Traffic Light, Sweep Random, Chase 2, Aurora, Color Clouds, Stream, Scanner, Rain, Pride 2015, Colorwaves, Fireworks, Tetrix, Fire Flicker, Gradient, Loading, Fairy, Two Dots, Fairytwinkle, Running Dual, Chase 3, Tri Wipe, Tri Fade, Lightning, ICU, Scanner Dual, Stream 2, Oscillate, Juggle, Palette, Bpm, Fill Noise, Noise 1, Noise 2, Twinklefox, Sparkle, Heartbeat, Sunrise, Phased, Twinkleup, Noise Pal, Sine, Phased Noise, Flow, Chunchun, Washing Machine, Blends, TV Simulator, Dynamic Smooth, PacMan, Slow Transition, Xmas Twinkle, Perlin Move, Flow Stripe, Wavesins, Shimmer, Morse Code |
+| `planned` |  | 35 | Image, Noise 3, Noise 4, Colortwinkles, Lake, Meteor, Railway, Ripple, Twinklecat, Halloween Eyes, Solid Pattern, Solid Pattern Tri, Spots, Spots Fade, Lighthouse, Fire 2012, Fireworks 1D, Glitter, Solid Glitter, Multi Comet, Rolling Balls, Fireworks Starburst, Dancing Shadows, Candle, Bouncing Balls, Popcorn, Drip, Sinelon, Sinelon Dual, Sinelon Rainbow, Plasma, Percent, Ripple Rainbow, Pacifica, Candle Multi |
 | `partial` | `particle` | 11 | PS DripDrop, PS Pinball, PS Dancing Shadows, PS Fireworks 1D, PS Sparkler, PS Hourglass, PS Spray 1D, PS 1D Balance, PS Chase, PS Starburst, PS Fire 1D |
 | `out_of_scope` | `2d` | 54 | Rotozoomer, Spaceships, Crazy Bees, Ghost Rider, Blobs, Scrolling Text, Drift Rose, Distortion Waves, GEQ, Analog Clock 2D, Noise2D, Firenoise, Squared Swirl, DNA, Matrix, Metaballs, Funky Plank, Pulser, Drift, Waverly, Sun Radiation, Colored Bursts, Julia, Game Of Life, Tartan, Polar Lights, Swirl, Lissajous, Frizzles, Plasma Ball, Hiphotic, Sindots, DNA Spiral, Black Hole, Soap, Octopus, Waving Cell, Akemi, PS Volcano, PS Fire, PS Fireworks, PS Vortex, PS Fuzzy Noise, PS Ballpit, PS Box, PS Attractor, PS Impact, PS Waterfall, PS Spray, PS GEQ 2D, PS GEQ Nova, PS Ghost Rider, PS Blobs, PS Galaxy |
 | `out_of_scope` | `audio` | 28 | Pixels, Pixelwave, Juggles, Matripix, Gravimeter, Plasmoid, Puddles, Midnoise, Noisemeter, Freqwave, Freqmatrix, Waterfall, Freqpixels, Noisefire, Puddlepeak, Noisemove, Ripple Peak, Freqmap, Gravcenter, Gravcentric, Gravfreq, DJ Light, Blurz, Rocktaves, PS GEQ 1D, PS Sonic Stream, PS Sonic Boom, PS Springy |
@@ -28,7 +27,7 @@ Two effects are special:
 
 - **Flow Stripe.** WLED's metadata does not say whether it needs a matrix
   ([why](../tools/PARSE_NOTES.md#undetermined)). WLED's documentation lists it as an effect for
-  strips, so it is planned.
+  strips, so here it is one. That makes 165 of them, although the metadata names only 164.
 - **PS Springy.** WLED's metadata says that it reacts to sound, and its documentation does not. Here
   the metadata counts.
 
@@ -136,3 +135,35 @@ it took to fall, and the eyes of ICU look up where they were in the turn before.
 **Image** was passed over and is still planned. It shows a picture file, and nothing in FauxLed can
 load one yet: an effect does no I/O, and neither Home Assistant nor the command line has a place to
 choose the file.
+
+## The last 20 in WLED's order
+
+These are the last 20 effects for strips in WLED's order, without those that need sound or the
+particle engine. What lies between the fourth batch and Sunrise was left for a batch of its own.
+
+| Effect | What it brings |
+|---|---|
+| Sunrise | A speed that is a number of minutes |
+| Phased | Lights that fall out of step and find it again |
+| Twinkleup | Lights that swell and sink, while others stay dark |
+| Noise Pal | A palette that changes itself |
+| Sine | Waves of light that run over colours that stay |
+| Phased Noise | Phased in irregular groups |
+| Flow | Parts of the strip that mirror each other |
+| Chunchun | Birds that turn softly at the ends of the strip |
+| Washing Machine | A palette that gets faster, slows down and turns round |
+| Blends | Colours that are blended with those of the last moments |
+| TV Simulator | One colour for the whole strip, with hard cuts and soft ones |
+| Dynamic Smooth | Dynamic with its option "Smooth" |
+| PacMan | A game, with eight sliders and checkboxes |
+| Slow Transition | A change that starts from whatever the strip showed |
+| Xmas Twinkle | Bulbs that go on and off, each in a rhythm that is not regular |
+| Perlin Move | Dots that drift as softly as noise, and their trails |
+| Flow Stripe | A palette that is stretched and let go again |
+| Wavesins | Waves of light and waves of colour at the same time |
+| Shimmer | A light that comes only now and then, and can have a grain |
+| Morse Code | A message |
+
+Slow Transition is the first effect that cannot work out its past. The engine keeps one frame for it
+([ADR 0004](adr/0004-what-an-effect-knows-of-the-past.md)). The other 19 need nothing but the seed
+and the time. PacMan, for example, counts the steps since the start of the game.

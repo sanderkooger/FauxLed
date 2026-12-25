@@ -1,10 +1,11 @@
 # Architecture
 
-How FauxLed is built. The reasons and the measurements are in three decision records:
+How FauxLed is built. The reasons and the measurements are in four decision records:
 [ADR 0001](adr/0001-engine-design-and-language.md) about the engine,
-[ADR 0002](adr/0002-shipping-the-core.md) about packaging, and
-[ADR 0003](adr/0003-driving-real-lights.md) about driving lights. Codes such as R2 refer to
-[requirements.md](requirements.md), the specification.
+[ADR 0002](adr/0002-shipping-the-core.md) about packaging,
+[ADR 0003](adr/0003-driving-real-lights.md) about driving lights, and
+[ADR 0004](adr/0004-what-an-effect-knows-of-the-past.md) about what an effect knows of the past.
+Codes such as R2 refer to [requirements.md](requirements.md), the specification.
 
 ## Two packages, one direction
 
@@ -29,7 +30,7 @@ the core inside the integration. In a checkout, the integration uses the install
 | Palettes | `palette.py` | built |
 | Seeded randomness | `rng.py` | built |
 | Effect API and registry | `effect.py` | built |
-| Effects, one file each | `effects/` | 70 of WLED's 164 |
+| Effects, one file each | `effects/` | 90 of WLED's 165 |
 | Strip: time, crossfades, skipped targets, saved state | `engine.py` | built |
 | Lists and previews (D5) | `cli.py` | built |
 
@@ -64,7 +65,9 @@ that passed on a monotonic clock:
    the effect's speed slider as well and add that to the effect time. Time is added up, so a change
    of speed never makes a jump (P2a), and the tick rate does not matter (R5).
 2. **Effect.** Ask the effect for the colour of each pixel (R1). It looks up its colours in a
-   palette and its random numbers by key (R4).
+   palette and its random numbers by key (R4). All that it can know of the past is what the strip
+   showed before the last change of its look
+   ([ADR 0004](adr/0004-what-an-effect-knows-of-the-past.md)).
 3. **Crossfade.** After a change that shows, move part of the way from the colours shown now to the
    new ones, without passing through white (S4).
 4. **Targets.** Return a `Frame` with a target for each fixture, marked as changed if it differs
@@ -124,4 +127,4 @@ if it is out of date or if an effect that counts as implemented does not draw it
 | Lowest and highest level, colour correction of a light (C5) | **Open.** Brightness and transitions can be calibrated. |
 | Playlists and the previous effect (H3) | **Open** |
 | Should Rainbow Runner use `cover`, like the later effects? Over a dark first colour, its block gets darker between two bulbs. | **Open.** It would change how a built effect looks. |
-| Where do effects with a memory keep it? Fire and the particle systems build on their previous frame. | **Open.** The effect API has no place for it, and the first 70 effects do without. |
+| Where do effects with a memory keep it? Fire and the particle systems build on their previous frame. | **Open.** The effect API has no place for it, and the first 90 effects do without. Only Slow Transition needs one frame of the past, [ADR 0004](adr/0004-what-an-effect-knows-of-the-past.md). |

@@ -118,6 +118,45 @@ For the fourth batch, at the same commits:
 - The lines about these effects in WLED's changelog.
 - No effect implementation.
 
+For the last 20 effects in WLED's order, at the same commits:
+
+- WLED's documentation: the page about effects, and its previews of PacMan, Slow Transition and
+  Shimmer.
+- In WLED-Utils, the previews of 15 of the new effects and the descriptions that go with them. We
+  measured timing, direction, widths and colours on them. They were recorded at speed 127. Xmas
+  Twinkle and Morse Code have no preview.
+- In WLED's old wiki, the page about effects and palettes, as for the fourth batch.
+- On GitHub, what people wrote about these pull requests and issues of WLED:
+  - Washing Machine: [1208](https://github.com/wled/WLED/pull/1208) and
+    [1450](https://github.com/wled/WLED/issues/1450)
+  - Blends: [1491](https://github.com/wled/WLED/pull/1491)
+  - TV Simulator: [1548](https://github.com/wled/WLED/pull/1548)
+  - Dynamic Smooth: [1550](https://github.com/wled/WLED/pull/1550)
+  - Chunchun: [1804](https://github.com/wled/WLED/pull/1804)
+  - PacMan: [4536](https://github.com/wled/WLED/pull/4536) and
+    [4891](https://github.com/wled/WLED/pull/4891)
+  - Flow Stripe: [4723](https://github.com/wled/WLED/pull/4723)
+  - Xmas Twinkle: [4843](https://github.com/wled/WLED/pull/4843),
+    [5901](https://github.com/wled/WLED/pull/5901) and
+    [5928](https://github.com/wled/WLED/pull/5928)
+  - Shimmer: [4905](https://github.com/wled/WLED/pull/4905) and
+    [4923](https://github.com/wled/WLED/pull/4923)
+  - Morse Code: [5252](https://github.com/wled/WLED/pull/5252),
+    [5876](https://github.com/wled/WLED/issues/5876) and
+    [5898](https://github.com/wled/WLED/pull/5898)
+  - Slow Transition: [5376](https://github.com/wled/WLED/pull/5376) and
+    [5379](https://github.com/wled/WLED/pull/5379)
+  - Flow: [5567](https://github.com/wled/WLED/issues/5567)
+  - Lights that fade in instead of out: [4728](https://github.com/wled/WLED/pull/4728)
+  - Speeds and looks that changed between versions:
+    [3550](https://github.com/wled/WLED/issues/3550),
+    [5603](https://github.com/wled/WLED/issues/5603) and
+    [5684](https://github.com/wled/WLED/pull/5684)
+- We did not look at the changes themselves. A script left out the code that people quote there, but
+  a few names of variables were seen in passing. None of them is used here.
+- The lines about these effects in WLED's changelog.
+- No effect implementation.
+
 ## Other sources
 
 - The conversion to and from Oklab uses the numbers published by its author,
@@ -148,7 +187,10 @@ compares it with a real WLED strip:
   for Wipe Random, Rainbow and Rainbow Runner, and Party for Color Clouds. The previews from 2019
   show Party for Palette and Bpm, Ocean for Fill Noise, Beech for Colorwaves, and colours of the
   rainbow for Blink Rainbow and Stream. For Noise 1 and Noise 2, no palette fits them well. There we
-  took the ones that WLED presets, Pastel and Yelblu.
+  took the ones that WLED presets, Pastel and Yelblu. Sine, Flow, Washing Machine and Blends have
+  Party here, only because their previews were recorded with it. Dynamic Smooth has Rainbow, like
+  Dynamic. Morse Code has it too, because its pull request speaks of a colour wheel, and Xmas
+  Twinkle has C9, which its author recommends.
 - **`palFunc`.** The Phase 1 brief calls the palette blending modes by this name. It does not occur
   in the reference. The documented setting is "Palette wrapping", and that is what is built.
 
@@ -167,7 +209,11 @@ And from Phase 3:
   "Fade", "Fade time", "Trail", "Dissolve speed", "Twinkle rate", "Zone size", "Spawning rate",
   "Hue", "# of flashers", and the intensity of Aurora, Fire Flicker and Fairytwinkle. The previews
   show one value. Most of ours double every 64 steps, like the speed. "Gap size" is known at two
-  points: 2 pixels by the documentation, and 10 in the preview.
+  points: 2 pixels by the documentation, and 10 in the preview. Among the last 20 effects, these are
+  "Scale", "Zones", "Blend speed", "# of pixels", "Fade rate", "Brightness variation", "Color
+  variation", "# of PowerDots", "Blink distance", "Blur", "# of Ghosts", "Granular", "Flow",
+  "Density", "Duty Cycle", "Pattern", "Glow", the "Color" of Morse Code, and the intensity of
+  Phased, Phased Noise, Twinkleup and Washing Machine.
 - **Running and Saw.** Whether narrow waves follow each other faster. Here they do not.
 - **Running Dual.** Which way the waves "L" and "R" run. Here to the left, which is the start of the
   strip, and to the right.
@@ -218,6 +264,24 @@ And from Phase 3:
 - **Palette.** How fast "Animate Rotation" turns. Here once in ten seconds at its middle value.
 - **Bpm.** Whether the speed is always the number of beats per minute. In the preview it is, at 127.
   Ours fits at 64 and 128, but doubles every 64 steps like all speeds, so 192 gives 256 beats.
+- **Sine.** What lies between its waves. The preview shows a pale yellow there, which none of its
+  controls explains. Here it is dark.
+- **Noise Pal.** Which palettes it goes through by itself, and how fast. Here it is a part of the
+  colour circle that goes round once a minute.
+- **TV Simulator.** What its intensity does, and whether a palette changes anything. Its preview was
+  recorded with one and does not show it. Here both do nothing. WLED takes the colours from films,
+  and here they are random.
+- **PacMan.** What a palette does. Here the ghosts take their colours from it.
+- **Slow Transition.** WLED can call another preset at the end, by a slider that it hides. Here that
+  is left out.
+- **Xmas Twinkle.** How irregular the bulbs are, how long they stay on, and how "Pattern" gets from
+  one colour to random ones. Here 128 gives two colours in turn, and only 255 is random.
+- **Shimmer.** What its third colour is for. Here it does nothing.
+- **Morse Code.** WLED shows the name of the segment. A strip here has none, so it is always the
+  message that WLED takes then. Which sign ends it, and how long it pauses before it begins again,
+  nobody says. Here the sign is `.-.-.`, and the pause is that between two words.
+- **Flow Stripe.** How it looks. Its preview was recorded while a bug gave all pixels the same
+  colour. Here it follows what the pull request that mended it says.
 - **Flow Stripe and PS Springy.** Their metadata and the documentation do not say the same;
   [parity.md](parity.md) has the details.
 

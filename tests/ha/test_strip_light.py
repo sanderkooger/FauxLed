@@ -302,6 +302,46 @@ async def test_choosing_the_running_effect_again_changes_nothing(
     assert attribute(hass, "speed") == 200
 
 
+async def test_an_effect_begins_again_when_the_strip_is_switched_on_with_it(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    light = FakeLight("a", clock)
+    await add_strip(hass, light)
+    await call(hass, "light.turn_on", effect="Sunrise", brightness=255)
+    await call(hass, "fauxled.set_speed", speed=1)  # a sunrise of a minute
+    await clock.passes(70)
+    assert (light.is_on, light.rgb_color, light.brightness) == (True, (255, 255, 255), 255)
+
+    await call(hass, "light.turn_off")
+    await clock.passes(1)
+    await call(hass, "light.turn_on", effect="Sunrise")  # the next morning
+    await clock.passes(1)
+
+    assert not light.is_on
+    assert attribute(hass, "speed") == 1
+    await clock.passes(70)
+    assert (light.is_on, light.rgb_color, light.brightness) == (True, (255, 255, 255), 255)
+
+
+async def test_a_slow_transition_starts_from_what_the_strip_showed(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    light = FakeLight("a", clock)
+    await add_strip(hass, light)
+    await call(hass, "light.turn_on", effect="Rainbow", brightness=255)
+    await clock.passes(3)
+    shown = light.rgb_color
+
+    await call(hass, "fauxled.set_effect", effect="Slow Transition")
+    await call(hass, "fauxled.set_speed", speed=1)  # a minute
+    await call(hass, "fauxled.set_palette", palette="Sunset")
+    await clock.passes(1)
+
+    assert light.rgb_color == pytest.approx(shown, abs=8)
+    await clock.passes(60)
+    assert (light.rgb_color, light.brightness) == ((255, 0, 0), 181)  # where the palette starts
+
+
 async def test_a_scene_brings_back_the_effect_the_brightness_and_the_colour(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:

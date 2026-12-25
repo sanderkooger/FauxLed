@@ -11,7 +11,7 @@ from dataclasses import dataclass, fields, replace
 from typing import Any
 
 from fauxled.color import BLACK, RGB, crossfade
-from fauxled.effect import EffectSpec, Settings, defaults, render
+from fauxled.effect import EffectSpec, Settings, defaults, is_color, render
 from fauxled.effects import EFFECTS
 from fauxled.palette import Wrap
 
@@ -80,6 +80,9 @@ class Strip:
         # Time is added up tick by tick, already scaled, so a change of speed never makes it jump.
         self._effect_ms = 0.0
         self._strip_ms = 0.0
+        # All that is kept of the past: the frame shown when the look was last changed (ADR 0004).
+        self._before = (BLACK,) * len(self.fixtures)
+        self._changed_ms = 0.0  # the strip time of that moment
 
         self._last_tick: float | None = None
         self._fade_left_ms = 0.0
@@ -101,6 +104,10 @@ class Strip:
         spec = _find(code)
         self._change(spec, replace(self._settings, **defaults(spec.meta)), effect_ms=0.0)
 
+    def restart(self) -> None:
+        """Start the active effect from its beginning again, with its settings as they are."""
+        self._change(self._spec, self._settings, effect_ms=0.0)
+
     @property
     def settings(self) -> Settings:
         """The controls of the active effect; assign a changed copy to change them."""
@@ -108,7 +115,8 @@ class Strip:
 
     @settings.setter
     def settings(self, settings: Settings) -> None:
-        self._change(self._spec, settings, self._effect_ms)
+        if settings != self._settings:
+            self._change(self._spec, settings, self._effect_ms)
 
     @property
     def master_speed(self) -> float:
@@ -121,9 +129,12 @@ class Strip:
 
     def _change(self, spec: EffectSpec, settings: Settings, effect_ms: float) -> None:
         """Take over a new look, and fade over to it if it differs from the old one right now."""
-        before = self._draw()
+        old = self._draw()
+        if self._shown or self._strip_ms:  # else the strip is new, and all its lights are dark
+            self._before = self._shown or old
+        self._changed_ms = self._strip_ms
         self._spec, self._settings, self._effect_ms = spec, settings, effect_ms
-        if self._draw() != before:
+        if self._draw() != old:
             self._fade_left_ms = self.crossfade_ms
 
     # --- frames -----------------------------------------------------------------------------------
@@ -164,6 +175,8 @@ class Strip:
             strip_t=self._strip_ms,
             seed=self._seed,
             wrap=self._wrap,
+            before=self._before,
+            since=self._strip_ms - self._changed_ms,
         )
 
     def _target(self, fixture: str, color: RGB) -> Target:
@@ -199,6 +212,8 @@ class Strip:
             "seed": self._seed,
             "effect_ms": self._effect_ms,
             "strip_ms": self._strip_ms,
+            "before": [list(color) for color in self._before],
+            "changed_ms": self._changed_ms,
         }
 
     def restore(self, state: Mapping[str, Any]) -> None:
@@ -213,12 +228,15 @@ class Strip:
         master_speed = _number("master_speed", state.get("master_speed", 1.0), MIN_SPEED, MAX_SPEED)
         effect_ms = _number("effect_ms", state.get("effect_ms", 0.0), 0)
         strip_ms = _number("strip_ms", state.get("strip_ms", 0.0), 0)
+        before = _frame("before", state.get("before", []), len(self.fixtures))
+        changed_ms = _number("changed_ms", state.get("changed_ms", 0.0), 0, strip_ms)
         seed = state.get("seed", 0)
         if not isinstance(seed, int):
             raise ValueError("seed must be a whole number")
 
         self._spec, self._settings, self._master_speed = spec, settings, master_speed
         self._effect_ms, self._strip_ms, self._seed = effect_ms, strip_ms, seed
+        self._before, self._changed_ms = before, changed_ms
         self._fade_left_ms = self.crossfade_ms
         self._sent.clear()
 
@@ -234,6 +252,14 @@ def _number(name: str, value: object, low: float, high: float = MAX_FLOAT) -> fl
         limits = f"at least {low}" if high == MAX_FLOAT else f"from {low} to {high}"
         raise ValueError(f"{name} must be a number, {limits}")
     return value
+
+
+def _frame(name: str, value: object, length: int) -> tuple[RGB, ...]:
+    """Return a saved frame, cut or filled up with dark lights to fit a strip of this length."""
+    colors = tuple(map(_setting, value)) if isinstance(value, list | tuple) else ()
+    if not isinstance(value, list | tuple) or not all(map(is_color, colors)):
+        raise ValueError(f"{name} must be a list of RGB colours with channels from 0 to 255")
+    return (*colors, *(BLACK,) * length)[:length]
 
 
 def _setting(value: Any) -> Any:

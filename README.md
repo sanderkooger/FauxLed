@@ -6,14 +6,15 @@ FauxLed is a Home Assistant custom integration that makes a group of ordinary sm
 one [WLED](https://github.com/wled/WLED) 1-D LED strip. Each bulb is one pixel: pick the lights, put
 them in order, and run WLED's 1-D effects and palettes across them under the names WLED uses.
 
-![Seventy effects on a strip of eight bulbs, 12 seconds from top to bottom](docs/images/gallery.png)
+![Ninety effects on a strip of eight bulbs, 12 seconds from top to bottom](docs/images/gallery.png)
 
-Each column is a bulb, and time runs from top to bottom: 12 seconds on a strip of 8 bulbs.
+Each column is a bulb, and time runs from top to bottom: 12 seconds on a strip of 8 bulbs. Sunrise
+is still dark then, because it takes an hour.
 
 ## Status: Phase 3 — more effects
 
 - Any mix of lights that can be dimmed becomes a strip, in Home Assistant's user interface.
-- 70 of WLED's 164 strip effects and all 73 palettes work, with WLED's defaults.
+- 90 of WLED's 165 strip effects and all 73 palettes work, with WLED's defaults.
   [The list of all effects](docs/parity.md) says which ones are still to come, and which are not.
 - Services change effect, palette, speed and intensity. A self-test shows whether the lights keep
   up.
@@ -100,6 +101,7 @@ A `.gif` plays in real time. A `.png` shows the whole run at once, as above.
 - [ADR 0001](docs/adr/0001-engine-design-and-language.md): the design of the engine, with benchmarks
 - [ADR 0002](docs/adr/0002-shipping-the-core.md): how the core gets into Home Assistant
 - [ADR 0003](docs/adr/0003-driving-real-lights.md): how lights are driven, and what that costs
+- [ADR 0004](docs/adr/0004-what-an-effect-knows-of-the-past.md): what an effect knows of the past
 - [tools/PARSE_NOTES.md](tools/PARSE_NOTES.md): how the lists of effects and palettes in
   [`data/`](src/fauxled/data) were derived from WLED
 

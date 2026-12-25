@@ -72,7 +72,8 @@ target. They change what it shows, but never switch it on or off.
 | `fauxled.self_test` | | Tests the strip, [see below](#self-test) |
 
 Capitals do not matter in the names of effects and palettes. An effect may bring its own settings
-when it is chosen, so set speed, intensity and palette after it.
+when it is chosen, so set speed, intensity and palette after it. In Sunrise and Slow Transition, the
+speed is [a number of minutes](#light-that-changes-for-minutes).
 
 An evening light, as a complete automation:
 
@@ -106,10 +107,71 @@ Half speed for whatever is playing, for example in a script:
     master_speed: 0.5
 ```
 
+### Light that changes for minutes
+
+**Sunrise** begins when you choose it, and again when you switch the strip on with it. The speed
+says what the sun does:
+
+| Speed | What the sun does |
+|---|---|
+| 0 | It stands still, in full daylight. |
+| 1–60 | It rises in so many minutes, and stays up. 60 comes with the effect. |
+| 61–120 | It sets in 1 to 60 minutes, and stays away. |
+| 121–255 | It goes up and down all the time, every 26 to 6 seconds. |
+
+A wake-up light that takes half an hour:
+
+```yaml
+alias: Wake up with the sun
+triggers:
+  - trigger: time
+    at: "06:30:00"
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: light.shelf
+    data:
+      effect: Sunrise
+      brightness_pct: 100
+  - action: fauxled.set_speed
+    target:
+      entity_id: light.shelf
+    data:
+      speed: 30
+```
+
+Switch the strip off some time before the next morning. If Sunrise is still running then, it goes on
+instead of beginning again. If you change the minutes on the way, the sun fades over to where it
+would stand by then.
+
+**Slow Transition** turns whatever the strip shows into another colour or palette, in up to 255
+minutes. The speed is how many. The effect comes with 0, which means at once, so set the minutes
+right after it, and then the colour or the palette:
+
+```yaml
+- action: light.turn_on
+  target:
+    entity_id: light.shelf
+  data:
+    effect: Slow Transition
+- action: fauxled.set_speed
+  target:
+    entity_id: light.shelf
+  data:
+    speed: 45
+- action: fauxled.set_palette
+  target:
+    entity_id: light.shelf
+  data:
+    palette: Sunset
+```
+
+Every other colour or palette that you set later takes as long.
+
 ## Self-test
 
-The self-test plays every effect for two seconds, almost two and a half minutes in all, and then
-goes on with what the strip was doing. Switching the strip on or off stops it.
+The self-test plays every effect for two seconds, three minutes in all, and then goes on with what
+the strip was doing. Switching the strip on or off stops it.
 
 ```yaml
 - action: fauxled.self_test
@@ -158,11 +220,12 @@ changes only when you change it.
 
 ## Flashing
 
-**Blink, Blink Rainbow, Bpm, Chase Flash, Chase Flash Rnd, Heartbeat, Lightning, Sparkle Dark,
-Sparkle+, Strobe, Strobe Mega and Strobe Rainbow flash**, on the whole strip or a part of it. In
-other effects, such as Dissolve, Fairy, Fireworks, Rain, Sparkle and Twinkle, single lights come and
-go. Where something runs along the strip, as in Chase 2, Running and Theater, each light goes on and
-off when it passes.
+**Blink, Blink Rainbow, Bpm, Chase Flash, Chase Flash Rnd, Heartbeat, Lightning, Morse Code,
+Sparkle Dark, Sparkle+, Strobe, Strobe Mega and Strobe Rainbow flash**, on the whole strip or a part
+of it. In PacMan, power dots and frightened ghosts blink, and TV Simulator changes the whole strip
+at once, like a television. In other effects, such as Dissolve, Fairy, Fireworks, Phased, Rain,
+Sparkle, Twinkle and Wavesins, single lights come and go. Where something runs along the strip, as
+in Chase 2, Running, Sine and Theater, each light goes on and off when it passes.
 
 More than three flashes a second **may trigger seizures in people with photosensitive epilepsy**. At
 its default speed, with its default palette or a plain colour, no effect goes that far. These things
@@ -170,20 +233,25 @@ can change that:
 
 - **More speed.** Bpm passes the limit from a speed of about 80, and Tetrix from about 95. Depending
   on the intensity, Chase 2, Chase Flash, Chase Flash Rnd, Fire Flicker and Rain do from about 130,
-  and others, such as Heartbeat, Oscillate, Running and Theater, from about 150. With the master
-  speed turned up as well, most effects do.
+  Phased from about 140, and others, such as Heartbeat, Oscillate, Phased Noise, Running and
+  Theater, from about 150. PacMan comes with a speed of 192, and on a few lights any more is too
+  much. With the master speed turned up as well, most effects pass the limit.
 - **A palette with many light and dark bands**, such as Rainbow Bands, April Night, Autumn or
-  Tiamat. With one of these, Chase Rainbow, Colorloop, Colorwaves, Fill Noise, Noise 1, Noise 2,
-  Rainbow and Rainbow Runner can pass the limit at their default speed. In Noise 2, a quarter of all
-  palettes does it.
+  Tiamat. With one of these, Chase Rainbow, Colorloop, Colorwaves, Fill Noise, Flow, Noise 1, Noise
+  2, Noise Pal, PacMan, Rainbow, Rainbow Runner and Washing Machine can pass the limit at their
+  default speed. In Noise 2, a quarter of all palettes does it, and in Washing Machine one in six,
+  with up to nine flashes a second.
 - **Chance**, in Rain. At its highest intensity, drops follow each other so closely every few
   minutes.
+- **Two settings with white or yellow** make the whole strip pulse slightly, three to four times a
+  second: Saw with an intensity of about 64, and Two Dots on exactly six lights with an intensity
+  above 240.
 
 FauxLed warns, but does not stop you. In the self-test, no effect passes the limit.
 
 ## Limitations
 
-- 70 of WLED's 164 strip effects are built. [The list of all effects](parity.md) has the others.
+- 90 of WLED's 165 strip effects are built. [The list of all effects](parity.md) has the others.
 - WLED's second and third colour, and the extra sliders and checkboxes of some effects, keep their
   defaults. No service changes them yet.
 - A scene brings back the effect, the brightness and the first colour. Speeds, intensity and palette

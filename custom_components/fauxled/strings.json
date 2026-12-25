@@ -120,7 +120,7 @@
       "fields": {
         "speed": {
           "name": "Effect speed",
-          "description": "The speed slider of the effect, as in WLED. 128 is normal, and every 64 steps up double the speed. Choosing an effect can reset it."
+          "description": "The speed slider of the effect, as in WLED. 128 is normal, and every 64 steps up double the speed. In Sunrise and Slow Transition it is a number of minutes. Choosing an effect can reset it."
         },
         "master_speed": {
           "name": "Master speed",

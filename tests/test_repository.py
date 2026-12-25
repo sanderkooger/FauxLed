@@ -20,7 +20,7 @@ ROOT = Path(__file__).parents[1]
 PACKAGE = ROOT / "src" / "fauxled"
 INTEGRATION = ROOT / "custom_components" / "fauxled"
 GATES = ("ruff check", "ruff format --check", "mypy src custom_components", "pytest -q")
-EFFECT_COUNT = f"{len(EFFECTS)} of WLED's 164"
+EFFECT_COUNT = f"{len(EFFECTS)} of WLED's 165"
 DOCUMENTS = {
     "README.md": (
         "Phase 3",
@@ -62,12 +62,14 @@ DOCUMENTS = {
         "second batch",
         "third batch",
         "fourth batch",
+        "last 20",
     ),
     "docs/architecture.md": (EFFECT_COUNT, "custom_components/fauxled", "monotonic", "R2"),
     "docs/guide.md": (EFFECT_COUNT, "Lights that work", "Calibrat", "recorder", "flash", "Remove"),
     "docs/adr/0001-engine-design-and-language.md": ("pure Python", "K5", "seam", "ms per frame"),
     "docs/adr/0002-shipping-the-core.md": ("fauxled.zip", "PyPI", "HACS", "pytest-homeassistant"),
     "docs/adr/0003-driving-real-lights.md": ("S5", "K5", "recorder", "three flashes", "Left open"),
+    "docs/adr/0004-what-an-effect-knows-of-the-past.md": ("ctx.before", "S9", "Left open"),
     "tools/PARSE_NOTES.md": ("219", "Flow Stripe", "Undetermined"),
 }
 

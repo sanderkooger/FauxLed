@@ -144,7 +144,8 @@ def _list(options: argparse.Namespace) -> None:
         print(json.dumps(listed, indent=2, ensure_ascii=False))
         return
 
-    strip = sorted((e for e in effects if e.dimension == 1), key=lambda entry: entry.name.lower())
+    # WLED's metadata leaves the dimension of Flow Stripe open. Its documentation says "strip".
+    strip = sorted((e for e in effects if e.dimension != 2), key=lambda entry: entry.name.lower())
     counts = Counter(entry.status for entry in parity.values())
     print(f"Effects: {len(EFFECTS)} of WLED's {len(strip)} strip effects work, marked *")
     print(

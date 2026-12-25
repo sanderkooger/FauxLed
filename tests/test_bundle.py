@@ -123,9 +123,9 @@ def test_a_tag_that_does_not_match_the_version_is_refused(
 
 
 def test_versions_that_differ_are_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(fauxled, "__version__", "0.0.1")
+    monkeypatch.setattr(fauxled, "__version__", "9.9.9")
 
-    with pytest.raises(BundleError, match=r"0\.0\.1"):
+    with pytest.raises(BundleError, match=r"9\.9\.9"):
         build(tmp_path / "fauxled.zip")
 
 

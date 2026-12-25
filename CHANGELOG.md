@@ -10,6 +10,8 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+## 0.1.0 — 25 December 2026
+
 ### Added
 
 - **The self-test can play only some effects, and for longer**, with its new fields `effects` and

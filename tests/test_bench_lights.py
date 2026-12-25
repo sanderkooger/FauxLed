@@ -47,10 +47,14 @@ DOCUMENT = f"# Benchmarks\n\nWhat they mean.\n\n{START}\n\n{END}\n\nAfter.\n"
 
 
 def cells(
-    type_: str = "Bulb A", bulbs: int = 5, by: str = "hue", fps: str = "1.5 fps"
+    type_: str = "Bulb A",
+    bulbs: int = 5,
+    by: str = "hue",
+    fps: str = "1.5 fps",
+    mode: str = "Readback",
 ) -> list[str]:
-    rest = ["x"] * (len(COLUMNS) - 4)
-    return [type_, by, str(bulbs), fps, *rest]
+    rest = ["x"] * (len(COLUMNS) - 5)
+    return [type_, by, str(bulbs), mode, fps, *rest]
 
 
 def rows(document: str) -> list[str]:
@@ -62,7 +66,7 @@ def test_the_table_has_the_columns_that_were_asked_for() -> None:
     document = updated(DOCUMENT, cells())
 
     header, line = [line for line in document.splitlines() if line.startswith("|")][:2]
-    assert header.startswith("| Bulb type | Connected by | Bulbs | Framerate |")
+    assert header.startswith("| Bulb type | Connected by | Bulbs | Delivery mode | Framerate |")
     assert {"Latency", "Effect", "Duration", "FauxLed", "Date"} <= set(COLUMNS)
     assert line == "|" + "---|" * len(COLUMNS)
     assert document.startswith(f"# Benchmarks\n\nWhat they mean.\n\n{START}\n\n| Bulb type")
@@ -97,6 +101,20 @@ def test_other_lights_get_rows_of_their_own_in_a_fixed_order() -> None:
     ]
 
 
+def test_the_same_lights_have_a_row_for_each_mode() -> None:
+    document = updated(DOCUMENT, cells(fps="10.0 fps", mode="Send only"))
+    document = updated(document, cells(bulbs=6))
+    document = updated(document, cells(fps="1.5 fps"))
+
+    again = updated(document, cells(fps="1.7 fps"))
+
+    assert [tuple(re.split(r" ?\| ?", line)[3:6]) for line in rows(again)] == [
+        ("5", "Readback", "1.7 fps"),
+        ("5", "Send only", "10.0 fps"),
+        ("6", "Readback", "1.5 fps"),
+    ]
+
+
 def test_a_new_row_leaves_the_others_as_they_are() -> None:
     document = updated(updated(DOCUMENT, cells("Bulb A")), cells("Bulb C"))
 
@@ -119,6 +137,8 @@ def test_the_document_says_what_the_script_does() -> None:
     assert document.count(START) == document.count(END) == 1
     assert f"| {' | '.join(COLUMNS)} |" in document
     assert f"The strip shows {EFFECT} for {SECONDS} seconds" in document
+    for mode in bench_lights.MODES.values():
+        assert f"**{mode.name}**" in document
     _, _, meanings = document.partition("## The columns")
     explained = re.findall(r"^\| ([^|]+) \|", meanings, re.MULTILINE)
     assert [name for cell in explained for name in cell.split(", ")] == ["Column", *COLUMNS]
@@ -144,25 +164,35 @@ def test_the_type_is_what_home_assistant_calls_the_bulbs(
     assert bulb_type(lights) == expected
 
 
-def test_the_framerate_is_what_the_bulbs_answered_in_a_second() -> None:
+@pytest.mark.parametrize(
+    ("mode", "name", "counted"),
+    [("readback", "Readback", "answered"), ("send_only", "Send only", "accepted")],
+)
+def test_the_framerate_is_what_the_bulbs_answered_or_home_assistant_accepted_in_a_second(
+    mode: str, name: str, counted: str
+) -> None:
     counts = [(90, 10, 0, 500, 550), (60, 0, 0, 540, 700)]
     report = {
         "seconds": 60.0,
+        "delivery_mode": mode,
         "lights": [
             {
-                "answered": answered,
-                "sent": answered,
+                # Without an answer, there is no number of answers. With one, it is what counts.
+                "accepted": 999,
+                "answered": None,
+                counted: commands,
+                "sent": commands,
                 "skipped": skipped + failed,
                 "dropped": dropped,
                 "latency_ms": ms,
             }
-            for answered, skipped, failed, dropped, ms in counts
+            for commands, skipped, failed, dropped, ms in counts
         ],
     }
 
     cells = dict(zip(COLUMNS, row("Bulb", "hue", report, "0.0.1+abc", "2026.12.3"), strict=True))
 
-    assert cells["Bulbs"] == "2"
+    assert (cells["Bulbs"], cells["Delivery mode"]) == ("2", name)
     assert cells["Framerate"] == "1.2 fps"  # (90 + 60) / 60 s / 2 bulbs = 1.25, rounded to even
     assert cells["Slowest bulb"] == "1.0 fps"
     assert cells["Latency"] == "625 ms"
@@ -411,8 +441,12 @@ class OneLight(HomeAssistant):
         if path == "services/scene/apply":
             assert data["entities"]["light.a"] == WARM
             self.light = self.later
-        rate = {"state": "4.0", "max": 10}
-        lots = {"light.a": self.light, "light.shelf": {"state": "off"}, "number.rate": rate}
+        lots = {
+            "light.a": self.light,
+            "light.shelf": {"state": "off"},
+            "number.rate": {"state": "4.0", "max": 10},
+            "select.mode": {"state": "readback"},
+        }
         return [{"entity_id": name, "attributes": has, **has} for name, has in lots.items()]
 
 
@@ -432,9 +466,9 @@ class OneLight(HomeAssistant):
 def test_the_lights_are_only_as_they_were_if_they_look_the_same(
     capsys: pytest.CaptureFixture[str], change: dict[str, Any], same: bool
 ) -> None:
-    strip = bench_lights.Strip("light.shelf", ["light.a"], "number.rate")
+    strip = bench_lights.Strip("light.shelf", ["light.a"], "number.rate", "select.mode")
 
-    with bench_lights.left_as_found(OneLight({**WARM, **change}), strip, {}):
+    with bench_lights.left_as_found(OneLight({**WARM, **change}), strip, {}, "send_only"):
         pass
 
     printed = capsys.readouterr()

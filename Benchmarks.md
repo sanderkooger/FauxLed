@@ -6,9 +6,9 @@ How many frames a second FauxLed reaches on real bulbs, measured by the people w
 
 <!-- tools/bench_lights.py writes the table from here -->
 
-| Bulb type | Connected by | Bulbs | Framerate | Slowest bulb | Latency | Tick rate | Effect | Duration | FauxLed | Home Assistant | Date |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| IKEA of Sweden KAJPLATS GU10 CWS 470lm | matter | 5 | 1.6 fps | 1.4 fps | 531 ms | 10.0 fps | Rainbow | 60 s | 0.0.1+90ccfb8 | 2026.12.3 | 2026-12-25 |
+| Bulb type | Connected by | Bulbs | Delivery mode | Framerate | Slowest bulb | Latency | Tick rate | Effect | Duration | FauxLed | Home Assistant | Date |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| IKEA of Sweden KAJPLATS GU10 CWS 470lm | matter | 5 | Readback | 1.6 fps | 1.4 fps | 531 ms | 10.0 fps | Rainbow | 60 s | 0.0.1+90ccfb8 | 2026.12.3 | 2026-12-25 |
 
 <!-- to here -->
 
@@ -16,7 +16,7 @@ How many frames a second FauxLed reaches on real bulbs, measured by the people w
 
 **The framerate is how many commands a bulb answers in a second, as the mean of all bulbs of the
 strip.** It is a number for each bulb, not for the strip: five bulbs at 2 fps answer ten commands a
-second together.
+second together. In the delivery mode Send only, it is [something else](#what-it-is-in-send-only).
 
 ```text
 framerate = commands that all bulbs answered ÷ seconds ÷ number of bulbs
@@ -40,6 +40,28 @@ It says how fast the bulbs take commands, not how smooth the light looks. A bulb
 so from one frame to the next, so 2 fps are no steps. And an answer only says that a bulb has the
 command, not when its light has changed.
 
+## What it is in Send only
+
+A strip has two [delivery modes](docs/guide.md#delivery-mode), and each row says which one was on.
+In **Readback**, a bulb gets its next command once it has answered the last one, and everything is
+as described above. In **Send only**, nobody waits for that. If you run the script with
+`--delivery-mode send_only`, a command counts as soon as Home Assistant has accepted it. Then three
+columns mean something else:
+
+| Column | In Readback | In Send only |
+|---|---|---|
+| Framerate, Slowest bulb | commands that a bulb answered in a second | commands for a bulb that Home Assistant accepted in a second |
+| Latency | how long a bulb took to answer | how long Home Assistant took to accept a command |
+
+- **A row in Send only does not say how fast the bulbs are.** They may carry out a command later, or
+  never, and no number here shows that. So 10 fps in Send only are not better than 2 fps in
+  Readback.
+- **Two rows for the same bulbs say where the time goes.** If Send only has more frames, Home
+  Assistant only hands the commands over, and Readback waits for what the bulbs report. If both are
+  equally slow, Home Assistant itself waits for an answer to each command, and Send only cannot
+  change that. [ADR 0011](docs/adr/0011-readback-or-send-only.md#what-home-assistant-waits-for) says
+  which integrations do so. Matter, Hue and ZHA are among them.
+
 ## The columns
 
 | Column | Meaning |
@@ -47,18 +69,19 @@ command, not when its light has changed.
 | Bulb type | Maker and model, as Home Assistant has them. If there are several, the number of each is in brackets. |
 | Connected by | The integration that Home Assistant reaches the bulbs with. The same bulb can be much faster with another one. |
 | Bulbs | How many bulbs the strip has. They share a network, so more of them can be slower. |
+| Delivery mode | What the strip waited for, and so [what the next three columns count](#what-it-is-in-send-only) |
 | Framerate | See above |
 | Slowest bulb | The framerate of the slowest one |
-| Latency | How long a bulb usually takes to answer: the median of its last 50 commands, and of these the median of all bulbs |
+| Latency | How long a bulb usually takes to answer: the median of its last 50 commands, and of these the median of all bulbs. In Send only, how long Home Assistant takes. |
 | Tick rate | How many frames a second the strip has drawn. Well below 10, the computer was too slow, and not the bulbs. |
 | Effect, Duration | What the strip showed, and for how long |
 | FauxLed | The version, and after the plus sign a fingerprint of its code. `uv run python tools/bench_lights.py --version` shows that of a checkout. |
 | Home Assistant | Its version |
 | Date | The day of the measurement |
 
-There is one row for each combination of bulb type, connection and number of bulbs. A new run
-replaces it, so the table shows the latest result and not the best one.
+There is one row for each combination of bulb type, connection, number of bulbs and delivery mode. A
+new run replaces it, so the table shows the latest result and not the best one.
 
-A row is only written if every effect of the self-test passed, every command of the benchmark was
-carried out, and Home Assistant hears back from the bulbs. If it only assumes what they show, nobody
-knows how many frames arrived.
+A row is only written if every effect of the self-test passed and Home Assistant refused no command
+of the benchmark. In Readback, it also has to hear back from the bulbs. If it only assumes what they
+show, nobody knows how many frames arrived.

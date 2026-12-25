@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 
 from fakes import SELF_TEST, FakeLight, FakeTime, add_strip
+from harness import async_capture_events
 
 ROOT = Path(__file__).parents[2]
 ATTRIBUTES = {"effect", "color_temp_kelvin", "palette", "speed", "master_speed", "intensity"}
@@ -41,6 +42,7 @@ async def test_the_example_works(
     if isinstance(example, list):
         example = {"alias": "The actions by themselves", "triggers": [], "actions": example}
     await add_strip(hass, FakeLight("a", clock), FakeLight("b", clock, modes=("color_temp",)))
+    changes = async_capture_events(hass, "state_changed")
 
     assert await async_setup_component(hass, "automation", {"automation": example})
     (automation,) = hass.states.async_all("automation")
@@ -57,6 +59,10 @@ async def test_the_example_works(
     asked: dict[str, Any] = {}
     for action in example["actions"]:
         asked |= action.get("data", {})
+        if action["action"] == "select.select_option":
+            chosen = (action["target"]["entity_id"], action["data"]["option"])
+            states = [(e.data["entity_id"], e.data["new_state"].state) for e in changes]
+            assert chosen in states
     shown = hass.states.get("light.shelf").attributes
     checked = asked.keys() & ATTRIBUTES
     assert {key: shown[key] for key in checked} == {key: asked[key] for key in checked}

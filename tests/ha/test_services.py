@@ -313,6 +313,27 @@ async def test_what_the_strip_did_before_is_not_a_part_of_the_self_test(
     assert counted["answered"] == counted["sent"]
 
 
+@pytest.mark.parametrize("on", [True, False])
+async def test_a_late_report_from_before_is_not_an_answer_in_the_self_test(
+    hass: HomeAssistant, clock: FakeTime, on: bool
+) -> None:
+    light = FakeLight("a", clock, reports_after=0.35)
+    await add_strip(hass, light)
+    if on:
+        await call(hass, "light.turn_on", effect="Rainbow")
+        await clock.passes(2)
+
+    # When the second one begins, the light has yet to report how the first one ended.
+    for _ in range(2):
+        testing = begin_self_test(hass, effects=["Rainbow"], duration=10)
+        while not testing.done():
+            await clock.passes(0.1)
+
+        (counted,) = (await testing)["light.shelf"]["lights"]
+        assert (counted["latency_ms"], counted["max_latency_ms"]) == (350, 350)
+        assert counted["sent"] == pytest.approx(25, abs=1)
+
+
 async def test_the_self_test_names_the_effects_that_a_light_failed(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:

@@ -2,6 +2,9 @@
 
 A light gets one command at a time. It is busy until it has answered, and what the strip wants to
 tell it in the meantime is dropped, never queued (S6). docs/adr/0003 explains the choices.
+
+In the mode Send only, nobody waits for the light: it is busy until Home Assistant has accepted the
+command. Such a command never counts as answered. docs/adr/0011 says what that is good for.
 """
 
 import asyncio
@@ -26,7 +29,7 @@ _LOGGER = logging.getLogger(__name__)
 SOFT = 0.75  # how long a light takes to join in, and WLED's default for every change that shows
 CALL_TIMEOUT = 10  # after which a command counts as failed
 # A command that returns faster than this was only handed over. The light has answered once its new
-# state arrives, or is given up on after _PATIENCE.
+# state arrives, or is given up on after _PATIENCE. In Send only, that does not matter.
 _AT_ONCE = 0.01
 _PATIENCE = 1.0
 _LONGEST_PAUSE = 30  # between two attempts to reach a light that keeps failing
@@ -55,18 +58,25 @@ class Fixture:
         entry: ConfigEntry[Any],
         entity_id: str,
         calibration: Calibration,
+        *,
+        send_only: bool,
     ) -> None:
         """Start without knowing anything about the light."""
         self.entity_id = entity_id
         self.calibration = calibration
         self.capabilities: Capabilities | None = None
-        self.sent = self.answered = self.skipped = self.dropped = self.failed = 0
+        self.sent = self.skipped = self.dropped = self.failed = 0
+        self.accepted = 0  # by Home Assistant, which did not report an error
+        self.answered = 0  # by the light, if somebody waited for that
         self.last_error: str | None = None
-        self.latency: float | None = None  # the usual time to answer: the median of the last ones
+        # The usual time that a command takes, which is the median of the last ones: until the light
+        # answers or, in Send only, until Home Assistant has accepted it.
+        self.latency: float | None = None
         self.latencies: deque[float] = deque(maxlen=50)
 
         self._hass = hass
         self._entry = entry
+        self._send_only = send_only
         self._adapter: Adapter | None = None
         self._available = False
         self._abilities: tuple[Any, ...] | None = None  # the attributes that say what it can do
@@ -94,6 +104,11 @@ class Fixture:
     def clipped(self) -> bool:
         """Whether the light was asked for a colour it cannot show (C3)."""
         return self._adapter is not None and self._adapter.clipped
+
+    @property
+    def quiet_at(self) -> float:
+        """When the light has had its time to report what it was told last."""
+        return self._sent_at + _PATIENCE
 
     @callback
     def observe(self, state: State | None) -> bool:
@@ -125,6 +140,22 @@ class Fixture:
         self._confirmed = True
         if self._waiting:
             self._answered()
+
+    @callback
+    def change_mode(self, *, send_only: bool) -> None:
+        """Wait for the light or not, from the next command on; what is under way stays as it is.
+
+        The light joins in again: its pace is unknown, and so is what became of commands that nobody
+        has waited for.
+        """
+        self._send_only = send_only
+        self.latencies.clear()  # they say something else now
+        self.latency = None
+        if not send_only:
+            # The light may still report what it was told before. That is not an answer to what it
+            # is told next, so it first gets the time to do so.
+            self._rests_until = max(self._rests_until, self.quiet_at)
+        self.join()
 
     # --- frames -----------------------------------------------------------------------------------
 
@@ -158,6 +189,8 @@ class Fixture:
         """Carry out what the frame has for the fixture, and count it."""
         if order is None or outcome is None:
             return
+        if isinstance(outcome, Command) and self._busy():
+            outcome = "dropped"  # the mode has changed while the frame was drawn
         if outcome == "skipped":
             self.skipped += 1
         elif outcome == "dropped":
@@ -214,10 +247,12 @@ class Fixture:
         self._rests_until = self._sent_at + rest
         self._confirmed = self._waiting = self._late = False
         self._command = self._entry.async_create_background_task(
-            self._hass, self._perform(command), f"{self._entry.title} to {self.entity_id}"
+            self._hass,
+            self._perform(command, self._send_only),
+            f"{self._entry.title} to {self.entity_id}",
         )
 
-    async def _perform(self, command: Command) -> None:
+    async def _perform(self, command: Command, send_only: bool) -> None:
         try:
             await self._hass.services.async_call(
                 LIGHT_DOMAIN,
@@ -236,17 +271,24 @@ class Fixture:
         if self._failures >= _WORTH_A_WARNING:
             _LOGGER.info("%s takes commands again", self.entity_id)
         self._failures = 0
-        if self._confirmed or monotonic() - self._sent_at >= _AT_ONCE:
+        self.accepted += 1
+        if send_only:
+            self._measure(send_only)
+        elif self._confirmed or monotonic() - self._sent_at >= _AT_ONCE:
             self._answered()
         else:
             self._waiting = True
 
     def _answered(self) -> None:
-        """Measure the latency."""
         self._waiting = False
         self.answered += 1
-        self.latencies.append(monotonic() - self._sent_at)
-        self.latency = median(self.latencies)
+        self._measure(send_only=False)
+
+    def _measure(self, send_only: bool) -> None:
+        """Note how long the command took, unless the mode has changed since it was sent."""
+        if send_only == self._send_only:
+            self.latencies.append(monotonic() - self._sent_at)
+            self.latency = median(self.latencies)
 
     def _failed(self, err: Exception) -> None:
         self.failed += 1

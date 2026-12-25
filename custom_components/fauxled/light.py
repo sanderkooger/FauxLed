@@ -145,6 +145,7 @@ class StripLight(LightEntity, RestoreEntity):
             "controls": shown,
             "playlist": playlist and list(map(_as_asked_for, playlist["entries"])),
             "playlist_entry": playlist and playlist["entry"] % len(playlist["entries"]) + 1,
+            "delivery_mode": runtime.delivery_mode,
             "palette_list": PALETTE_NAMES,
         }
 

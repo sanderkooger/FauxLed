@@ -26,7 +26,7 @@ open.
 | `…/fixture.py` | `Fixture`: pace, latency and failures of one light |
 | `…/adapters.py` | `Adapter`: turns a colour, or plain white light, into a command for one light |
 | `…/light.py`, `services.py` | The strip as a light, and the services that act on it |
-| `…/number.py`, `select.py`, `sensor.py` | The sliders, the list of palettes and the sensors; `entity.py` has what they share |
+| `…/number.py`, `select.py`, `sensor.py` | The sliders, the lists of palettes and delivery modes, and the sensors; `entity.py` has what they share |
 | `…/config_flow.py`, `diagnostics.py`, `self_test.py` | Setting up, the file for bug reports, the self-test |
 | `…/strings.json`, `translations/en.json` | All texts. The two files are the same. |
 | `hacs.json` | Tells HACS to install `fauxled.zip` from a release |

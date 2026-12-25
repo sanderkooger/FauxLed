@@ -43,9 +43,9 @@ import fauxled
 DOCUMENT = Path(__file__).parents[1] / "Benchmarks.md"
 START = "<!-- tools/bench_lights.py writes the table from here -->"
 END = "<!-- to here -->"
-# The first three say which lights a row is about. There is one row for each combination of them.
+# The first four say what a row is about. There is one row for each combination of them.
 COLUMNS = (
-    *("Bulb type", "Connected by", "Bulbs"),
+    *("Bulb type", "Connected by", "Bulbs", "Delivery mode"),
     *("Framerate", "Slowest bulb", "Latency", "Tick rate", "Effect", "Duration"),
     *("FauxLed", "Home Assistant", "Date"),
 )
@@ -88,6 +88,18 @@ BULBS = """[{% for light in lights %}{{ [
   device_attr(light, 'model'),
   config_entry_attr(config_entry_id(light) or '-', 'domain'),
 ] | to_json }}{{ '' if loop.last else ',' }}{% endfor %}]"""
+
+
+class Mode(NamedTuple):
+    """A delivery mode of the strip: what it is called, and which commands its framerate counts."""
+
+    name: str
+    counted: str  # as a self-test calls them
+
+
+# In Send only, nobody waits for the lights. So only Home Assistant says that it took a command.
+READBACK, SEND_ONLY = "readback", "send_only"
+MODES = {READBACK: Mode("Readback", "answered"), SEND_ONLY: Mode("Send only", "accepted")}
 
 
 class BenchError(Exception):
@@ -282,6 +294,7 @@ class Strip(NamedTuple):
     light: str
     fixtures: list[str]
     frame_rate: str
+    delivery_mode: str
 
 
 def find_strip(hass: HomeAssistant, wanted: str | None) -> Strip:
@@ -300,46 +313,47 @@ def find_strip(hass: HomeAssistant, wanted: str | None) -> Strip:
         known = {entity: states[entity]["attributes"] for entity in own if entity in states}
         fixtures = [name for has in known.values() for name in has.get("lights", ())]
         rates = [name for name, has in known.items() if has.get("unit_of_measurement") == "fps"]
+        modes = [name for name, has in known.items() if has.get("options") == [*MODES]]
         shown = {name: states[name]["state"] if name in states else GONE for name in fixtures}
-        ready = fixtures and rates and not {GONE, UNKNOWN} & {*shown.values()}
+        ready = fixtures and rates and modes and not {GONE, UNKNOWN} & {*shown.values()}
         if ready or monotonic() > end:
             break
         sleep(2)
-    if not fixtures or not rates:
-        raise BenchError(
-            f"the sensor 'Highest latency' or the slider 'Frame rate' of {light} is disabled"
-        )
+    needed = {"Highest latency": fixtures, "Frame rate": rates, "Delivery mode": modes}
+    if missing := [f"'{name}'" for name, found in needed.items() if not found]:
+        raise BenchError(f"{light} has no {' and no '.join(missing)}; is that entity disabled?")
     # Some lights say nothing until they get a command. They can be measured all the same.
     if lost := [name for name, state in shown.items() if state == GONE]:
         raise BenchError(f"{', '.join(lost)} cannot be reached")
-    return Strip(light, fixtures, rates[0])
+    return Strip(light, fixtures, rates[0], modes[0])
 
 
 @contextmanager
 def left_as_found(
-    hass: HomeAssistant, strip: Strip, found: Mapping[str, dict[str, Any]]
+    hass: HomeAssistant, strip: Strip, found: Mapping[str, dict[str, Any]], mode: str
 ) -> Iterator[None]:
-    """Give the strip its highest frame rate, and afterwards bring everything back.
+    """Give the strip its highest frame rate and this mode, and afterwards bring everything back.
 
     If there was a restart, `found` has the states from before it: a light may show something else
     since, or Home Assistant may not know what it shows.
     """
     known = {name: state for name, state in found.items() if state["state"] not in (GONE, UNKNOWN)}
     before = {**hass.states(), **known}
-    rate = before[strip.frame_rate]
-    hass.call("number.set_value", entity_id=strip.frame_rate, value=rate["attributes"]["max"])
+    rate, usual = before[strip.frame_rate], before[strip.delivery_mode]["state"]
     try:
+        hass.call("number.set_value", entity_id=strip.frame_rate, value=rate["attributes"]["max"])
+        hass.call("select.select_option", entity_id=strip.delivery_mode, option=mode)
         yield
     finally:
         looks = {name: _look(before[name]) for name in strip.fixtures}
         try:
             hass.call("number.set_value", entity_id=strip.frame_rate, value=float(rate["state"]))
-            # Switching the strip also ends a self-test that is still running.
-            if before[strip.light]["state"] == "on":
-                hass.call("light.turn_on", entity_id=strip.light)
-                wrong = []
-            else:
-                hass.call("light.turn_off", entity_id=strip.light)
+            # A self-test that is still running keeps its mode. Switching the strip ends it.
+            on: bool = before[strip.light]["state"] == "on"
+            hass.call(f"light.turn_{'on' if on else 'off'}", entity_id=strip.light)
+            hass.call("select.select_option", entity_id=strip.delivery_mode, option=usual)
+            wrong = []
+            if not on:
                 hass.call("scene.apply", entities=looks)
                 wrong = _changed(hass, looks)
         except BenchError as err:
@@ -404,13 +418,14 @@ def self_test(hass: HomeAssistant, strip: Strip, effects: Sequence[str], seconds
     size = max(int(20 / seconds), 1)  # so that there is some news every 20 seconds
     for some in batched(effects, size, strict=False):
         report = play(hass, strip, some, seconds)
+        nothing = f"no command was {MODES[report['delivery_mode']].counted}"
         passed = [name for name, good in report["effects"].items() if good]
         if passed:
             print(textwrap.fill(f"  passed: {', '.join(passed)}", 100, subsequent_indent=" " * 10))
         bad += [name for name, good in report["effects"].items() if not good]
         for light in report["lights"]:
             failed[light["entity_id"]] += len(light["failed_effects"])
-            why = "no answer" if light["reachable"] else "it cannot be reached"
+            why = nothing if light["reachable"] else "it cannot be reached"
             for name in light["failed_effects"]:
                 reason = light["last_error"] if light["failed"] else why
                 print(f"  FAILED: {name} on {light['entity_id']} ({reason})")
@@ -422,24 +437,37 @@ def self_test(hass: HomeAssistant, strip: Strip, effects: Sequence[str], seconds
 
 
 def benchmark(hass: HomeAssistant, strip: Strip) -> dict[str, Any]:
-    """Measure how many frames the lights can show, and say what was counted."""
+    """Measure how many frames the lights can show, and say what was counted.
+
+    In Send only, that is how many Home Assistant accepts for them, whatever the lights then show.
+    """
     states = hass.states()
-    if deaf := [name for name in strip.fixtures if states[name]["attributes"].get("assumed_state")]:
+    mode = states[strip.delivery_mode]["state"]
+    deaf = [name for name in strip.fixtures if states[name]["attributes"].get("assumed_state")]
+    if deaf and mode == READBACK:
         raise BenchError(
             f"Home Assistant never hears back from {', '.join(deaf)}, so nobody knows how many "
             "frames arrive, and there is nothing to measure"
         )
-    print(f"\nBenchmark: {EFFECT} for {SECONDS} seconds.")
+    print(f"\nBenchmark in the mode {MODES[mode].name}: {EFFECT} for {SECONDS} seconds.")
+    if mode == SEND_ONLY:
+        print("This counts the commands that Home Assistant accepts. The latency is how long that")
+        print("takes. Nobody checks what the lights do with them.")
     report = play(hass, strip, [EFFECT], SECONDS)
-    for light in report["lights"]:
-        rate = light["answered"] / report["seconds"]
-        names = ("sent", "answered", "skipped", "dropped", "failed")
+    for light, rate in zip(report["lights"], framerates(report), strict=True):
+        names = ("sent", MODES[mode].counted, "skipped", "dropped", "failed")
         counts = ", ".join(f"{light[name]} {name}" for name in names)
         print(f"  {light['entity_id']}: {rate:.2f} fps in {report['seconds']} s")
         print(f"    {counts}; latency {light['latency_ms']} ms, up to {light['max_latency_ms']} ms")
     if not report["passed"]:
         raise BenchError(f"a light did not cope with {EFFECT}, so there is nothing to write down")
     return report
+
+
+def framerates(report: Mapping[str, Any]) -> list[float]:
+    """Return the framerate of each light; Benchmarks.md says what that is in which mode."""
+    counted = MODES[report["delivery_mode"]].counted
+    return [light[counted] / report["seconds"] for light in report["lights"]]
 
 
 # --- Benchmarks.md --------------------------------------------------------------------------------
@@ -461,13 +489,13 @@ def bulb_type(bulbs: Sequence[tuple[str | None, str | None]]) -> str | None:
 
 def row(type_: str, by: str, report: Mapping[str, Any], version: str, home: str) -> list[str]:
     """Return the cells for a benchmark; Benchmarks.md defines them."""
-    lights, seconds = report["lights"], report["seconds"]
-    rates = [light["answered"] / seconds for light in lights]
+    lights, seconds, rates = report["lights"], report["seconds"], framerates(report)
     drawn = [light["sent"] + light["skipped"] + light["dropped"] for light in lights]
     return [
         type_,
         by,
         str(len(lights)),
+        MODES[report["delivery_mode"]].name,
         f"{mean(rates):.1f} fps",
         f"{min(rates):.1f} fps",
         f"{median(light['latency_ms'] for light in lights):.0f} ms",
@@ -481,7 +509,7 @@ def row(type_: str, by: str, report: Mapping[str, Any], version: str, home: str)
 
 
 def updated(document: str, new: Sequence[str]) -> str:
-    """Return the document with this row in its table, in the place of one about the same lights."""
+    """Return the document with this row in its table, in the place of one about the same thing."""
     before, start, rest = document.partition(START)
     table, end, after = rest.partition(END)
     if not start or not end:
@@ -489,8 +517,8 @@ def updated(document: str, new: Sequence[str]) -> str:
     lines = [line for line in table.splitlines() if line.startswith("|")][2:]
     rows = [[cell.strip() for cell in re.split(r"(?<!\\)\|", line)[1:-1]] for line in lines]
     cells = [cell.replace("|", r"\|") for cell in new]
-    rows = [cells, *(old for old in rows if old[:3] != cells[:3])]
-    rows.sort(key=lambda row: (row[0].casefold(), row[1], int(row[2])))
+    rows = [cells, *(old for old in rows if old[:4] != cells[:4])]
+    rows.sort(key=lambda row: (row[0].casefold(), row[1], int(row[2]), row[3]))
     lines = [f"| {' | '.join(cells)} |" for cells in (COLUMNS, *rows)]
     lines.insert(1, "|" + "---|" * len(COLUMNS))
     return f"{before}{START}\n\n{'\n'.join(lines)}\n\n{END}{after}"
@@ -542,6 +570,11 @@ def _options(arguments: Sequence[str] | None) -> argparse.Namespace:
     add("--effects", metavar="NAME", nargs="+", help="only these (default: all)")
     add("--seconds", type=float, default=2, help="for each effect, at least 1 (default: 2)")
     add("--bulb-type", metavar="NAME", help="for the table (default: what Home Assistant says)")
+    counts = (
+        "what the strip waits for, and the framerate counts: readback for commands that the lights "
+        "answer, send_only for those that Home Assistant accepts (default: %(default)s)"
+    )
+    add("--delivery-mode", choices=[*MODES], default=READBACK, help=counts)
     return parser.parse_args(arguments)
 
 
@@ -572,7 +605,7 @@ def _run(options: argparse.Namespace) -> None:
     by = ", ".join(sorted({integration or "unknown" for *_, integration in bulbs}))
     effects = _effects(hass, strip, options.effects)
 
-    with left_as_found(hass, strip, found):
+    with left_as_found(hass, strip, found, options.delivery_mode):
         self_test(hass, strip, effects, options.seconds)
         report = benchmark(hass, strip)
     cells = row(type_, by, report, version, hass.ask("config")["version"])

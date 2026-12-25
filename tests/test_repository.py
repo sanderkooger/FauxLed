@@ -24,6 +24,7 @@ PACKAGE = ROOT / "src" / "fauxled"
 INTEGRATION = ROOT / "custom_components" / "fauxled"
 GATES = ("ruff check", "ruff format --check", "mypy src custom_components", "pytest -q")
 EFFECT_COUNT = f"{len(EFFECTS)} of WLED's 165"
+ARCHITECTURE = "docs/architecture.md"
 DOCUMENTS = {
     "README.md": (
         "Phase 4",
@@ -75,9 +76,11 @@ DOCUMENTS = {
         "git pull --rebase",
     ),
     "Benchmarks.md": (
-        "| Bulb type | Connected by | Bulbs | Framerate |",
+        "| Bulb type | Connected by | Bulbs | Delivery mode | Framerate |",
         "commands that all bulbs answered ÷ seconds ÷ number of bulbs",
         "each bulb, not for the strip",
+        "--delivery-mode send_only",
+        "commands for a bulb that Home Assistant accepted in a second",
         "tools/bench_lights.py",
     ),
     "CHANGELOG.md": (
@@ -111,13 +114,15 @@ DOCUMENTS = {
         "last 14",
         "The particle systems",
     ),
-    "docs/architecture.md": (EFFECT_COUNT, "custom_components/fauxled", "monotonic", "R2"),
+    ARCHITECTURE: (EFFECT_COUNT, "custom_components/fauxled", "monotonic", "R2"),
     "docs/guide.md": (
         EFFECT_COUNT,
         "Lights that work",
         "Calibrat",
         "Playlists",
         "Frame rate",
+        "Delivery mode",
+        "nobody notices if a light falls behind",
         "recorder",
         "flash",
         "tools/bench_lights.py",
@@ -141,6 +146,15 @@ DOCUMENTS = {
         "Left open",
     ),
     "docs/adr/0010-colour-temperature.md": ("S4", "S5", "`color_temp`", "mireds", "Left open"),
+    "docs/adr/0011-readback-or-send-only.md": (
+        "S6",
+        "`select`",
+        "`accepted`",
+        "`answered`",
+        "Matter",
+        "fall behind",
+        "Left open",
+    ),
     "tools/PARSE_NOTES.md": ("219", "Flow Stripe", "Undetermined"),
 }
 
@@ -420,6 +434,16 @@ def test_a_service_that_can_make_a_strip_flash_says_so(service: str) -> None:
     services = json.loads(strings.read_text(encoding="utf-8"))["services"]
 
     assert "flash" in services[service]["description"]
+
+
+def test_every_decision_record_is_listed_and_checked() -> None:
+    records = {f"docs/adr/{path.name}" for path in (ROOT / "docs/adr").iterdir()}
+    readme, architecture = ((ROOT / name).read_text() for name in ("README.md", ARCHITECTURE))
+
+    assert records == {name for name in DOCUMENTS if name.startswith("docs/adr/")}
+    assert records == set(re.findall(r"^- \[ADR \d{4}\]\((.+?)\)", readme, re.MULTILINE))
+    introduction = architecture.partition("## ")[0]
+    assert records == {f"docs/{link}" for link in re.findall(r"\]\((adr/.+?)\)", introduction)}
 
 
 @pytest.mark.parametrize("name", DOCUMENTS)

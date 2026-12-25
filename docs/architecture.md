@@ -1,6 +1,6 @@
 # Architecture
 
-How FauxLed is built. The reasons and the measurements are in ten decision records:
+How FauxLed is built. The reasons and the measurements are in eleven decision records:
 [ADR 0001](adr/0001-engine-design-and-language.md) about the engine,
 [ADR 0002](adr/0002-shipping-the-core.md) about packaging,
 [ADR 0003](adr/0003-driving-real-lights.md) about driving lights,
@@ -9,8 +9,9 @@ How FauxLed is built. The reasons and the measurements are in ten decision recor
 [ADR 0006](adr/0006-wleds-controls-in-home-assistant.md) about WLED's controls in Home Assistant,
 [ADR 0007](adr/0007-playlists.md) about playlists,
 [ADR 0008](adr/0008-frame-rate-and-load.md) about the frame rate and what a strip costs,
-[ADR 0009](adr/0009-releases-from-commit-messages.md) about releases, and
-[ADR 0010](adr/0010-colour-temperature.md) about colour temperature and the order of the effects.
+[ADR 0009](adr/0009-releases-from-commit-messages.md) about releases,
+[ADR 0010](adr/0010-colour-temperature.md) about colour temperature and the order of the effects,
+and [ADR 0011](adr/0011-readback-or-send-only.md) about waiting for the lights, or not.
 Codes such as R2 refer to [requirements.md](requirements.md), the specification.
 
 ## Two packages, one direction
@@ -48,10 +49,10 @@ the core inside the integration. In a checkout, the integration uses the install
 |---|---|---|
 | Finding the core, in a release or a checkout | `_core.py` | built |
 | Frame loop, worker thread and saved state of a strip | `runtime.py` | built |
-| Pace, latency and failures of one light (S6–S8, K2) | `fixture.py` | built |
+| Pace, latency and failures of one light, in both delivery modes (S6–S8, K2) | `fixture.py` | built |
 | Fixture mapping: strip colour to what each light supports (C1–C5) | `adapters.py` | built, but see C5 below |
 | The strip as a light (H2, S9) | `light.py` | built |
-| Sliders, and the list of palettes (H2) | `number.py`, `select.py`, `entity.py` | built |
+| Sliders, and the lists of palettes and delivery modes (H2) | `number.py`, `select.py`, `entity.py` | built |
 | Services (H3) and the self-test (H8) | `services.py`, `self_test.py` | built |
 | Setting up and changing a strip (H1, H4) | `config_flow.py` | built |
 | Sensors and the file for bug reports (H6) | `sensor.py`, `diagnostics.py` | built |
@@ -116,14 +117,18 @@ worker thread                  └─► Strip.advance ─► Adapter.command, i
   smoothly between frames (S2). Lights are told one by one, not as a group (K2). A light never gets
   a second command while one is under way: frames are dropped, never queued (S6). `Strip.resend()`
   makes up for a dropped target, and brings a lost light up to date when it returns (S8).
+- **Delivery mode.** In Readback, a command is under way until the light has answered. In Send only,
+  it is until Home Assistant's call returns, and nobody waits for the light. `Fixture` knows which,
+  and counts what was accepted and what was answered separately
+  ([ADR 0011](adr/0011-readback-or-send-only.md)).
 - **Frame rate.** The loop looks it up for every frame. The transition of the commands and the time
   until the next frame both follow from it, and what is shown from the time alone. So a change of it
   makes nothing jump ([ADR 0008](adr/0008-frame-rate-and-load.md)).
 - **State.** `Strip.snapshot()` goes into Home Assistant's memory for restored entities, and
-  `Strip.restore()` lets the animation go on after a restart (S9). The lights, their calibration and
-  the frame rate are options of the config entry.
+  `Strip.restore()` lets the animation go on after a restart (S9). The lights, their calibration,
+  the frame rate and the delivery mode are options of the config entry.
 - **Entities.** The strip holds all values. After every change, and when a playlist goes on to its
-  next entry, `Runtime` has the light, the sliders and the list of palettes write their states.
+  next entry, `Runtime` has the light, the sliders and the lists write their states.
 - **Brightness.** The strip's own stays with the user's slider. Frames darken single lights through
   their brightness (S5).
 
@@ -145,6 +150,7 @@ if it is out of date or if an effect that counts as implemented does not draw it
 | How does the core get into Home Assistant? | **Settled** in Phase 2: inside the release, [ADR 0002](adr/0002-shipping-the-core.md) |
 | Darkness against S5, flashing, RGBWW conversion | **Settled** in Phase 2, [ADR 0003](adr/0003-driving-real-lights.md) |
 | Do real bulbs keep up, and does it look right (Q4, T2, T4)? | **Partly.** On five IKEA spots, the self-test passed all effects ([CHANGELOG.md](../CHANGELOG.md)). [Benchmarks.md](../Benchmarks.md) collects how many frames a second bulbs reach. How it looks next to a WLED strip, and how it does over a day, is open. |
+| Is it the bulbs that are slow, or the wait for their answers? | **Open.** A strip can do without the wait, and [Benchmarks.md](../Benchmarks.md) has a row for each way. For Matter, the code of Home Assistant says that it makes no difference, [ADR 0011](adr/0011-readback-or-send-only.md). |
 | Does it stay below 5 % of a core (K5)? | **Settled** in Phase 4: just. 4.8 % with the work of Home Assistant itself, if the recorder leaves out the lights and their commands. A slider lowers the frame rate for slow servers and long strips, [ADR 0008](adr/0008-frame-rate-and-load.md). Not measured on a small server. |
 | Which colours can a colour light not show (C3)? | **Undetermined.** Home Assistant does not say. Clipping is only reported for white lights. |
 | Controls without a service: colours 2 and 3, custom sliders, checkboxes (P2, H3) | **Settled** in Phase 4. Each has a service and an attribute, [ADR 0006](adr/0006-wleds-controls-in-home-assistant.md). |

@@ -204,13 +204,14 @@ async def test_a_light_that_gets_a_new_entity_id_stays_in_the_strip(
     assert a.last["brightness"] == 128
 
 
-async def test_the_frame_rate_survives_every_other_change(
+async def test_the_frame_rate_and_the_delivery_mode_survive_every_other_change(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     entry = await add_strip(hass, FakeLight("a", clock), FakeLight("b", clock))
     runtime = entry.runtime_data
     await control(hass, "number.shelf_frame_rate", 4)
-    assert entry.options["frame_rate"] == 4
+    await control(hass, "select.shelf_delivery_mode", "send_only")
+    assert (entry.options["frame_rate"], entry.options["delivery_mode"]) == (4, "send_only")
     assert entry.runtime_data is runtime  # nothing was interrupted
 
     await fill_in(hass, await options_step(hass, entry, "lights"), fixtures=["light.b"])
@@ -223,9 +224,11 @@ async def test_the_frame_rate_survives_every_other_change(
         "fixtures": ["light.other"],
         "calibration": {"light.other": {"brightness": 40, "transition": True}},
         "frame_rate": 4,
+        "delivery_mode": "send_only",
     }
     assert entry.runtime_data is not runtime
     assert hass.states.get("number.shelf_frame_rate").state == "4"
+    assert hass.states.get("select.shelf_delivery_mode").state == "send_only"
 
 
 async def test_other_changes_in_the_registry_do_not_matter(hass: HomeAssistant) -> None:

@@ -10,6 +10,10 @@
       "frame_rate": { "default": "mdi:filmstrip" }
     },
     "select": {
+      "delivery_mode": {
+        "default": "mdi:check-all",
+        "state": { "send_only": "mdi:send" }
+      },
       "palette": { "default": "mdi:palette" }
     },
     "sensor": {

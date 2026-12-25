@@ -1,4 +1,4 @@
-"""The sliders and the palette list on the page of a strip (H2)."""
+"""The sliders and the lists on the page of a strip (H2)."""
 
 from typing import Any
 
@@ -15,8 +15,9 @@ from harness import async_capture_events, mock_restore_cache_with_extra_data
 
 SPEED, INTENSITY = "number.shelf_effect_speed", "number.shelf_effect_intensity"
 MASTER_SPEED, FRAME_RATE = "number.shelf_master_speed", "number.shelf_frame_rate"
-PALETTE = "select.shelf_palette"
+PALETTE, DELIVERY_MODE = "select.shelf_palette", "select.shelf_delivery_mode"
 CONTROLS = (SPEED, INTENSITY, MASTER_SPEED, PALETTE)
+SETTINGS = {FRAME_RATE, DELIVERY_MODE}  # which are not a part of the look
 
 
 def values(hass: HomeAssistant) -> list[str]:
@@ -35,10 +36,10 @@ async def test_the_controls_belong_to_the_strip(hass: HomeAssistant) -> None:
     controls = {e.entity_id: e for e in entities if e.domain in ("number", "select")}
     strip = registry.async_get("light.shelf")
     assert strip is not None
-    assert set(controls) == {*CONTROLS, FRAME_RATE}
+    assert set(controls) == {*CONTROLS, *SETTINGS}
     assert {entity.device_id for entity in controls.values()} == {strip.device_id}
-    assert {name for name, e in controls.items() if e.entity_category} == {FRAME_RATE}
-    assert controls[FRAME_RATE].entity_category == "config"
+    assert {name for name, e in controls.items() if e.entity_category} == SETTINGS
+    assert {controls[name].entity_category for name in SETTINGS} == {"config"}
     assert values(hass) == ["128", "128", "1.0", "Default"]
     assert hass.states.get(FRAME_RATE).state == "10"
 

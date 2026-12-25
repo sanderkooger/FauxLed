@@ -10,6 +10,24 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+### Added
+
+- **A delivery mode for each strip: Readback or Send only.** In Readback, a light gets its next
+  command once it has answered the last one, as before. With the new list "Delivery mode" on the
+  page of the strip, you can try what happens without that wait. FauxLed then no longer notices if a
+  light falls behind. With Matter, Hue and ZHA it should make no difference, because Home Assistant
+  itself waits there. [What both modes do](docs/guide.md#delivery-mode)
+- The self-test and the diagnostics also say how many commands Home Assistant `accepted`. In Send
+  only, that is all that is known, and `answered` is empty in the report of a self-test.
+- `tools/bench_lights.py` can measure in either mode, with `--delivery-mode`.
+  [Benchmarks.md](Benchmarks.md) says which one a row is about.
+
+### Fixed
+
+- The self-test no longer takes a late report for an answer. If a light reports its state late, as
+  one with ESPHome or MQTT may, a second test right after the first said that it was twice as fast
+  as it is.
+
 ## 0.2.0 — 25 December 2026
 
 ### Added

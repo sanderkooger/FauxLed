@@ -37,7 +37,16 @@ from fauxled.effects import EFFECTS
 from fauxled.engine import Strip, Target
 
 from .adapters import Calibration
-from .const import CONF_CALIBRATION, CONF_FIXTURES, CONF_FRAME_RATE, DOMAIN, MAX_FRAME_RATE
+from .const import (
+    CONF_CALIBRATION,
+    CONF_DELIVERY_MODE,
+    CONF_FIXTURES,
+    CONF_FRAME_RATE,
+    DOMAIN,
+    MAX_FRAME_RATE,
+    READBACK,
+    SEND_ONLY,
+)
 from .fixture import SOFT, Fixture, Order, Outcome
 from .self_test import SelfTest
 
@@ -74,8 +83,15 @@ class Runtime:
         self._entry = entry
         ids: list[str] = entry.options[CONF_FIXTURES]
         calibration: dict[str, Any] = entry.options.get(CONF_CALIBRATION, {})
+        send_only = self.delivery_mode == SEND_ONLY
         self.fixtures = [
-            Fixture(hass, entry, entity_id, Calibration(**calibration.get(entity_id, {})))
+            Fixture(
+                hass,
+                entry,
+                entity_id,
+                Calibration(**calibration.get(entity_id, {})),
+                send_only=send_only,
+            )
             for entity_id in ids
         ]
         # The seed keeps two strips from flashing in step.
@@ -242,6 +258,28 @@ class Runtime:
         self.async_tell()
 
     @property
+    def delivery_mode(self) -> str:
+        """Whether a light is waited for before it gets its next command (S6)."""
+        mode: str = self._entry.options.get(CONF_DELIVERY_MODE, READBACK)
+        return mode
+
+    @callback
+    def async_set_delivery_mode(self, mode: str) -> None:
+        """Change the mode from the next command of each light on, and remember it.
+
+        A self-test cannot change it on its way, because its report is about one mode.
+        """
+        if mode == self.delivery_mode:
+            return
+        if self._testing:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="test_running")
+        options = {**self._entry.options, CONF_DELIVERY_MODE: mode}
+        self._hass.config_entries.async_update_entry(self._entry, options=options)
+        for fixture in self.fixtures:
+            fixture.change_mode(send_only=mode == SEND_ONLY)
+        self.async_tell()
+
+    @property
     def _tick(self) -> float:
         """The seconds from one frame to the next."""
         return 1 / self.frame_rate
@@ -283,7 +321,7 @@ class Runtime:
         if self._testing:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="test_running")
         self._testing = True
-        test = SelfTest(self.fixtures)
+        test = SelfTest(self.fixtures, self.delivery_mode)
         try:
             await wait([self._do(self._sweep(test, codes, seconds))])
             if len(test.effects) < len(codes):
@@ -302,8 +340,10 @@ class Runtime:
         strip = Strip(self._strip.fixtures)
         level = self.brightness / 255
         self._level = _Fade(level, level, 0, 0)
-        # The answers to what the lights were told before are not a part of the test.
+        # The answers to what the lights were told before are not a part of the test. One that comes
+        # late would count for the first command, and that one's for the second, until the end.
         await gather(*(fixture.finish() for fixture in self.fixtures))
+        await sleep(max(fixture.quiet_at for fixture in self.fixtures) - monotonic())
         test.begin()
         for code in codes:
             await self._in_worker(strip.select, code)

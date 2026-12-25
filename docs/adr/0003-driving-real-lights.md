@@ -64,7 +64,9 @@ it can show, so FauxLed cannot tell either.
   4:* each strip has a slider for [fewer frames](0008-frame-rate-and-load.md).
 - **Busy until it answers** (S6). Hue, ZHA, Matter, Z-Wave JS and WiZ, for example, wait for the
   answer to a request. ESPHome and MQTT only hand it over. So a command that returns within 10 ms
-  counts as answered once the light reports a state, or is given up on after a second.
+  counts as answered once the light reports a state, or is given up on after a second. *Added in
+  Phase 4:* that is the delivery mode Readback, the default. In
+  [Send only](0011-readback-or-send-only.md), a light is free as soon as the command returns.
 - **Trouble with one light does not reach the others** (S8). After an error, FauxLed tries again at
   the next frame, then after pauses that grow from 1 to 30 seconds. A command may take 10 seconds. A
   light that is unavailable gets no commands.

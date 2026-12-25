@@ -1,10 +1,11 @@
-"""The palette of a strip as a list to choose from (H2)."""
+"""The palette and the delivery mode of a strip as lists to choose from (H2, S6)."""
 
 from homeassistant.components.select import SelectEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import PALETTE_NAMES
+from .const import DELIVERY_MODES, PALETTE_NAMES
 from .entity import StripControl
 from .runtime import FauxLedConfigEntry
 
@@ -16,8 +17,8 @@ async def async_setup_entry(
     entry: FauxLedConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add the list of palettes of a strip."""
-    async_add_entities([StripPalette(entry)])
+    """Add the lists of a strip."""
+    async_add_entities([StripPalette(entry), StripDeliveryMode(entry)])
 
 
 class StripPalette(StripControl, SelectEntity):
@@ -39,3 +40,24 @@ class StripPalette(StripControl, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         """Give the strip another palette."""
         await self._runtime.async_set(palette=PALETTE_NAMES.index(option))
+
+
+class StripDeliveryMode(StripControl, SelectEntity):
+    """Whether the strip waits until a light has answered (docs/adr/0011)."""
+
+    _attr_translation_key = "delivery_mode"
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_options = DELIVERY_MODES
+
+    def __init__(self, entry: FauxLedConfigEntry) -> None:
+        """Describe the list."""
+        super().__init__(entry, "delivery_mode")
+
+    @property
+    def current_option(self) -> str:
+        """Return the mode that is on."""
+        return self._runtime.delivery_mode
+
+    async def async_select_option(self, option: str) -> None:
+        """Switch to the other mode."""
+        self._runtime.async_set_delivery_mode(option)

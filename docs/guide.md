@@ -35,7 +35,7 @@ Choose **Configure** at the strip, in **Settings → Devices & services → Faux
 | Brightness | 100 % | How bright this light gets compared with the rest of the strip |
 | Fade between frames | on | Turn it off if the light flickers or lags behind. It then jumps from frame to frame. |
 
-The [frame rate](#frame-rate) is a slider on the page of the strip.
+The [frame rate](#frame-rate) and the [delivery mode](#delivery-mode) are on the page of the strip.
 
 ## The light of the strip
 
@@ -75,6 +75,7 @@ change one of them by hand, it stays that way until the strip has something new 
 | `check1`, `check2`, `check3` | The checkboxes, `true` or `false` |
 | `controls` | [The controls that the effect has](#the-controls-of-an-effect), and what WLED calls them |
 | `playlist`, `playlist_entry` | [The playlist](#playlists) that plays, and the number of the entry that is on |
+| `delivery_mode` | Whether the strip waits until its lights have answered: [`readback` or `send_only`](#delivery-mode) |
 
 ### White light
 
@@ -127,7 +128,8 @@ entity:
 | Master speed | `master_speed` |
 | Palette | `palette` |
 
-All others have a service. The page of the strip also has the [frame rate](#frame-rate).
+All others have a service. The page of the strip also has the [frame rate](#frame-rate) and the
+[delivery mode](#delivery-mode).
 
 An effect may bring its own settings when it is chosen, as in WLED. So set its controls after it. A
 control that WLED shows but that does nothing here is not in the list.
@@ -346,8 +348,10 @@ takes about five minutes, six if the lights answer slowly, and up to seven with 
 
 A light passes if it could be reached, answered during every effect and refused nothing. For each
 light, the response tells which effects it failed, how many frames were sent, skipped and dropped,
-how many commands were answered and failed, the usual and the highest latency, and whether it can
-show all colours. The last report is also in the diagnostics.
+how many commands Home Assistant accepted, how many the light answered and how many failed, the
+usual and the highest latency, and whether it can show all colours. The last report is also in the
+diagnostics. In the delivery mode Send only, nobody waits for the lights, and some of this
+[means something else](#what-the-numbers-mean).
 
 **How fast are your lights?** Play one effect for a minute. What a light `answered`, divided by the
 `seconds`, is its [framerate](../Benchmarks.md#what-the-framerate-is):
@@ -372,7 +376,7 @@ Each strip has five diagnostic sensors, which are updated every 30 seconds:
 | Frames skipped | Not sent because nothing had changed |
 | Frames dropped | Not sent because the light was still busy. Normal for a slow light. |
 | Tick rate | Frames a second that there really were. While the strip is on, it should be the [frame rate](#frame-rate). |
-| Highest latency | The longest that a light took to answer lately. Its attribute `lights` has the usual latency of each light. |
+| Highest latency | The longest that a light took to answer lately. Its attribute `lights` has the usual latency of each light. In Send only, it is [something else](#what-the-numbers-mean), and the attribute `delivery_mode` says so. |
 
 **Download diagnostics**, in the menu of the strip, gives a file for bug reports. It leaves out the
 names of the strip and its lights.
@@ -403,6 +407,72 @@ Try five first. Calm effects, such as Aurora, Color Clouds, Pacifica and Sunrise
 at one or two. What flashes or runs, such as Morse Code, Heartbeat and PacMan, changes most, because
 the lights miss what happens between two frames. A strip also obeys its controls with the next
 frame: at one frame a second, that is up to a second later.
+
+## Delivery mode
+
+A light gets one command at a time. The list **Delivery mode** on the page of the strip says when it
+gets the next one:
+
+| Mode | When a light gets its next command | Good for |
+|---|---|---|
+| **Readback**, the usual one | once it has answered the last one | Every day. A slow light gets fewer frames, and so it keeps up. |
+| **Send only** | once Home Assistant has accepted the last one | Experiments, such as finding out what the waiting costs, and lights that show a command long before they report it |
+
+In both, a frame that comes in between is dropped, and never kept for later. In Readback, a light
+has answered when Home Assistant's call returns. If that is at once, Home Assistant has only handed
+the command over. Then the light has answered when it reports a state, and gets a second for that.
+
+- **In Send only, nobody notices if a light falls behind.** It gets up to ten commands a second,
+  whether it can carry them out or not. It may then do so much later, or lose some, and all numbers
+  still look perfect. To find out, switch the strip off: a light that goes on changing has fallen
+  behind. A lower [frame rate](#frame-rate) helps, and so does Readback.
+- **Often, both are the same.** Matter, Hue, ZHA, Z-Wave JS and WiZ wait for an answer before Home
+  Assistant's call returns, whatever FauxLed does. A light that is slow there is as slow in Send
+  only. ESPHome and MQTT, and so Zigbee2MQTT, only hand a command over. There, Send only is faster
+  if a light takes long to report.
+- **You can change it at any time**, also while an effect plays, and it stays that way after a
+  restart. The lights fade to where the effect is by then. Back in Readback, that begins up to a
+  second later, so that late reports do not count as answers to new commands. During a self-test, it
+  cannot be changed.
+
+### What the numbers mean
+
+A strip only knows what it has waited for:
+
+| | In Readback | In Send only |
+|---|---|---|
+| Sensor "Highest latency", and the latencies in the self-test and the diagnostics | how long the light took to answer | how long Home Assistant took to accept the command. 0 ms says nothing about the light. |
+| Sensor "Frames dropped" | The light had not answered yet. | Home Assistant had not accepted the command before yet. 0 does not mean that the light keeps up. |
+| `accepted` in the self-test and the diagnostics | commands that Home Assistant accepted without an error | the same |
+| `answered` | commands that the light answered | In the self-test, it is `null`: nobody knows. The diagnostics keep the number from Readback. |
+| A light passes the self-test if it could be reached and… | it answered during every effect and refused nothing. | Home Assistant accepted a command for it during every effect and refused none. |
+
+The latencies begin again when you change the mode. So the sensor says nothing for up to 30 seconds,
+until it has measured something in the new one.
+
+**To compare both modes**, have the self-test play Rainbow for a minute in each of them, and divide
+`accepted` by the `seconds`. In Send only, that is how many commands for a light Home Assistant
+accepts in a second:
+
+```yaml
+- action: select.select_option
+  target:
+    entity_id: select.shelf_delivery_mode
+  data:
+    option: send_only
+- action: fauxled.self_test
+  target:
+    entity_id: light.shelf
+  data:
+    effects:
+      - Rainbow
+    duration: 60
+- action: select.select_option
+  target:
+    entity_id: select.shelf_delivery_mode
+  data:
+    option: readback
+```
 
 ## Keep the lights out of the history
 
@@ -497,6 +567,7 @@ FauxLed warns, but does not stop you. In the self-test, no effect passes the lim
 |---|---|
 | "The FauxLed core is missing" in the log | The source code was installed instead of `fauxled.zip`. [Install the zip.](../README.md#install) |
 | A light flickers or lags behind | Turn off **Fade between frames** for it. |
+| A light goes on changing after the strip was switched off | It has fallen behind in the [delivery mode](#delivery-mode) Send only. Choose Readback, or a lower frame rate. |
 | A light moves in steps | It answers slowly. The sensor "Highest latency" shows how slowly. |
 | All lights move in steps, or Home Assistant is slow while a strip is on | The server has too much to do. [Keep the lights out of the history](#keep-the-lights-out-of-the-history), and then lower the [frame rate](#frame-rate). |
 | One light is brighter than the others | Lower its brightness under **Calibrate a light**. |
@@ -540,9 +611,11 @@ What it does, one after the other:
 3. **It runs the [self-test](#self-test)** and says of each effect and each light whether it passed.
    All of them take about six minutes, at two seconds each. Some [flash](#flashing).
 4. **It shows Rainbow for a minute** and counts the frames that the lights answer.
-5. **It puts the lights back** as they were before the restart, and tells you if one of them does not
-   look the same. That also happens after an error and after Ctrl+C.
-6. **It writes a row into Benchmarks.md**, or replaces the one for the same lights.
+5. **It puts the lights back** as they were before the restart, and tells you if one of them does
+   not look the same. The strip gets its own frame rate and delivery mode back. All that also happens
+   after an error and after Ctrl+C.
+6. **It writes a row into Benchmarks.md**, or replaces the one for the same lights and the same
+   delivery mode.
 
 If an effect fails on any light, it says so, writes nothing down and ends with exit code 1. Leave
 the lights alone while it runs: switching the strip stops the self-test.
@@ -551,12 +624,22 @@ the lights alone while it runs: switching the strip stops the self-test.
 |---|---|
 | `--effects "Fire 2012" Blink` | Test only these effects, such as the one that you are working on |
 | `--seconds 30` | Play each of them for longer. With one or two effects, that gives you a steady look at them. |
+| `--delivery-mode send_only` | Do all of it in the [delivery mode](#delivery-mode) Send only. The framerate then says how many commands Home Assistant accepts, and [not what the bulbs do](../Benchmarks.md#what-it-is-in-send-only). Without this option it is Readback, whatever the strip is set to. |
 | `--strip light.shelf` | Which strip, if you have several |
 | `--config DIR` | The configuration directory. With `--ssh`, it is on the other computer, and usually `/config`. |
 | `--ssh USER@HOST`, `--key FILE` | How to reach the other computer. Everything else that `ssh` needs, such as a port, can be in `~/.ssh/config`. |
 | `--restart "ha core restart"` | A command that restarts Home Assistant, if its own action `homeassistant.restart` does not work for you. It runs where the configuration is. |
 | `--bulb-type NAME` | What to call your bulbs, if Home Assistant does not know their model |
 | `--yes` | Do not ask before the restart |
+
+To see what waiting for the lights costs, run it once in each mode, with a single effect to save
+time. Both rows then stand side by side, and Home Assistant does not have to restart again:
+
+```sh
+uv run python tools/bench_lights.py --ssh root@homeassistant.local --effects Rainbow
+uv run python tools/bench_lights.py --ssh root@homeassistant.local --effects Rainbow \
+  --delivery-mode send_only
+```
 
 If you have no strip yet, the script installs FauxLed and stops. [Add a
 strip](../README.md#add-a-strip), and run it again. Your code stays installed. To go back,

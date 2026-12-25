@@ -24,6 +24,9 @@ from custom_components.fauxled.const import EFFECT_NAMES
 from fakes import FakeLight, FakeTime, add_strip, call, control
 from harness import MockConfigEntry
 
+RATE, MODE = "number.shelf_frame_rate", "select.shelf_delivery_mode"
+READBACK, SEND_ONLY = "readback", "send_only"
+
 type Run = Callable[..., Awaitable[int]]
 
 
@@ -109,7 +112,7 @@ async def test_a_run_measures_the_lights_and_leaves_them_as_they_were(
     await add_bulbs(hass, *lights)
     await switch_on(hass, clock, fast, brightness=192, color_temp_kelvin=2202)
     await switch_on(hass, clock, slow, brightness=90, rgb_color=[1, 2, 3])
-    await control(hass, "number.shelf_frame_rate", 4)
+    await control(hass, RATE, 4)
     before = looks(hass, *lights)
 
     assert await run("--seconds", "1") == 0
@@ -121,11 +124,12 @@ async def test_a_run_measures_the_lights_and_leaves_them_as_they_were(
     assert float(row["Slowest bulb"].removesuffix(" fps")) == pytest.approx(2, abs=0.1)
     assert (row["Latency"], row["Effect"], row["Duration"]) == ("450 ms", "Rainbow", "60 s")
     assert float(row["Tick rate"].removesuffix(" fps")) == pytest.approx(10, abs=0.2)
+    assert row["Delivery mode"] == "Readback"
     assert row["Home Assistant"] == hass.config.as_dict()["version"]
 
     assert looks(hass, *lights) == before
     assert hass.states.get("light.shelf").state == "off"
-    assert hass.states.get("number.shelf_frame_rate").state == "4"
+    assert hass.states.get(RATE).state == "4"
     printed = capsys.readouterr().out
     listed = re.sub(r"\s+", " ", " ".join(re.findall(r"passed: (.*(?:\n {10}.*)*)", printed)))
     assert re.sub(r", | ", "", listed) == re.sub(r", | ", "", "".join(EFFECT_NAMES))
@@ -146,6 +150,76 @@ async def test_a_strip_that_is_on_goes_on(hass: HomeAssistant, clock: FakeTime, 
     light.calls.clear()
     await clock.passes(1)
     assert len(light.calls) == 10
+
+
+async def test_both_delivery_modes_can_be_compared(
+    hass: HomeAssistant, clock: FakeTime, run: Run, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Home Assistant hands its commands over, and hears from it almost half a second later.
+    light = FakeLight("a", clock, reports_after=0.45)
+    await add_bulbs(hass, light)
+    await control(hass, MODE, SEND_ONLY)
+    printed = {}
+    for mode in (SEND_ONLY, READBACK):
+        assert await run("--effects", "Blink", "--delivery-mode", mode) == 0
+        printed[mode] = capsys.readouterr().out
+        assert hass.states.get(MODE).state == SEND_ONLY  # as it was
+
+    readback, send_only = table()
+    assert (readback["Delivery mode"], send_only["Delivery mode"]) == ("Readback", "Send only")
+    assert float(readback["Framerate"].removesuffix(" fps")) == pytest.approx(2, abs=0.1)
+    assert float(send_only["Framerate"].removesuffix(" fps")) == pytest.approx(10, abs=0.1)
+    assert (readback["Latency"], send_only["Latency"]) == ("450 ms", "0 ms")
+    # Nobody waited for the light, so nothing says that it has answered.
+    assert re.search(r"\d+ sent, \d+ answered,", printed[READBACK])
+    assert re.search(r"\d+ sent, \d+ accepted,", printed[SEND_ONLY])
+    assert "answer" not in printed[SEND_ONLY]
+    assert "Nobody checks what the lights do" in printed[SEND_ONLY]
+    assert "Nobody checks" not in printed[READBACK]
+
+
+async def test_readback_is_measured_unless_something_else_is_asked_for(
+    hass: HomeAssistant, clock: FakeTime, run: Run
+) -> None:
+    await add_bulbs(hass, FakeLight("a", clock, reports_after=0.45), delivery_mode=SEND_ONLY)
+
+    assert await run("--effects", "Blink") == 0
+
+    (row,) = table()
+    assert (row["Delivery mode"], row["Latency"]) == ("Readback", "450 ms")
+    assert hass.states.get(MODE).state == SEND_ONLY
+
+
+@pytest.mark.parametrize("on", [True, False])
+async def test_the_mode_is_as_it_was_after_an_error_too(
+    hass: HomeAssistant,
+    clock: FakeTime,
+    run: Run,
+    monkeypatch: pytest.MonkeyPatch,
+    on: bool,
+) -> None:
+    await add_bulbs(hass, FakeLight("a", clock))
+    if on:
+        await call(hass, "light.turn_on", effect="Colorloop")
+    modes, tests = [], []
+
+    def interrupted(*_arguments: Any) -> None:
+        # The connection breaks off, and the self-test goes on in Home Assistant.
+        modes.append(hass.states.get(MODE).state)
+        test = call(hass, "fauxled.self_test", effects=["Blink"])
+        tests.append(asyncio.run_coroutine_threadsafe(test, hass.loop))
+        raise bench_lights.NoAnswerError("no answer")
+
+    monkeypatch.setattr(bench_lights, "play", interrupted)
+
+    assert await run("--effects", "Blink", "--delivery-mode", SEND_ONLY) == 1
+
+    (test,) = tests
+    assert "stopped before it was finished" in str(test.exception(timeout=0))
+    assert modes == [SEND_ONLY]
+    assert hass.states.get(MODE).state == READBACK
+    assert hass.states.get("light.shelf").state == ("on" if on else "off")
+    assert table() == []
 
 
 async def test_an_effect_that_fails_ends_the_run(
@@ -181,7 +255,7 @@ async def test_the_reason_is_the_one_of_this_failure(
     assert await run("--effects", "Blink") == 1
 
     printed = capsys.readouterr().out
-    assert "FAILED: Blink on light.a (no answer)" in printed
+    assert "FAILED: Blink on light.a (no command was answered)" in printed
     assert "long ago" not in printed
 
 
@@ -227,6 +301,10 @@ async def test_nothing_is_written_down_that_nobody_could_measure(
     assert "Benchmark" not in printed.out  # it would be a wasted minute
     assert table() == []
 
+    # What Home Assistant accepts can be counted all the same.
+    assert await run("--effects", "Blink", "--delivery-mode", SEND_ONLY) == 0
+    assert [row["Delivery mode"] for row in table()] == ["Send only"]
+
 
 async def test_bulbs_without_a_model_need_a_name(
     hass: HomeAssistant, clock: FakeTime, run: Run, capsys: pytest.CaptureFixture[str]
@@ -271,6 +349,28 @@ async def test_a_light_that_cannot_be_reached_is_named(
     assert await run() == 1
 
     assert "light.lost cannot be reached" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("entity_id", ["sensor.shelf_highest_latency", RATE, MODE])
+async def test_an_entity_that_it_needs_and_does_not_find_is_named(
+    hass: HomeAssistant,
+    clock: FakeTime,
+    run: Run,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    entity_id: str,
+) -> None:
+    strip = await add_bulbs(hass, FakeLight("a", clock))
+    name = hass.states.get(entity_id).attributes["friendly_name"].removeprefix("Shelf ")
+    er.async_get(hass).async_update_entity(entity_id, disabled_by=er.RegistryEntryDisabler.USER)
+    assert await hass.config_entries.async_reload(strip.entry_id)
+    monkeypatch.setattr(bench_lights, "LIGHTS", 0)
+
+    assert await run() == 1
+
+    printed = capsys.readouterr().err
+    assert f"'{name}'" in printed
+    assert "disabled" in printed
 
 
 @pytest.mark.parametrize("loads_it", [True, False])

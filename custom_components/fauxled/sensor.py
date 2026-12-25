@@ -89,6 +89,12 @@ class StripSensor(StripEntity, SensorEntity):
         super().__init__(entry, description.key)
         self.entity_description = description
 
+    async def async_added_to_hass(self) -> None:
+        """Have the latency say at once if something else is measured now."""
+        await super().async_added_to_hass()
+        if self.entity_description.key == "max_latency":
+            self.async_on_remove(self._runtime.async_listen(self.async_write_ha_state))
+
     @property
     def native_value(self) -> float | None:
         """Return the number as it is now."""
@@ -96,7 +102,13 @@ class StripSensor(StripEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        """Return the latency of each light, for the sensor that shows the highest."""
+        """Return the latency of each light, for the sensor that shows the highest.
+
+        The mode says what that is: how long a light takes to answer, or a call to return.
+        """
         if self.entity_description.key != "max_latency":
             return None
-        return {"lights": {f.entity_id: milliseconds(f.latency) for f in self._runtime.fixtures}}
+        return {
+            "delivery_mode": self._runtime.delivery_mode,
+            "lights": {f.entity_id: milliseconds(f.latency) for f in self._runtime.fixtures},
+        }

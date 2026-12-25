@@ -10,6 +10,8 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+## 0.2.0 — 25 December 2026
+
 ### Added
 
 - **Colour temperature, next to colour.** If the lights of a strip have both, as IKEA's KAJPLATS

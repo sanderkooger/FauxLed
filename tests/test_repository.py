@@ -23,7 +23,7 @@ GATES = ("ruff check", "ruff format --check", "mypy src custom_components", "pyt
 EFFECT_COUNT = f"{len(EFFECTS)} of WLED's 165"
 DOCUMENTS = {
     "README.md": (
-        "Phase 3",
+        "Phase 4",
         EFFECT_COUNT,
         "source-available",
         "MITNC-1.1",
@@ -37,6 +37,7 @@ DOCUMENTS = {
         "build_manifest.py",
         "tests/test_golden.py",
         "tools/bench_frame.py",
+        "tools/bench_load.py",
         "tools/build_bundle.py",
         "tools/build_parity.py",
         "tests/ha",
@@ -46,7 +47,22 @@ DOCUMENTS = {
         "Definition of done",
         "source-available",
     ),
-    "CONTRIBUTING.md": ("MITNC-1.1", "not OSI", "any AI tool", "git commit -s", "pre-commit"),
+    "CONTRIBUTING.md": (
+        "MITNC-1.1",
+        "not OSI",
+        "any AI tool",
+        "git commit -s",
+        "pre-commit",
+        "Conventional Commits",
+    ),
+    "CHANGELOG.md": (
+        "0.0.1",
+        "25 December 2026",
+        "first release",
+        EFFECT_COUNT,
+        "Semantic Versioning",
+        "flash",
+    ),
     "docs/provenance.md": (
         "8122976c6c2acfe03bd150af198edee12ea3be12",
         "wled/WLED",
@@ -54,6 +70,7 @@ DOCUMENTS = {
         "read in Phase 1",
         "read in Phase 2",
         "read in Phase 3",
+        "read in Phase 4",
         "Undetermined",
     ),
     "docs/parity.md": (
@@ -70,12 +87,24 @@ DOCUMENTS = {
         "The particle systems",
     ),
     "docs/architecture.md": (EFFECT_COUNT, "custom_components/fauxled", "monotonic", "R2"),
-    "docs/guide.md": (EFFECT_COUNT, "Lights that work", "Calibrat", "recorder", "flash", "Remove"),
+    "docs/guide.md": (
+        EFFECT_COUNT,
+        "Lights that work",
+        "Calibrat",
+        "Playlists",
+        "Frame rate",
+        "recorder",
+        "flash",
+        "Remove",
+    ),
     "docs/adr/0001-engine-design-and-language.md": ("pure Python", "K5", "seam", "ms per frame"),
     "docs/adr/0002-shipping-the-core.md": ("fauxled.zip", "PyPI", "HACS", "pytest-homeassistant"),
     "docs/adr/0003-driving-real-lights.md": ("S5", "K5", "recorder", "three flashes", "Left open"),
     "docs/adr/0004-what-an-effect-knows-of-the-past.md": ("ctx.before", "S9", "Left open"),
     "docs/adr/0005-particles-and-their-memory.md": ("recall", "S9", "ms per frame", "Left open"),
+    "docs/adr/0006-wleds-controls-in-home-assistant.md": ("P2", "H2", "H5", "0 to 31", "Left open"),
+    "docs/adr/0007-playlists.md": ("H3", "S9", "Rounds", "What v1 leaves out"),
+    "docs/adr/0008-frame-rate-and-load.md": ("K5", "bench_load.py", "recorder", "Left open"),
     "tools/PARSE_NOTES.md": ("219", "Flow Stripe", "Undetermined"),
 }
 
@@ -91,7 +120,7 @@ def load_json(name: str) -> dict[str, Any]:
 
 
 def test_version_has_one_source() -> None:
-    assert fauxled.__version__ == "0.1.0"
+    assert fauxled.__version__ == "0.0.1"
     assert version("fauxled") == fauxled.__version__
     assert load_json("custom_components/fauxled/manifest.json")["version"] == fauxled.__version__
 
@@ -219,6 +248,30 @@ def test_pre_commit_mirrors_ci() -> None:
         assert any(gate in entry for entry in entries), gate
 
 
+def test_there_are_forms_for_issues_and_pull_requests() -> None:
+    forms = [load_yaml(f".github/ISSUE_TEMPLATE/{name}.yml") for name in ("bug", "effect")]
+
+    for form in forms:
+        assert {"name", "description", "body"} <= form.keys()
+        fields = [field for field in form["body"] if field["type"] != "markdown"]
+        assert all(field["id"] and field["attributes"]["label"] for field in fields)
+        assert any(field.get("validations", {}).get("required") for field in fields)
+    pull_request = (ROOT / ".github/PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
+    assert "No WLED code was copied" in pull_request
+
+
+def test_the_texts_name_every_field_of_every_service() -> None:
+    texts = load_json("custom_components/fauxled/strings.json")
+
+    for name, service in load_yaml("custom_components/fauxled/services.yaml").items():
+        fields = service.get("fields", {})
+        assert fields.keys() == texts["services"][name].get("fields", {}).keys(), name
+        for field in fields.values():
+            if form := field["selector"].get("object"):
+                described = texts["selector"][form["translation_key"]]["fields"]
+                assert form["fields"].keys() == described.keys()
+
+
 def test_generated_and_private_files_are_ignored() -> None:
     ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
 
@@ -233,7 +286,17 @@ def test_the_guide_describes_every_service() -> None:
 
 
 @pytest.mark.parametrize(
-    "service", ["set_effect", "next_effect", "set_speed", "set_palette", "self_test"]
+    "service",
+    [
+        "set_effect",
+        "next_effect",
+        "previous_effect",
+        "set_speed",
+        "set_palette",
+        "set_colors",
+        "start_playlist",
+        "self_test",
+    ],
 )
 def test_a_service_that_can_make_a_strip_flash_says_so(service: str) -> None:
     strings = ROOT / "custom_components/fauxled/strings.json"

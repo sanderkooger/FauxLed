@@ -13,10 +13,9 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import EntityCategory, UnitOfFrequency, UnitOfTime
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN
+from .entity import StripEntity
 from .runtime import FauxLedConfigEntry, Runtime
 from .self_test import milliseconds
 
@@ -78,20 +77,17 @@ async def async_setup_entry(
     async_add_entities(StripSensor(entry, description) for description in SENSORS)
 
 
-class StripSensor(SensorEntity):
+class StripSensor(StripEntity, SensorEntity):
     """One number about the frames of a strip."""
 
     entity_description: FauxLedSensorDescription
-    _attr_has_entity_name = True
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _unrecorded_attributes = frozenset({"lights"})
 
     def __init__(self, entry: FauxLedConfigEntry, description: FauxLedSensorDescription) -> None:
         """Describe the sensor."""
+        super().__init__(entry, description.key)
         self.entity_description = description
-        self._runtime = entry.runtime_data
-        self._attr_unique_id = f"{entry.entry_id}_{description.key}"
-        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
 
     @property
     def native_value(self) -> float | None:

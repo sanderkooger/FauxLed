@@ -4,7 +4,10 @@
 group of ordinary smart bulbs behave as one WLED 1-D LED strip: the WLED 1-D effect catalogue
 and the WLED palettes rendered across N separate fixtures in real time.
 
-**Status:** approved 24-12-2026, all decisions closed. Phase 0 (scaffold + manifest) built.
+**Status:** approved 24-12-2026, all decisions closed. Phases 0 to 3 are built: manifest, engine,
+Home Assistant integration and effects. Phase 4 (hardening and release) is under way.
+[architecture.md](architecture.md#open-questions) says which requirements are still open, and
+[parity.md](parity.md) how far P1 is.
 
 **Reference read (behaviour only, clean room):** `wled/WLED` commit `8122976c6c2acfe03bd150af198edee12ea3be12`
 (24-12-2026). Measured on that tree by the Phase 0 manifest (counts cross-checked by compiling

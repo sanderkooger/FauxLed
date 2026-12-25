@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 
-from fakes import FakeLight, FakeTime, add_lights, add_strip, call
+from fakes import FakeLight, FakeTime, add_lights, add_strip, call, control
 from harness import MockConfigEntry
 
 
@@ -202,6 +202,30 @@ async def test_a_light_that_gets_a_new_entity_id_stays_in_the_strip(
     }
     await clock.passes(1)
     assert a.last["brightness"] == 128
+
+
+async def test_the_frame_rate_survives_every_other_change(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    entry = await add_strip(hass, FakeLight("a", clock), FakeLight("b", clock))
+    runtime = entry.runtime_data
+    await control(hass, "number.shelf_frame_rate", 4)
+    assert entry.options["frame_rate"] == 4
+    assert entry.runtime_data is runtime  # nothing was interrupted
+
+    await fill_in(hass, await options_step(hass, entry, "lights"), fixtures=["light.b"])
+    form = await fill_in(hass, await options_step(hass, entry, "calibrate"), entity_id="light.b")
+    await fill_in(hass, form, brightness=40, transition=True)
+    er.async_get(hass).async_update_entity("light.b", new_entity_id="light.other")
+    await hass.async_block_till_done()
+
+    assert entry.options == {
+        "fixtures": ["light.other"],
+        "calibration": {"light.other": {"brightness": 40, "transition": True}},
+        "frame_rate": 4,
+    }
+    assert entry.runtime_data is not runtime
+    assert hass.states.get("number.shelf_frame_rate").state == "4"
 
 
 async def test_other_changes_in_the_registry_do_not_matter(hass: HomeAssistant) -> None:

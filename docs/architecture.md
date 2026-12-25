@@ -1,11 +1,14 @@
 # Architecture
 
-How FauxLed is built. The reasons and the measurements are in five decision records:
+How FauxLed is built. The reasons and the measurements are in eight decision records:
 [ADR 0001](adr/0001-engine-design-and-language.md) about the engine,
 [ADR 0002](adr/0002-shipping-the-core.md) about packaging,
 [ADR 0003](adr/0003-driving-real-lights.md) about driving lights,
-[ADR 0004](adr/0004-what-an-effect-knows-of-the-past.md) about what an effect knows of the past, and
-[ADR 0005](adr/0005-particles-and-their-memory.md) about particles and their memory.
+[ADR 0004](adr/0004-what-an-effect-knows-of-the-past.md) about what an effect knows of the past,
+[ADR 0005](adr/0005-particles-and-their-memory.md) about particles and their memory,
+[ADR 0006](adr/0006-wleds-controls-in-home-assistant.md) about WLED's controls in Home Assistant,
+[ADR 0007](adr/0007-playlists.md) about playlists, and
+[ADR 0008](adr/0008-frame-rate-and-load.md) about the frame rate and what a strip costs.
 Codes such as R2 refer to [requirements.md](requirements.md), the specification.
 
 ## Two packages, one direction
@@ -33,7 +36,8 @@ the core inside the integration. In a checkout, the integration uses the install
 | Effect API and registry | `effect.py` | built |
 | Particles: motion, collisions, tails and light | `particles.py` | built |
 | Effects, one file each | `effects/` | 135 of WLED's 165 |
-| Strip: time, particles, crossfades, skipped targets, saved state | `engine.py` | built |
+| Playlists: which look is on at which moment (H3) | `playlist.py` | built |
+| Strip: time, playlists, particles, crossfades, skipped targets, saved state | `engine.py` | built |
 | Lists and previews (D5) | `cli.py` | built |
 
 **The integration**, in `custom_components/fauxled/`:
@@ -45,12 +49,13 @@ the core inside the integration. In a checkout, the integration uses the install
 | Pace, latency and failures of one light (S6–S8, K2) | `fixture.py` | built |
 | Fixture mapping: strip colour to what each light supports (C1–C5) | `adapters.py` | built, but see C5 below |
 | The strip as a light (H2, S9) | `light.py` | built |
-| Services (H3) and the self-test (H8) | `services.py`, `self_test.py` | the six of Phase 2 |
+| Sliders, and the list of palettes (H2) | `number.py`, `select.py`, `entity.py` | built |
+| Services (H3) and the self-test (H8) | `services.py`, `self_test.py` | built |
 | Setting up and changing a strip (H1, H4) | `config_flow.py` | built |
 | Sensors and the file for bug reports (H6) | `sensor.py`, `diagnostics.py` | built |
 
-CI runs the tests of both, hassfest and the HACS validation. A tag makes a release. Phase 3 adds
-effects in batches.
+CI runs the tests of both, hassfest and the HACS validation. A tag makes a release.
+[CHANGELOG.md](../CHANGELOG.md) says what the first one will bring.
 
 ## The strip
 
@@ -63,18 +68,21 @@ resolution and no reduction step; R2 replaces the older wording in §0 and P4 of
 `Strip.advance(elapsed_ms)` draws a frame, without any I/O. The integration calls it with the time
 that passed on a monotonic clock:
 
-1. **Time.** Add the elapsed time, multiplied by the master speed, to the strip time. Multiply it by
+1. **Playlist.** If one is being played, find out which entry is on by now. An entry begins at its
+   own moment: the time before it still belongs to the old look, and the rest to the new one
+   ([ADR 0007](adr/0007-playlists.md)).
+2. **Time.** Add the elapsed time, multiplied by the master speed, to the strip time. Multiply it by
    the effect's speed slider as well and add that to the effect time. Time is added up, so a change
    of speed never makes a jump (P2a), and the tick rate does not matter (R5).
-2. **Particles.** If the effect has some, take them on to that time, in steps of 25 ms
+3. **Particles.** If the effect has some, take them on to that time, in steps of 25 ms
    ([ADR 0005](adr/0005-particles-and-their-memory.md)). The strip keeps them until the next frame.
-3. **Effect.** Ask the effect for the colour of each pixel (R1). It looks up its colours in a
+4. **Effect.** Ask the effect for the colour of each pixel (R1). It looks up its colours in a
    palette and its random numbers by key (R4). All that it can know of the past is where its
    particles are, and what the strip showed before the last change of its look
    ([ADR 0004](adr/0004-what-an-effect-knows-of-the-past.md)).
-4. **Crossfade.** After a change that shows, move part of the way from the colours shown now to the
+5. **Crossfade.** After a change that shows, move part of the way from the colours shown now to the
    new ones, without passing through white (S4).
-5. **Targets.** Return a `Frame` with a target for each fixture, marked as changed if it differs
+6. **Targets.** Return a `Frame` with a target for each fixture, marked as changed if it differs
    enough from what was last sent (S7).
 
 ```text
@@ -86,7 +94,7 @@ Colours are blended in Oklab (S3). A conversion that cannot hold a colour says s
 
 ## From a frame to the lights
 
-`Runtime` does this ten times a second, for one strip:
+`Runtime` does this for one strip, ten times a second or less often if the user wants that:
 
 ```text
 event loop      Fixture.order: is the light free?                      Fixture.take: send, measure
@@ -100,8 +108,14 @@ worker thread                  └─► Strip.advance ─► Adapter.command, i
   smoothly between frames (S2). Lights are told one by one, not as a group (K2). A light never gets
   a second command while one is under way: frames are dropped, never queued (S6). `Strip.resend()`
   makes up for a dropped target, and brings a lost light up to date when it returns (S8).
+- **Frame rate.** The loop looks it up for every frame. The transition of the commands and the time
+  until the next frame both follow from it, and what is shown from the time alone. So a change of it
+  makes nothing jump ([ADR 0008](adr/0008-frame-rate-and-load.md)).
 - **State.** `Strip.snapshot()` goes into Home Assistant's memory for restored entities, and
-  `Strip.restore()` lets the animation go on after a restart (S9).
+  `Strip.restore()` lets the animation go on after a restart (S9). The lights, their calibration and
+  the frame rate are options of the config entry.
+- **Entities.** The strip holds all values. After every change, and when a playlist goes on to its
+  next entry, `Runtime` has the light, the sliders and the list of palettes write their states.
 - **Brightness.** The strip's own stays with the user's slider. Frames darken single lights through
   their brightness (S5).
 
@@ -123,12 +137,12 @@ if it is out of date or if an effect that counts as implemented does not draw it
 | How does the core get into Home Assistant? | **Settled** in Phase 2: inside the release, [ADR 0002](adr/0002-shipping-the-core.md) |
 | Darkness against S5, flashing, RGBWW conversion | **Settled** in Phase 2, [ADR 0003](adr/0003-driving-real-lights.md) |
 | Do real bulbs keep up, and does it look right (Q4, T2, T4)? | **Open.** Everything was tested with simulated lights. |
-| Does it stay below 5 % of a core (K5)? | **Measured: no.** 5.3–5.5 % with the work of Home Assistant itself, and more with the recorder. Open: a lower frame rate for slow servers. |
+| Does it stay below 5 % of a core (K5)? | **Settled** in Phase 4: just. 4.8 % with the work of Home Assistant itself, if the recorder leaves out the lights and their commands. A slider lowers the frame rate for slow servers and long strips, [ADR 0008](adr/0008-frame-rate-and-load.md). Not measured on a small server. |
 | Which colours can a colour light not show (C3)? | **Undetermined.** Home Assistant does not say. Clipping is only reported for white lights. |
-| Controls without a service: colours 2 and 3, custom sliders, checkboxes (P2, H3) | **Open.** The core has them, and the state keeps them. |
-| Entities for speed, intensity and palette (H2) | **Open.** They are attributes and services so far. |
-| Scenes (H5) | **Partly.** Home Assistant brings back effect, brightness and the first colour, and an integration cannot add to that. |
+| Controls without a service: colours 2 and 3, custom sliders, checkboxes (P2, H3) | **Settled** in Phase 4. Each has a service and an attribute, [ADR 0006](adr/0006-wleds-controls-in-home-assistant.md). |
+| Entities for speed, intensity and palette (H2) | **Settled** in Phase 4: three sliders and a list, [ADR 0006](adr/0006-wleds-controls-in-home-assistant.md) |
+| Scenes (H5) | **Partly.** Home Assistant brings back effect, brightness and the first colour, and an integration cannot add to that. Since Phase 4, a scene can have the speeds, the intensity and the palette in it as well, as entities of their own. |
 | Lowest and highest level, colour correction of a light (C5) | **Open.** Brightness and transitions can be calibrated. |
-| Playlists and the previous effect (H3) | **Open** |
+| Playlists and the previous effect (H3) | **Settled** in Phase 4. The core plays lists of looks; what they leave out is in [ADR 0007](adr/0007-playlists.md). |
 | Should Rainbow Runner use `cover`, like the later effects? Over a dark first colour, its block gets darker between two bulbs. | **Open.** It would change how a built effect looks. |
 | Where do effects with a memory keep it? | **Settled** in Phase 3. The strip keeps it for them: one frame of the past for Slow Transition and Percent, [ADR 0004](adr/0004-what-an-effect-knows-of-the-past.md), and the particles of the 11 particle systems, [ADR 0005](adr/0005-particles-and-their-memory.md). All others do without, even Fire 2012. |

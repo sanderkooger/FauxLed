@@ -195,3 +195,13 @@ async def call(hass: HomeAssistant, service: str, **data: Any) -> Any:
     return await hass.services.async_call(
         domain, name, {"entity_id": "light.shelf", **data}, blocking=True
     )
+
+
+async def control(hass: HomeAssistant, entity_id: str, value: float | str) -> None:
+    """Move a slider of the strip, or choose from a list of it."""
+    domain = entity_id.partition(".")[0]
+    service, field = {"number": ("set_value", "value"), "select": ("select_option", "option")}[
+        domain
+    ]
+    data = {"entity_id": entity_id, field: value}
+    await hass.services.async_call(domain, service, data, blocking=True)

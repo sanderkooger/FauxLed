@@ -17,7 +17,7 @@ from .const import CONF_CALIBRATION, CONF_FIXTURES, DOMAIN
 from .runtime import FauxLedConfigEntry, Runtime
 from .services import async_setup_services
 
-PLATFORMS = [Platform.LIGHT, Platform.SENSOR]
+PLATFORMS = [Platform.LIGHT, Platform.NUMBER, Platform.SELECT, Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
@@ -32,7 +32,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: FauxLedConfigEntry) -> b
     entry.runtime_data = Runtime(hass, entry)
     entry.runtime_data.async_start()
     _follow_new_names(hass, entry)
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # The light comes first: it brings back what the strip showed before a restart, and the others
+    # must not say anything else.
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS[:1])
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS[1:])
     return True
 
 
@@ -56,9 +59,8 @@ def _follow_new_names(hass: HomeAssistant, entry: FauxLedConfigEntry) -> None:
         calibration: dict[str, Any] = dict(entry.options.get(CONF_CALIBRATION, {}))
         if old in calibration:
             calibration[new] = calibration.pop(old)
-        hass.config_entries.async_update_entry(
-            entry, options={CONF_FIXTURES: fixtures, CONF_CALIBRATION: calibration}
-        )
+        changes = {CONF_FIXTURES: fixtures, CONF_CALIBRATION: calibration}
+        hass.config_entries.async_update_entry(entry, options={**entry.options, **changes})
         hass.config_entries.async_schedule_reload(entry.entry_id)
 
     entry.async_on_unload(

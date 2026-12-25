@@ -56,7 +56,8 @@ it can show, so FauxLed cannot tell either.
 ## The pace of a light
 
 - **Ten frames a second**, each with a transition that lasts until the next command (S2). For a
-  light that takes 250 ms to answer that is 300 ms, and it gets every third frame.
+  light that takes 250 ms to answer that is 300 ms, and it gets every third frame. *Added in Phase
+  4:* each strip has a slider for [fewer frames](0008-frame-rate-and-load.md).
 - **Busy until it answers** (S6). Hue, ZHA, Matter, Z-Wave JS and WiZ, for example, wait for the
   answer to a request. ESPHome and MQTT only hand it over. So a command that returns within 10 ms
   counts as answered once the light reports a state, or is given up on after a second.
@@ -92,7 +93,10 @@ some.
 
 Measured on the machine of ADR 0001, in Home Assistant 2026.12.3 with the built `fauxled.zip`. Eight
 fake lamps of six kinds took 40–60 ms to answer. Rainbow at ten frames a second makes 80 commands a
-second. Processor time over 20 seconds, for all of Home Assistant:
+second. Processor time over 20 seconds, for all of Home Assistant.
+
+*Added in Phase 4:* these numbers are out of date. A strip costs less now, and the database grows
+more slowly than it says here: [ADR 0008](0008-frame-rate-and-load.md#what-it-costs).
 
 | | Share of a core |
 |---|---|
@@ -134,7 +138,7 @@ within a second again and again: in a simulation of Colortwinkles and Twinklecat
 minute at the default intensity and eight times a minute at the highest. So they follow a timetable
 that leaves room for one bulb of a group in each half of a second, and a short strip is one group.
 
-A strip can still pass the limit in five ways, and the guide warns of each:
+A strip can still pass the limit in six ways, and the guide warns of each:
 
 - **More speed.** 69 of the 135 effects need no master speed for that. Bpm needs only a speed of
   about 80, Chase 2 and Chase Flash one of about 130, Bouncing Balls, Phased and Phased Noise one of
@@ -181,13 +185,20 @@ A strip can still pass the limit in five ways, and the guide warns of each:
   strip then goes up and down by an eighth of white or a little more, three to four times a second.
   We found that when we tried all 124 effects at 17 intensities on four, six and eight lights. No
   other one does it.
+- **Two light colours and a dark one.** *Added in Phase 4*, when the second and the third colour got
+  a service. We tried black, dark grey, white and WLED's orange in every combination, on one to ten
+  lights at the default settings. Only Oscillate passes the limit, with up to four flashes a second.
+  Custom sliders and checkboxes never led past it.
+
+*Added in Phase 4:* at six frames a second or fewer, no light can pass it
+([ADR 0008](0008-frame-rate-and-load.md#what-a-lower-rate-does-to-the-picture)).
 
 ## Left open
 
 - **Real bulbs.** Nothing in this document has been tried on real ones (Q4, T2, T4). Mesh networks
   such as Zigbee may not carry 80 commands a second.
 - **The load.** It grows with the number of commands, so a lower frame rate would help slow servers.
-  The rate is fixed for now.
+  *Settled in Phase 4:* [ADR 0008](0008-frame-rate-and-load.md).
 - **Z-Wave.Me** ignores the brightness in a command that also has a colour. Its lights will be too
   bright whenever both change.
 - **Long strips.** Fireworks 1D, Rolling Balls, Dancing Shadows and some of the particle systems can

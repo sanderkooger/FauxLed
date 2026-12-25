@@ -10,7 +10,7 @@ from asyncio import Task, gather, sleep, wait
 from collections import deque
 from collections.abc import Callable, Coroutine, Mapping
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import inf
 from time import monotonic
 from typing import Any
@@ -37,8 +37,8 @@ from fauxled.effects import EFFECTS
 from fauxled.engine import Strip, Target
 
 from .adapters import Calibration
-from .const import CONF_CALIBRATION, CONF_FIXTURES, DOMAIN
-from .fixture import SOFT, TICK, Fixture, Order, Outcome
+from .const import CONF_CALIBRATION, CONF_FIXTURES, CONF_FRAME_RATE, DOMAIN, MAX_FRAME_RATE
+from .fixture import SOFT, Fixture, Order, Outcome
 from .self_test import SWEEP_SECONDS, SelfTest
 
 _LOGGER = logging.getLogger(__name__)
@@ -85,7 +85,7 @@ class Runtime:
         self._worker = ThreadPoolExecutor(1, thread_name_prefix=f"fauxled {entry.title}")
         self._work: Task[None] | None = None  # animating, switching off or testing: one at a time
         self._testing = False
-        self._listener: Callable[[], None] | None = None
+        self._listeners: list[Callable[[], None]] = []
         self._level = _Fade(0, 0, 0, 0)
         self._drawn_level = 0.0
         self._ticks: deque[float] = deque(maxlen=50)
@@ -100,7 +100,7 @@ class Runtime:
         @callback
         def changed(event: Event[EventStateChangedData]) -> None:
             if by_id[event.data["entity_id"]].observe(event.data["new_state"]):
-                self._tell()
+                self.async_tell()
 
         @callback
         def reported(event: Event[EventStateReportedData]) -> None:
@@ -109,26 +109,32 @@ class Runtime:
         for stop in (
             async_track_state_change_event(self._hass, by_id, changed),
             async_track_state_report_event(self._hass, by_id, reported),
-            self._hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self.async_close),
+            self._hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._stopping),
         ):
             self._entry.async_on_unload(stop)
 
     @callback
     def async_listen(self, listener: Callable[[], None]) -> CALLBACK_TYPE:
-        """Call the listener when the strip changes without being asked to, until told otherwise."""
-        self._listener = listener
+        """Call the listener after every change of the strip, until told otherwise."""
+        self._listeners.append(listener)
 
         @callback
         def stop() -> None:
-            self._listener = None
+            self._listeners.remove(listener)
 
         return stop
 
-    def _tell(self) -> None:
-        if self._listener is not None:
-            self._listener()
+    @callback
+    def async_tell(self) -> None:
+        """Let all entities know that the strip has changed."""
+        for listener in self._listeners:
+            listener()
 
-    async def async_close(self, _event: Event | None = None) -> None:
+    async def _stopping(self, _event: Event) -> None:
+        # Home Assistant waits for every command, so one that never ends has to be called off.
+        await gather(self.async_close(), *(fixture.finish() for fixture in self.fixtures))
+
+    async def async_close(self) -> None:
         """Stop the animation and the worker thread; the lights stay as they are."""
         if self._work is not None and not self._work.done():
             self._work.cancel()
@@ -153,20 +159,34 @@ class Runtime:
         # Without a transition, each light fades by itself from whatever it shows to its first
         # colour. With one, the strip comes up from dark, already moving.
         self._level = _Fade(0, self.brightness / 255, now, 0 if fade is None else fade)
-        self._animate_from_here(SOFT if fade is None else TICK)
+        self._animate_from_here(SOFT if fade is None else self._tick)
 
     async def async_turn_off(self, fade: float | None = None) -> None:
         """Stop the animation and switch the lights off."""
         self.on = False
-        self._tell()
+        self.async_tell()
         await self._switch_off(SOFT if fade is None else fade)
 
     async def async_change(
         self, change: Callable[[Strip], None], fade: float | None = None
     ) -> None:
-        """Change what the strip shows. While it is on, the lights fade over."""
+        """Change what the strip shows. While it is on, the lights fade over.
+
+        Whoever asks for the change calls ``async_tell`` once everything is changed.
+        """
         seconds = 0 if not self.on else SOFT if fade is None else fade
         self.look = await self._in_worker(self._changed, change, seconds * 1000)
+
+    async def async_set(self, *, master_speed: float | None = None, **settings: Any) -> None:
+        """Change controls of the strip; their names are those of ``Settings``."""
+
+        def change(strip: Strip) -> None:
+            strip.settings = replace(strip.settings, **settings)
+            if master_speed is not None:
+                strip.master_speed = master_speed
+
+        await self.async_change(change)
+        self.async_tell()
 
     def _animate_from_here(self, transition: float) -> None:
         for fixture in self.fixtures:
@@ -198,13 +218,35 @@ class Runtime:
             _LOGGER.exception("The strip %s stopped because of an error", self._entry.title)
             self._ticks.clear()
             self.on = False
-            self._tell()
+            self.async_tell()
 
     # --- frames -----------------------------------------------------------------------------------
 
     @property
+    def frame_rate(self) -> int:
+        """How many frames per second the user wants (K5)."""
+        rate: int = self._entry.options.get(CONF_FRAME_RATE, MAX_FRAME_RATE)
+        return rate
+
+    @callback
+    def async_set_frame_rate(self, rate: int) -> None:
+        """Change the frame rate from the next frame on, and remember it.
+
+        What a frame shows depends on the time alone, so nothing jumps (R5).
+        """
+        options = {**self._entry.options, CONF_FRAME_RATE: rate}
+        self._hass.config_entries.async_update_entry(self._entry, options=options)
+        self._ticks.clear()
+        self.async_tell()
+
+    @property
+    def _tick(self) -> float:
+        """The seconds from one frame to the next."""
+        return 1 / self.frame_rate
+
+    @property
     def tick_rate(self) -> float:
-        """The frames per second, over the last few seconds."""
+        """The frames per second that there really were, over the last 50 frames."""
         if len(self._ticks) < 2:
             return 0
         return (len(self._ticks) - 1) / (self._ticks[-1] - self._ticks[0])
@@ -213,18 +255,20 @@ class Runtime:
         """Send a frame at every tick of a monotonic clock (S2)."""
         begin = due = last = monotonic()
         while last - begin < seconds:
-            now = monotonic()
+            now, tick = monotonic(), self._tick
             self._ticks.append(now)
-            orders = [fixture.order() for fixture in self.fixtures]
+            orders = [fixture.order(tick) for fixture in self.fixtures]
             outcomes, look = await self._in_worker(
                 self._draw, strip, (now - last) * 1000, self._level.at(now), orders
             )
-            if strip is self._strip:
-                self.look = look
             for fixture, order, outcome in zip(self.fixtures, orders, outcomes, strict=True):
                 fixture.take(order, outcome)
+            if strip is self._strip:
+                before, self.look = self.look, look
+                if _entry_on(before) != _entry_on(look):
+                    self.async_tell()
             last = now
-            due = max(due + TICK, monotonic())  # a late frame is not made up for
+            due = max(due + tick, monotonic())  # a late frame is not made up for
             await sleep(due - monotonic())
 
     # --- self-test (H8) ---------------------------------------------------------------------------
@@ -259,7 +303,7 @@ class Runtime:
         for code, spec in EFFECTS.items():
             await self._in_worker(strip.select, code)
             for fixture in self.fixtures:
-                fixture.join(TICK)
+                fixture.join(self._tick)
             with test.effect(spec.meta.name):
                 await self._animate(strip, SWEEP_SECONDS)
                 await gather(*(fixture.finish() for fixture in self.fixtures))
@@ -326,3 +370,9 @@ class Runtime:
                 self.async_turn_on()
 
         self._entry.async_on_unload(async_at_started(self._hass, begin))
+
+
+def _entry_on(look: Mapping[str, Any]) -> int | None:
+    """Return the number of the entry that is on, if a playlist is being played."""
+    playlist: Mapping[str, Any] | None = look["playlist"]
+    return None if playlist is None else playlist["entry"]

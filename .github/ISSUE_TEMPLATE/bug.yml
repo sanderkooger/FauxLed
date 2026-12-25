@@ -1,0 +1,32 @@
+name: Something does not work
+description: A strip, a light or a service does not do what it should
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens, and what did you expect?
+      description: Name the effect if it only happens with one, and quote messages from the log.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: >-
+        Drop the file here that "Download diagnostics" gives, in the menu of the strip in Settings →
+        Devices & services → FauxLed. It leaves out the names of the strip and its lights. If you
+        can, run the self-test first: its report is in the file.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions of FauxLed and Home Assistant
+      placeholder: 0.0.1, 2026.12.3
+    validations:
+      required: true
+  - type: input
+    id: lights
+    attributes:
+      label: Lights
+      description: Their make, and the integration that connects them
+      placeholder: 5 Hue bulbs through ZHA

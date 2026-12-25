@@ -9,7 +9,9 @@ had to be clipped.
 """
 
 import colorsys
+from bisect import bisect_left
 from collections.abc import Callable, Iterable
+from functools import cache
 from math import atan2, cbrt, cos, hypot, pi, sin, tau
 from typing import NamedTuple, Self
 
@@ -270,20 +272,46 @@ def rgb_to_temperature(rgb: RGB) -> Fitted[ColorTemperature]:
     scale = -2 * x + 12 * y + 3
     own_u, own_v = 4 * x / scale, 6 * y / scale
 
-    def tint(mired: float) -> float:
-        u, v = _black_body(1e6 / mired)
-        return hypot(u - own_u, v - own_v)
+    def past(point: _CurvePoint) -> float:
+        """Return how far the curve has gone past the colour here; negative if it still comes."""
+        _, u, v, along_u, along_v = point
+        return (u - own_u) * along_u + (v - own_v) * along_v
 
+    curve = _curve()
+    place = bisect_left(curve, 0.0, key=past)
+    beyond = not 0 < place < len(curve)  # the curve ran out before it came nearest
+    if beyond:
+        mired = curve[max(place - 1, 0)].mired
+    else:
+        before, after = curve[place - 1], curve[place]
+        way = past(before) / (past(before) - past(after))
+        mired = before.mired + (after.mired - before.mired) * way
+    u, v = _black_body(1e6 / mired)
+    tint = hypot(u - own_u, v - own_v)
+    return Fitted(ColorTemperature.from_mired(mired), beyond or tint > _MAX_TINT)
+
+
+class _CurvePoint(NamedTuple):
+    """A point of the black-body curve, and the way that the curve goes there."""
+
+    mired: float
+    u: float
+    v: float
+    along_u: float
+    along_v: float
+
+
+@cache
+def _curve() -> list[_CurvePoint]:
+    """Return the curve in equal steps of 1.8 mired, from cold to warm."""
+    steps = 512
     coldest, warmest = 1e6 / _MAX_KELVIN, 1e6 / _MIN_KELVIN
-    low, high = coldest, warmest
-    for _ in range(30):  # each round keeps the two thirds that hold the nearest point
-        third = (high - low) / 3
-        if tint(low + third) < tint(high - third):
-            high -= third
-        else:
-            low += third
-    beyond = low == coldest or high == warmest  # that end never moved, so the curve ran out
-    return Fitted(ColorTemperature.from_mired(low), beyond or tint(low) > _MAX_TINT)
+    mireds = [coldest + (warmest - coldest) * step / steps for step in range(steps + 1)]
+    places = [_black_body(1e6 / mired) for mired in mireds]
+    neighbours = zip([places[0], *places], [*places[1:], places[-1]], strict=False)
+    ways = ((after[0] - before[0], after[1] - before[1]) for before, after in neighbours)
+    points = zip(mireds, places, ways, strict=True)
+    return [_CurvePoint(mired, *place, *way) for mired, place, way in points]
 
 
 def _black_body(kelvin: float) -> tuple[float, float]:

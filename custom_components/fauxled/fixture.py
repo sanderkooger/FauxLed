@@ -18,12 +18,11 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ENTITY_ID, SERVICE_TURN_OFF, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, State, callback
 
-from .adapters import Adapter, Calibration, Capabilities, Command
+from .adapters import ABILITIES, Adapter, Calibration, Capabilities, Command
 
 _LOGGER = logging.getLogger(__name__)
 
 # All times are in seconds.
-TICK = 0.1  # from one frame to the next
 SOFT = 0.75  # how long a light takes to join in, and WLED's default for every change that shows
 CALL_TIMEOUT = 10  # after which a command counts as failed
 # A command that returns faster than this was only handed over. The light has answered once its new
@@ -41,7 +40,7 @@ class Order(NamedTuple):
     busy: bool = False
     join: bool = False  # nobody knows what the light shows, so it has to be told everything
     again: bool = False  # its last target was dropped
-    transition: float = TICK
+    transition: float = 0
 
 
 type Outcome = Command | Literal["skipped", "dropped"] | None
@@ -63,19 +62,21 @@ class Fixture:
         self.capabilities: Capabilities | None = None
         self.sent = self.answered = self.skipped = self.dropped = self.failed = 0
         self.last_error: str | None = None
+        self.latency: float | None = None  # the usual time to answer: the median of the last ones
         self.latencies: deque[float] = deque(maxlen=50)
 
         self._hass = hass
         self._entry = entry
         self._adapter: Adapter | None = None
         self._available = False
+        self._abilities: tuple[Any, ...] | None = None  # the attributes that say what it can do
         self._clipping_logged = False
 
         self._joining: float | None = SOFT  # the transition of the command that joins the light in
         self._again = False
-        self._pace = TICK
 
         self._command: asyncio.Task[None] | None = None
+        self._late = False  # the command was called off, because it took too long
         self._sent_at = 0.0
         self._confirmed = False  # the light reported a state since the last command
         self._waiting = False  # the last command returned at once, and nothing was reported yet
@@ -94,11 +95,6 @@ class Fixture:
         """Whether the light was asked for a colour it cannot show (C3)."""
         return self._adapter is not None and self._adapter.clipped
 
-    @property
-    def latency(self) -> float | None:
-        """The median time it takes to answer, over the last commands."""
-        return median(self.latencies) if self.latencies else None
-
     @callback
     def observe(self, state: State | None) -> bool:
         """Take over a new state; return whether the light came, went or can do something else."""
@@ -107,15 +103,21 @@ class Fixture:
         if self._available:
             self.confirm()  # getting lost is not an answer
         if state is not None:
-            capabilities = Capabilities.probe(state.attributes)
-            if capabilities != self.capabilities:
-                self.capabilities = capabilities
-                drivable = capabilities.mode is not None
-                self._adapter = Adapter(capabilities, self.calibration) if drivable else None
+            # A light reports a new state after every command, and almost never a new ability.
+            abilities = tuple(map(state.attributes.get, ABILITIES))
+            if abilities != self._abilities:
+                self._abilities = abilities
+                self._take_over(Capabilities.probe(state.attributes))
         if before == (self.ready, self.capabilities):
             return False
         self.join()
         return True
+
+    def _take_over(self, capabilities: Capabilities) -> None:
+        if capabilities != self.capabilities:
+            self.capabilities = capabilities
+            drivable = capabilities.mode is not None
+            self._adapter = Adapter(capabilities, self.calibration) if drivable else None
 
     @callback
     def confirm(self) -> None:
@@ -132,17 +134,24 @@ class Fixture:
         self._joining = transition
 
     @callback
-    def order(self) -> Order | None:
-        """Say what the next frame needs to know; None leaves the fixture out."""
+    def order(self, tick: float) -> Order | None:
+        """Say what the next frame needs to know; None leaves the fixture out.
+
+        ``tick`` is the time from one frame to the next.
+        """
+        busy = self._busy()
         if self._adapter is None or not self._available:
             return None
-        if self._busy():
+        if busy:
             return Order(self._adapter, busy=True)
         joining, self._joining = self._joining, None
         again, self._again = self._again, False
-        if joining is None:
-            return Order(self._adapter, again=again, transition=self._pace)
-        return Order(self._adapter, join=True, transition=joining)
+        if joining is not None:
+            return Order(self._adapter, join=True, transition=joining)
+        # The light can only be told something at a tick, so its next command follows after this
+        # many. The transition lasts until then (S2).
+        ticks = max(ceil((self.latency or 0) / tick - 1e-6), 1)
+        return Order(self._adapter, again=again, transition=round(ticks * tick, 3))
 
     @callback
     def take(self, order: Order | None, outcome: Outcome) -> None:
@@ -173,37 +182,54 @@ class Fixture:
             await self.finish()
 
     async def finish(self) -> None:
-        """Wait for the command that is under way; it cannot take longer than its time limit."""
+        """Wait for the command that is under way, but no longer than its time limit."""
         if self._command is not None and not self._command.done():
-            await asyncio.wait([self._command])
+            left = self._sent_at + CALL_TIMEOUT - monotonic()
+            _, late = await asyncio.wait([self._command], timeout=max(left, 0))
+            if late:
+                self._call_off(self._command)
+                await asyncio.wait(late, timeout=1)  # it only has to notice
 
     # --- commands ---------------------------------------------------------------------------------
 
     def _busy(self) -> bool:
         now = monotonic()
+        if self._command is not None and not self._command.done():
+            # A timer for each command would do this too, but cost more (docs/adr/0008).
+            if now - self._sent_at >= CALL_TIMEOUT:
+                self._call_off(self._command)
+            return True
         if self._waiting and now - self._sent_at >= _PATIENCE:
             self._waiting = False
-        under_way = self._command is not None and not self._command.done()
-        return under_way or self._waiting or now < self._rests_until
+        return self._waiting or now < self._rests_until
+
+    def _call_off(self, command: asyncio.Task[None]) -> None:
+        if not self._late:  # only once, so that it can clean up behind it
+            self._late = True
+            command.cancel()
 
     def _send(self, command: Command, rest: float = 0) -> None:
         self.sent += 1
         self._sent_at = monotonic()
         self._rests_until = self._sent_at + rest
-        self._confirmed = self._waiting = False
+        self._confirmed = self._waiting = self._late = False
         self._command = self._entry.async_create_background_task(
             self._hass, self._perform(command), f"{self._entry.title} to {self.entity_id}"
         )
 
     async def _perform(self, command: Command) -> None:
         try:
-            async with asyncio.timeout(CALL_TIMEOUT):
-                await self._hass.services.async_call(
-                    LIGHT_DOMAIN,
-                    command.service,
-                    {ATTR_ENTITY_ID: self.entity_id, **command.data},
-                    blocking=True,
-                )
+            await self._hass.services.async_call(
+                LIGHT_DOMAIN,
+                command.service,
+                {ATTR_ENTITY_ID: self.entity_id, **command.data},
+                blocking=True,
+            )
+        except asyncio.CancelledError:
+            if not self._late:
+                raise  # the strip is being removed
+            self._failed(TimeoutError(f"no answer within {CALL_TIMEOUT} seconds"))
+            return
         except Exception as err:
             self._failed(err)
             return
@@ -216,12 +242,11 @@ class Fixture:
             self._waiting = True
 
     def _answered(self) -> None:
-        """Measure the latency, and match the transitions to it (S2)."""
+        """Measure the latency."""
         self._waiting = False
         self.answered += 1
         self.latencies.append(monotonic() - self._sent_at)
-        # A light can only be told something at a tick, so the next command follows after this:
-        self._pace = round(max(ceil(median(self.latencies) / TICK - 1e-6), 1) * TICK, 3)
+        self.latency = median(self.latencies)
 
     def _failed(self, err: Exception) -> None:
         self.failed += 1

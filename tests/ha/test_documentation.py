@@ -14,6 +14,7 @@ from fakes import SELF_TEST, FakeLight, FakeTime, add_strip
 
 ROOT = Path(__file__).parents[2]
 ATTRIBUTES = {"effect", "palette", "speed", "master_speed", "intensity"}
+ATTRIBUTES |= {f"{kind}{number}" for kind in ("custom", "check") for number in (1, 2, 3)}
 
 
 def examples() -> list[Any]:
@@ -32,6 +33,10 @@ async def test_the_example_works(
 ) -> None:
     if "recorder" in example:
         assert RECORDER_SCHEMA(example)
+        # The history of the lights is only half of it: every command is an event as well.
+        excluded = example["recorder"]["exclude"]
+        assert excluded["entities"]
+        assert excluded["event_types"] == ["call_service"]
         return
     if isinstance(example, list):
         example = {"alias": "The actions by themselves", "triggers": [], "actions": example}
@@ -55,3 +60,10 @@ async def test_the_example_works(
     shown = hass.states.get("light.shelf").attributes
     checked = asked.keys() & ATTRIBUTES
     assert {key: shown[key] for key in checked} == {key: asked[key] for key in checked}
+    colors = {f"color{number}": color for number, color in enumerate(shown["colors"], 1)}
+    assert {key: colors[key] for key in asked.keys() & colors} == {
+        key: asked[key] for key in asked.keys() & colors
+    }
+    if "entries" in asked:
+        for entry, wanted in zip(shown["playlist"], asked["entries"], strict=True):
+            assert entry.items() >= {k: v for k, v in wanted.items() if k != "duration"}.items()

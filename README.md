@@ -11,16 +11,18 @@ them in order, and run WLED's 1-D effects and palettes across them under the nam
 Each column is a bulb, and time runs from top to bottom: 12 seconds on a strip of 8 bulbs. Sunrise
 is still dark then, because it takes an hour.
 
-## Status: Phase 3 — more effects
+## Status: Phase 4 — getting ready for the first release
 
 - Any mix of lights that can be dimmed becomes a strip, in Home Assistant's user interface.
 - 135 of WLED's 165 strip effects and all 73 palettes work, with WLED's defaults, and 11 of its
   particle systems are among them. [The list of all effects](docs/parity.md) says why the others do
   not: nearly all of them react to sound.
-- Services change effect, palette, speed and intensity. A self-test shows whether the lights keep
-  up.
+- Every control of an effect can be changed: speed, intensity, palette, three colours, custom
+  sliders and checkboxes. Playlists show effects one after another.
+- A self-test shows whether the lights keep up.
 
-It has been tested with simulated lights only, not yet on real bulbs.
+It has been tested with simulated lights only, not yet on real bulbs. There is no release yet;
+[CHANGELOG.md](CHANGELOG.md) says what the first one will bring.
 
 ## Before you start
 
@@ -55,7 +57,8 @@ it to `dist/`.
 3. Switch on the light that appears, and choose an effect.
 
 A strip called Shelf becomes `light.shelf`. It works in scenes, scripts and automations like any
-other light, and FauxLed adds [services](docs/guide.md#services) for the rest:
+other light. For the rest there are [services](docs/guide.md#services), and
+[sliders](docs/guide.md#the-controls-of-an-effect) on the page of the strip:
 
 ```yaml
 - action: light.turn_on
@@ -76,8 +79,8 @@ other light, and FauxLed adds [services](docs/guide.md#services) for the rest:
     speed: 90
 ```
 
-[The guide](docs/guide.md) covers the rest: which lights work, options, services, the self-test,
-limitations, troubleshooting and how to remove FauxLed.
+[The guide](docs/guide.md) covers the rest: which lights work, options, controls, services,
+playlists, the self-test, limitations, troubleshooting and how to remove FauxLed.
 
 ## Look at effects without a bulb
 
@@ -98,6 +101,7 @@ A `.gif` plays in real time. A `.png` shows the whole run at once, as above.
 
 - [docs/guide.md](docs/guide.md): using FauxLed in Home Assistant
 - [docs/parity.md](docs/parity.md): every WLED effect, and whether FauxLed has it
+- [CHANGELOG.md](CHANGELOG.md): what changes from one version to the next
 - [docs/requirements.md](docs/requirements.md): the full specification
 - [docs/architecture.md](docs/architecture.md): how it is built, and what is still open
 - [ADR 0001](docs/adr/0001-engine-design-and-language.md): the design of the engine, with benchmarks
@@ -105,6 +109,9 @@ A `.gif` plays in real time. A `.png` shows the whole run at once, as above.
 - [ADR 0003](docs/adr/0003-driving-real-lights.md): how lights are driven, and what that costs
 - [ADR 0004](docs/adr/0004-what-an-effect-knows-of-the-past.md): what an effect knows of the past
 - [ADR 0005](docs/adr/0005-particles-and-their-memory.md): particles and their memory
+- [ADR 0006](docs/adr/0006-wleds-controls-in-home-assistant.md): WLED's controls in Home Assistant
+- [ADR 0007](docs/adr/0007-playlists.md): playlists, and what they leave out
+- [ADR 0008](docs/adr/0008-frame-rate-and-load.md): the frame rate, and what a strip costs
 - [tools/PARSE_NOTES.md](tools/PARSE_NOTES.md): how the lists of effects and palettes in
   [`data/`](src/fauxled/data) were derived from WLED
 

@@ -11,7 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
-from fakes import SELF_TEST, FakeLight, FakeTime, add_strip, call
+from fakes import SELF_TEST, FakeLight, FakeTime, add_strip, call, settle
 from harness import async_fire_time_changed, get_diagnostics_for_config_entry
 
 SENSORS = {"frames_sent", "frames_skipped", "frames_dropped", "tick_rate", "highest_latency"}
@@ -20,7 +20,7 @@ SENSORS = {"frames_sent", "frames_skipped", "frames_dropped", "tick_rate", "high
 async def values(hass: HomeAssistant) -> dict[str, str]:
     """Return the sensors after their next update."""
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
-    await hass.async_block_till_done()
+    await settle()
     return {name: hass.states.get(f"sensor.shelf_{name}").state for name in SENSORS}
 
 
@@ -62,7 +62,9 @@ async def test_the_sensors_count_frames_and_measure_the_pace(
     latencies = hass.states.get("sensor.shelf_highest_latency").attributes["lights"]
     assert latencies == {"light.a": 0, "light.b": 250}
 
-    await call(hass, "light.turn_off")
+    switching_off = hass.async_create_task(call(hass, "light.turn_off"))
+    await clock.passes(1)
+    await switching_off
     assert float((await values(hass))["tick_rate"]) == 0
 
 
@@ -82,7 +84,7 @@ async def test_the_diagnostics_explain_what_the_strip_does(
 
     assert (report["on"], report["brightness"]) == (True, 200)
     assert report["strip"]["effect"] == "FX_MODE_RAINBOW_CYCLE"
-    assert report["tick_rate"] == pytest.approx(10)
+    assert (report["frame_rate"], report["tick_rate"]) == (10, pytest.approx(10))
     assert report["self_test"] is None
     first, second = report["lights"]
     assert first["capabilities"]["mode"] == "rgb"

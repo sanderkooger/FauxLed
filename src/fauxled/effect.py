@@ -23,7 +23,8 @@ from fauxled.rng import Random
 
 ORANGE = RGB(255, 160, 0)  # the colour a new WLED strip starts with
 
-_TOPS = {
+# The highest value of each control that is a number; the lowest is 0.
+TOPS = {
     "speed": 255,
     "intensity": 255,
     "custom1": 255,
@@ -55,7 +56,7 @@ class Settings:
 
     def __post_init__(self) -> None:
         """Check every value."""
-        for name, top in _TOPS.items():
+        for name, top in TOPS.items():
             if not _is_whole(getattr(self, name), top):
                 raise ValueError(f"{name} must be a whole number from 0 to {top}")
         for name in ("check1", "check2", "check3"):
@@ -73,6 +74,16 @@ def is_color(value: object) -> bool:
 
 def _is_whole(value: object, top: int) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= top
+
+
+def to_json(setting: Any) -> Any:
+    """Return a setting as a plain JSON value: a colour becomes a list."""
+    return list(setting) if isinstance(setting, RGB) else setting
+
+
+def from_json(value: Any) -> Any:
+    """Turn a list of three channels back into a colour; ``Settings`` checks the rest."""
+    return RGB(*value) if isinstance(value, list | tuple) and len(value) == 3 else value
 
 
 def scale(slider: int) -> float:

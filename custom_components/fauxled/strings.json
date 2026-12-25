@@ -77,24 +77,154 @@
     "light": {
       "strip": {
         "state_attributes": {
-          "speed": { "name": "Effect speed" },
-          "master_speed": { "name": "Master speed" },
-          "intensity": { "name": "Effect intensity" },
-          "palette": { "name": "Palette" },
-          "colors": { "name": "Colors" },
-          "palette_list": { "name": "Available palettes" }
+          "speed": {
+            "name": "Effect speed"
+          },
+          "master_speed": {
+            "name": "Master speed"
+          },
+          "intensity": {
+            "name": "Effect intensity"
+          },
+          "palette": {
+            "name": "Palette"
+          },
+          "colors": {
+            "name": "Colors"
+          },
+          "custom1": {
+            "name": "Custom slider 1"
+          },
+          "custom2": {
+            "name": "Custom slider 2"
+          },
+          "custom3": {
+            "name": "Custom slider 3"
+          },
+          "check1": {
+            "name": "Checkbox 1"
+          },
+          "check2": {
+            "name": "Checkbox 2"
+          },
+          "check3": {
+            "name": "Checkbox 3"
+          },
+          "controls": {
+            "name": "Controls of this effect"
+          },
+          "playlist": {
+            "name": "Playlist"
+          },
+          "playlist_entry": {
+            "name": "Entry of the playlist"
+          },
+          "palette_list": {
+            "name": "Available palettes"
+          }
         }
       }
     },
+    "number": {
+      "speed": {
+        "name": "Effect speed"
+      },
+      "intensity": {
+        "name": "Effect intensity"
+      },
+      "master_speed": {
+        "name": "Master speed"
+      },
+      "frame_rate": {
+        "name": "Frame rate"
+      }
+    },
+    "select": {
+      "palette": {
+        "name": "Palette"
+      }
+    },
     "sensor": {
-      "frames_sent": { "name": "Frames sent" },
-      "frames_skipped": { "name": "Frames skipped" },
-      "frames_dropped": { "name": "Frames dropped" },
-      "tick_rate": { "name": "Tick rate" },
+      "frames_sent": {
+        "name": "Frames sent"
+      },
+      "frames_skipped": {
+        "name": "Frames skipped"
+      },
+      "frames_dropped": {
+        "name": "Frames dropped"
+      },
+      "tick_rate": {
+        "name": "Tick rate"
+      },
       "max_latency": {
         "name": "Highest latency",
         "state_attributes": {
-          "lights": { "name": "Usual latency per light, in milliseconds" }
+          "lights": {
+            "name": "Usual latency per light, in milliseconds"
+          }
+        }
+      }
+    }
+  },
+  "selector": {
+    "playlist_entry": {
+      "fields": {
+        "effect": {
+          "name": "Effect",
+          "description": "The name of an effect from the effect list of the strip."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long the entry stays, from a second to a day. The default is 10 seconds."
+        },
+        "palette": {
+          "name": "Palette",
+          "description": "The name of a WLED palette from the list of available palettes of the strip, or its number in WLED."
+        },
+        "speed": {
+          "name": "Effect speed",
+          "description": "The speed slider of the effect, as in WLED."
+        },
+        "intensity": {
+          "name": "Effect intensity",
+          "description": "The value of the slider, as in WLED."
+        },
+        "color1": {
+          "name": "First color",
+          "description": "The main color, which is also the color of the light. WLED calls it Fx."
+        },
+        "color2": {
+          "name": "Second color",
+          "description": "The background in most effects. WLED calls it Bg."
+        },
+        "color3": {
+          "name": "Third color",
+          "description": "Only a few effects use it. WLED calls it Cs."
+        },
+        "custom1": {
+          "name": "Custom slider 1",
+          "description": "The value of the slider, as in WLED. The default is 128."
+        },
+        "custom2": {
+          "name": "Custom slider 2",
+          "description": "The value of the slider, as in WLED. The default is 128."
+        },
+        "custom3": {
+          "name": "Custom slider 3",
+          "description": "The value of the slider, as in WLED, where this one only goes up to 31. The default is 16."
+        },
+        "check1": {
+          "name": "Checkbox 1",
+          "description": "Whether option 1 of the effect is on."
+        },
+        "check2": {
+          "name": "Checkbox 2",
+          "description": "Whether option 2 of the effect is on."
+        },
+        "check3": {
+          "name": "Checkbox 3",
+          "description": "Whether option 3 of the effect is on."
         }
       }
     }
@@ -112,7 +242,11 @@
     },
     "next_effect": {
       "name": "Next effect",
-      "description": "Shows the effect that follows in the effect list of the strip. Some effects flash."
+      "description": "Shows the effect that follows in the effect list of the strip, or the next entry while a playlist plays. Some effects flash."
+    },
+    "previous_effect": {
+      "name": "Previous effect",
+      "description": "Shows the effect before in the effect list of the strip, or the entry before while a playlist plays. Some effects flash."
     },
     "set_speed": {
       "name": "Set speed",
@@ -148,14 +282,90 @@
         }
       }
     },
+    "set_colors": {
+      "name": "Set colors",
+      "description": "Changes the colors of an effect. Give at least one of the three. Some effects flash if one color is very light and another very dark.",
+      "fields": {
+        "color1": {
+          "name": "First color",
+          "description": "The main color, which is also the color of the light. WLED calls it Fx."
+        },
+        "color2": {
+          "name": "Second color",
+          "description": "The background in most effects. WLED calls it Bg."
+        },
+        "color3": {
+          "name": "Third color",
+          "description": "Only a few effects use it. WLED calls it Cs."
+        }
+      }
+    },
+    "set_custom_sliders": {
+      "name": "Set custom sliders",
+      "description": "Changes the extra sliders that some effects have. Give at least one of the three. What they do depends on the effect; the strip lists the controls of its effect in an attribute. Choosing an effect can reset them.",
+      "fields": {
+        "custom1": {
+          "name": "Custom slider 1",
+          "description": "The value of the slider, as in WLED. The default is 128."
+        },
+        "custom2": {
+          "name": "Custom slider 2",
+          "description": "The value of the slider, as in WLED. The default is 128."
+        },
+        "custom3": {
+          "name": "Custom slider 3",
+          "description": "The value of the slider, as in WLED, where this one only goes up to 31. The default is 16."
+        }
+      }
+    },
+    "set_checkboxes": {
+      "name": "Set checkboxes",
+      "description": "Turns options on or off that some effects have. Give at least one of the three. What they do depends on the effect; the strip lists the controls of its effect in an attribute. Choosing an effect can reset them.",
+      "fields": {
+        "check1": {
+          "name": "Checkbox 1",
+          "description": "Whether option 1 of the effect is on."
+        },
+        "check2": {
+          "name": "Checkbox 2",
+          "description": "Whether option 2 of the effect is on."
+        },
+        "check3": {
+          "name": "Checkbox 3",
+          "description": "Whether option 3 of the effect is on."
+        }
+      }
+    },
+    "start_playlist": {
+      "name": "Start playlist",
+      "description": "Shows effects one after another, each for a while and with its own controls. A strip that is off stays off, and starts once it is switched on. Choosing an effect ends the playlist. Some effects flash.",
+      "fields": {
+        "entries": {
+          "name": "Entries",
+          "description": "What to show, in this order. A control that an entry does not mention is as usual for its effect."
+        },
+        "repeat": {
+          "name": "Rounds",
+          "description": "How often to play the list. 0 means without end. After the last round, the strip stays on the last entry."
+        },
+        "transition": {
+          "name": "Transition",
+          "description": "How long one entry takes to fade over to the next, but never longer than the entry lasts."
+        }
+      }
+    },
+    "stop_playlist": {
+      "name": "Stop playlist",
+      "description": "Ends the playlist. The strip goes on with the effect that it shows now."
+    },
     "self_test": {
       "name": "Self-test",
       "description": "Plays every effect for two seconds and reports how the lights coped, with the latency of each. Afterwards the strip goes on with what it was doing. Some effects flash."
     }
   },
   "exceptions": {
-    "no_speed": {
-      "message": "Give an effect speed, a master speed or both."
+    "nothing_given": {
+      "message": "Give at least one of these: {fields}."
     },
     "test_running": {
       "message": "A self-test of this strip is already running."

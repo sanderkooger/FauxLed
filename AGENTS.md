@@ -1,9 +1,10 @@
 # AGENTS.md
 
 The working manual for coding agents and people. [docs/requirements.md](docs/requirements.md) is the
-specification. FauxLed is in Phase 3: it runs in Home Assistant, and has all of WLED's effects for
-strips that need no sound, except Image. [docs/parity.md](docs/parity.md) says how far it is with
-each of them.
+specification. FauxLed is in Phase 4: it has all of WLED's effects for strips that need no sound,
+except Image, and is being made ready for its first release. [docs/parity.md](docs/parity.md) says
+how far it is with each effect, and [docs/architecture.md](docs/architecture.md#open-questions) what
+is still open.
 
 ## Repo map
 
@@ -13,6 +14,7 @@ each of them.
 | `src/fauxled/engine.py` | `Strip`: time, crossfades, skipped targets, saved state |
 | `src/fauxled/effect.py` | The effect API: `Settings`, `Context`, the `@effect` registry, `render()`, and `recall()` for particles |
 | `src/fauxled/effects/` | The effects, one file each. Those that begin with `ps_` have particles. |
+| `src/fauxled/playlist.py` | `Playlist`: which look is on at which moment. `Strip` plays it. |
 | `src/fauxled/particles.py` | How particles move, collide, leave a tail and give light |
 | `src/fauxled/palette.py`, `color.py`, `rng.py` | Palettes, colour conversions and blending, seeded randomness |
 | `src/fauxled/cli.py` | The `fauxled` command. Its pictures need Pillow, the `cli` extra. |
@@ -23,7 +25,8 @@ each of them.
 | `…/runtime.py` | `Runtime`: the frame loop of a strip, and its worker thread |
 | `…/fixture.py` | `Fixture`: pace, latency and failures of one light |
 | `…/adapters.py` | `Adapter`: turns a colour into a command for one light |
-| `…/light.py`, `services.py`, `sensor.py` | The entities, and the services that act on the light |
+| `…/light.py`, `services.py` | The strip as a light, and the services that act on it |
+| `…/number.py`, `select.py`, `sensor.py` | The sliders, the list of palettes and the sensors; `entity.py` has what they share |
 | `…/config_flow.py`, `diagnostics.py`, `self_test.py` | Setting up, the file for bug reports, the self-test |
 | `…/strings.json`, `translations/en.json` | All texts. The two files are the same. |
 | `hacs.json` | Tells HACS to install `fauxled.zip` from a release |
@@ -31,6 +34,7 @@ each of them.
 | `tools/PARSE_NOTES.md` | How every field of them was derived, and what is undetermined |
 | `tools/build_parity.py` | Generates `parity.json`, the status of every effect, and the table in `docs/parity.md` |
 | `tools/bench_frame.py` | Measures the processor time per frame |
+| `tools/bench_load.py` | Measures what a strip costs in a real Home Assistant (K5) |
 | `tools/build_bundle.py` | Packs the integration and the core into `fauxled.zip` |
 | `tests/` | The tests of the core; `golden_frames.json` holds a hash of what each effect draws |
 | `tests/ha/` | The tests of the integration, with fake lights and fake time in `fakes.py` |
@@ -39,6 +43,7 @@ each of them.
 | `docs/architecture.md` | How it is built, and what is still open |
 | `docs/adr/` | Decisions, with their reasons and measurements |
 | `docs/provenance.md` | What was taken from WLED, what was read, and what is undetermined |
+| `CHANGELOG.md` | What changes for users |
 
 ## Commands
 
@@ -60,6 +65,7 @@ uv run fauxled gallery --seed 4 --seconds 12 --out docs/images/gallery.png  # fo
 uv run python tests/test_golden.py                    # store new golden hashes
 uv run python tools/build_parity.py                   # the status of every effect, after adding one
 uv run python tools/bench_frame.py                    # processor time per frame, 1.5 minutes
+uv run python tools/bench_load.py                     # load of a real Home Assistant, 6 minutes
 uv run python tools/build_bundle.py                   # what a release installs: dist/fauxled.zip
 ```
 
@@ -75,8 +81,9 @@ uv run --isolated --python 3.13 --all-extras pytest -q tests/ha
 ```
 
 If a golden test fails, the pictures changed. Only if that was the plan, look at a preview and store
-the new hashes. The numbers in [ADR 0001](docs/adr/0001-engine-design-and-language.md) come from the
-benchmark; run it again after a change to the frame path.
+the new hashes. The numbers in [ADR 0001](docs/adr/0001-engine-design-and-language.md) and
+[ADR 0008](docs/adr/0008-frame-rate-and-load.md) come from the two benchmarks; run them again after
+a change to the frame path.
 
 ### Regenerating the manifest
 
@@ -219,11 +226,15 @@ async def test_a_dimmed_strip_dims_its_lights(hass: HomeAssistant, clock: FakeTi
 
 1. Write the test in `tests/ha/test_services.py`, and add the name to the list at the top.
 2. Add the name and its fields to `_SERVICES` in `services.py`, and a method called `async_` plus
-   the name to `StripLight` in `light.py`. Change the strip only through `Runtime.async_change`,
-   which does it in the worker thread.
+   the name to `StripLight` in `light.py`. Change controls with `Runtime.async_set`, and anything
+   else with `_change`. Both do it in the worker thread and then tell all entities.
 3. Describe it in `services.yaml`, `icons.json` and `strings.json`, and copy the last one to
    `translations/en.json`.
 4. Add it to the table in [docs/guide.md](docs/guide.md#services).
+
+**A slider or a list:** write the test in `tests/ha/test_controls.py`, and add the slider to
+`NUMBERS` in `number.py`. The strip holds the value, so the entity must not keep one
+([ADR 0006](docs/adr/0006-wleds-controls-in-home-assistant.md)).
 
 **A sensor:** write the test in `tests/ha/test_diagnostics.py`, and add the sensor to `SENSORS` in
 `sensor.py`, to `icons.json`, to both files with texts and to the guide. **Another kind of entity**
@@ -232,12 +243,14 @@ needs a file of its own, named after the platform, and a place in `PLATFORMS` in
 ## Releasing
 
 For maintainers. Set the version in `src/fauxled/__init__.py`, in
-`custom_components/fauxled/manifest.json` and in `tests/test_repository.py`. After the merge, push a
-tag such as `v0.1.0`. `release.yml` runs all checks and publishes the release with `fauxled.zip`.
+`custom_components/fauxled/manifest.json` and in `tests/test_repository.py`, and give "Unreleased"
+in `CHANGELOG.md` its number and date. After the merge, push a tag such as `v0.1.0`. `release.yml`
+runs all checks and publishes the release with `fauxled.zip`.
 
 ## Definition of done
 
 - `ruff check`, `ruff format --check`, `mypy src custom_components` and `pytest -q` all pass.
 - New behaviour has a test that failed before the change.
-- The docs match the code, and anything undetermined is written down.
+- The docs match the code, `CHANGELOG.md` names what users will notice, and anything undetermined is
+  written down.
 - Nothing from WLED was copied beyond what [docs/provenance.md](docs/provenance.md) lists.

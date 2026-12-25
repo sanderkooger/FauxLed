@@ -17,8 +17,8 @@ Every light that Home Assistant can dim can be a pixel, whatever its make. Kinds
 - **A light group counts as one light.** So three bulbs in one lamp can be one pixel.
 - A light that is unavailable is left out, and joins in when it returns.
 - A light that takes long to answer gets fewer frames. It does not slow down the others.
-- A strip can have any number of lights. Sending gets more expensive with each of them; see
-  [the measurements](adr/0003-driving-real-lights.md#what-it-costs).
+- A strip can have any number of lights. Each of them makes it more expensive for the processor; see
+  [Frame rate](#frame-rate).
 
 FauxLed has not been tried on real bulbs yet, only on simulated ones.
 
@@ -33,6 +33,8 @@ Choose **Configure** at the strip, in **Settings → Devices & services → Faux
 |---|---|---|
 | Brightness | 100 % | How bright this light gets compared with the rest of the strip |
 | Fade between frames | on | Turn it off if the light flickers or lags behind. It then jumps from frame to frame. |
+
+The [frame rate](#frame-rate) is a slider on the page of the strip.
 
 ## The light of the strip
 
@@ -55,7 +57,39 @@ change one of them by hand, it stays that way until the strip has something new 
 | `master_speed` | How fast time runs for the strip, 0.1–5 |
 | `intensity` | The second slider of the effect, 0–255. Its meaning depends on the effect. |
 | `palette`, `palette_list` | The palette, and those to choose from |
-| `colors` | The three colours of WLED. Only the first can be changed yet. |
+| `colors` | The three colours of WLED. The first is that of the light. |
+| `custom1`, `custom2`, `custom3` | The custom sliders, 0–255, but 0–31 for the third |
+| `check1`, `check2`, `check3` | The checkboxes, `true` or `false` |
+| `controls` | [The controls that the effect has](#the-controls-of-an-effect), and what WLED calls them |
+| `playlist`, `playlist_entry` | [The playlist](#playlists) that plays, and the number of the entry that is on |
+
+## The controls of an effect
+
+An effect uses some of WLED's controls, and leaves the others alone. The attribute `controls` tells
+which. For Meteor, it has these among others, so `custom1` is the number of meteors:
+
+| Control | WLED calls it |
+|---|---|
+| `intensity` | Trail |
+| `custom1` | # of Meteors |
+| `check3` | Smooth |
+
+The controls that mean the same in every effect are also on the page of the strip, in **Settings →
+Devices & services → FauxLed**. They can go on a dashboard and into automations like any other
+entity:
+
+| Entity | Control |
+|---|---|
+| Effect speed | `speed` |
+| Effect intensity | `intensity` |
+| Master speed | `master_speed` |
+| Palette | `palette` |
+
+All others have a service. The page of the strip also has the [frame rate](#frame-rate).
+
+An effect may bring its own settings when it is chosen, as in WLED. So set its controls after it. A
+control that WLED shows but that does nothing here is not in the list.
+[provenance.md](provenance.md#undetermined) says which and why.
 
 ## Services
 
@@ -65,14 +99,19 @@ target. They change what it shows, but never switch it on or off.
 | Service | Fields | What it does |
 |---|---|---|
 | `fauxled.set_effect` | `effect` | Shows another effect |
-| `fauxled.next_effect` | | Shows the effect that follows in the list |
+| `fauxled.next_effect` | | Shows the effect that follows in the list, or the next entry of a playlist |
+| `fauxled.previous_effect` | | Shows the effect before in the list, or the entry before in a playlist |
 | `fauxled.set_speed` | `speed` 0–255, `master_speed` 0.1–5, or both | Changes the speed without a jump or a restart |
 | `fauxled.set_intensity` | `intensity` 0–255 | Changes the second slider |
 | `fauxled.set_palette` | `palette`: a name, or WLED's number | Changes the palette |
+| `fauxled.set_colors` | `color1`, `color2` and `color3`, or some of them | Changes the colours. Most effects have the second in the background, and few have a third. |
+| `fauxled.set_custom_sliders` | `custom1` and `custom2` 0–255, `custom3` 0–31, or some of them | Changes the extra sliders that some effects have |
+| `fauxled.set_checkboxes` | `check1`, `check2` and `check3`, or some of them | Turns options of the effect on or off |
+| `fauxled.start_playlist` | `entries`, `repeat`, `transition` | Shows effects one after another, [see below](#playlists) |
+| `fauxled.stop_playlist` | | Stays on the entry that is on |
 | `fauxled.self_test` | | Tests the strip, [see below](#self-test) |
 
-Capitals do not matter in the names of effects and palettes. An effect may bring its own settings
-when it is chosen, so set speed, intensity and palette after it. In Sunrise and Slow Transition, the
+Capitals do not matter in the names of effects and palettes. In Sunrise and Slow Transition, the
 speed is [a number of minutes](#light-that-changes-for-minutes). In Percent, the intensity is how
 much of the strip is lit: nothing at 0, and all of it at 100. Above that, it goes dark again from
 its start.
@@ -107,6 +146,27 @@ Half speed for whatever is playing, for example in a script:
     entity_id: light.shelf
   data:
     master_speed: 0.5
+```
+
+Two red scanners that cross each other over a dark blue background:
+
+```yaml
+- action: light.turn_on
+  target:
+    entity_id: light.shelf
+  data:
+    effect: Scanner
+    rgb_color: [255, 0, 0]
+- action: fauxled.set_colors
+  target:
+    entity_id: light.shelf
+  data:
+    color2: [0, 0, 40]
+- action: fauxled.set_checkboxes
+  target:
+    entity_id: light.shelf
+  data:
+    check1: true # "Dual"
 ```
 
 ### Light that changes for minutes
@@ -170,10 +230,65 @@ right after it, and then the colour or the palette:
 
 Every other colour or palette that you set later takes as long.
 
+### Playlists
+
+A playlist shows effects one after another, each for a while and with controls of its own:
+
+```yaml
+alias: An evening in three parts
+triggers:
+  - trigger: sun
+    event: sunset
+actions:
+  - action: fauxled.start_playlist
+    target:
+      entity_id: light.shelf
+    data:
+      entries:
+        - effect: Color Clouds
+          palette: Sunset
+          duration: "01:30:00"
+        - effect: Breathe
+          palette: Ocean
+          speed: 60
+          duration:
+            minutes: 45
+        - effect: Solid
+          color1: [255, 120, 20]
+      repeat: 1
+      transition: 20
+  - action: light.turn_on
+    target:
+      entity_id: light.shelf
+    data:
+      brightness_pct: 50
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `entries` | | From 1 to 100 entries |
+| `repeat` | 0 | How often to play the list. 0 is without end. |
+| `transition` | 0.75 | How many seconds one entry takes to fade over to the next, but never longer than that one lasts |
+
+| Field of an entry | Default | Meaning |
+|---|---|---|
+| `effect` | | The name of the effect |
+| `duration` | 10 | From a second to a day: seconds, `"hh:mm:ss"`, or hours, minutes and seconds |
+| `palette`, `speed`, `intensity`, `color1` to `color3`, `custom1` to `custom3`, `check1` to `check3` | as usual for the effect | As in the services |
+
+- After the last round, the strip stays on the last entry.
+- `fauxled.next_effect` and `fauxled.previous_effect` go through the entries.
+- **Choosing an effect ends the playlist**, even if it is the one that is on. So does a scene with
+  the strip in it. Another colour, palette or speed holds until the next entry.
+- While the strip is off, the playlist waits. After a restart, it goes on where it was.
+- If two entries in a row have the same effect, it goes on, and only its controls change.
+- To keep a playlist for later, put the action into a script.
+
 ## Self-test
 
 The self-test plays every effect for two seconds, four and a half minutes in all, and then goes on
-with what the strip was doing. Switching the strip on or off stops it.
+with what the strip was doing. With a low [frame rate](#frame-rate) it takes up to seven minutes.
+Switching the strip on or off stops it.
 
 ```yaml
 - action: fauxled.self_test
@@ -195,18 +310,45 @@ Each strip has five diagnostic sensors, which are updated every 30 seconds:
 | Frames sent | Commands to all lights together |
 | Frames skipped | Not sent because nothing had changed |
 | Frames dropped | Not sent because the light was still busy. Normal for a slow light. |
-| Tick rate | Frames a second; 10 while the strip is on, 0 while it is off |
+| Tick rate | Frames a second that there really were. While the strip is on, it should be the [frame rate](#frame-rate). |
 | Highest latency | The longest that a light took to answer lately. Its attribute `lights` has the usual latency of each light. |
 
 **Download diagnostics**, in the menu of the strip, gives a file for bug reports. It leaves out the
 names of the strip and its lights.
 
+## Frame rate
+
+A strip shows ten frames a second, and its lights fade from one to the next. The slider **Frame
+rate** on the page of the strip lowers that, down to one. It works at once and without a jump, and
+stays as it is after a restart.
+
+Fewer frames mean less work. This is how much of one processor core eight lights took on
+[our computer](adr/0008-frame-rate-and-load.md#how-it-was-measured), with all of Home Assistant:
+
+| Frames a second | 10 | 5 | 2 | 1 |
+|---|---|---|---|---|
+| Share of a core | 4.8 % | 2.4 % | 0.9 % | 0.5 % |
+
+Leave it at ten, unless one of these is true:
+
+- **The server cannot keep up.** The sensor "Tick rate" then stays below the frame rate, or Home
+  Assistant reacts late while the strip is on.
+- **The strip is long, or there are several.** 16 lights at five frames a second cost less than
+  eight lights at ten.
+- **Other devices in the same Zigbee or Z-Wave network react late** while the strip is on. FauxLed
+  sends fewer commands to a light that answers slowly, but cannot see how busy the network is.
+
+Try five first. Calm effects, such as Aurora, Color Clouds, Pacifica and Sunrise, look the same even
+at one or two. What flashes or runs, such as Morse Code, Heartbeat and PacMan, changes most, because
+the lights miss what happens between two frames. A strip also obeys its controls with the next
+frame: at one frame a second, that is up to a second later.
+
 ## Keep the lights out of the history
 
-While an effect runs, Home Assistant records every change of every light. In
-[our measurement](adr/0003-driving-real-lights.md#what-it-costs), eight lights filled the database
-with about 6 GB a day and nearly doubled the load on the processor. So exclude the lights of a strip
-in `configuration.yaml`:
+While an effect runs, Home Assistant stores every change of every light, and every command to it as
+well. In [our measurement](adr/0008-frame-rate-and-load.md#what-it-costs), eight lights filled the
+database with 2.3 GB a day and nearly doubled the load on the processor. Home Assistant keeps ten
+days of that. So exclude both in `configuration.yaml`, and restart Home Assistant:
 
 ```yaml
 recorder:
@@ -215,10 +357,16 @@ recorder:
       - light.shelf_left
       - light.shelf_middle
       - light.shelf_right
+    event_types:
+      - call_service
 ```
 
 If you already have a `recorder:` section, add to that one. The strip's own light can stay: it
-changes only when you change it.
+changes only when you change it, or when a [playlist](#playlists) goes on.
+
+The last two lines have a price: the logbook no longer says which action changed something, for all
+of Home Assistant. If you want to keep that, leave them out. The database then still grows by 1 GB a
+day.
 
 ## Flashing
 
@@ -262,16 +410,22 @@ colour. These things can change that:
 - **Two settings with white or yellow** make the whole strip pulse slightly, three to four times a
   second: Saw with an intensity of about 64, and Two Dots on exactly six lights with an intensity
   above 240.
+- **Two light colours and a dark one in Oscillate.** Its lights then flash up to four times a
+  second.
+
+A [frame rate](#frame-rate) of five or less helps against all of them. A light can go up or down
+only once in a frame, so none flashes more than three times a second then, whatever the effect and
+its speed. A playlist cannot flash by itself, since each of its entries lasts at least a second.
 
 FauxLed warns, but does not stop you. In the self-test, no effect passes the limit.
 
 ## Limitations
 
 - 135 of WLED's 165 strip effects are built. [The list of all effects](parity.md) has the others.
-- WLED's second and third colour, and the extra sliders and checkboxes of some effects, keep their
-  defaults. No service changes them yet.
-- A scene brings back the effect, the brightness and the first colour. Speeds, intensity and palette
-  need a call of their own.
+- A scene brings back the effect, the brightness and the first colour. Add the entities for speeds,
+  intensity and palette to it, and it brings these back too. If the effect has a speed or a palette
+  of its own, that one may win until you choose the scene again. The other controls and playlists
+  cannot be in a scene. A script can set everything.
 - Two strips with a light in common both send to it. Switch one off first.
 - Lights of the Z-Wave.Me integration ignore a brightness that comes with a colour, so dark parts of
   an effect are too bright on them.
@@ -283,6 +437,7 @@ FauxLed warns, but does not stop you. In the self-test, no effect passes the lim
 | "The FauxLed core is missing" in the log | The source code was installed instead of `fauxled.zip`. [Install the zip.](../README.md#install) |
 | A light flickers or lags behind | Turn off **Fade between frames** for it. |
 | A light moves in steps | It answers slowly. The sensor "Highest latency" shows how slowly. |
+| All lights move in steps, or Home Assistant is slow while a strip is on | The server has too much to do. [Keep the lights out of the history](#keep-the-lights-out-of-the-history), and then lower the [frame rate](#frame-rate). |
 | One light is brighter than the others | Lower its brightness under **Calibrate a light**. |
 | "… cannot show all colours …" in the log | It is a white light, and shows what it can. |
 | "… does not take commands …" in the log | Home Assistant reports errors for this light. FauxLed keeps trying, at most 30 seconds apart. |

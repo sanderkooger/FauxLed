@@ -1,0 +1,41 @@
+# Changelog
+
+What changes for the people who use FauxLed. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow
+[Semantic Versioning](https://semver.org/): as long as they begin with 0, a new minor version may
+break something that worked before, and this file says so.
+
+## 0.0.1 — 25 December 2026
+
+The first release.
+
+### Added
+
+- **A strip from the lights you have.** Any mix of lights that Home Assistant can dim behaves as one
+  WLED strip, one light for each pixel. Pick the lights and put them in order; there is nothing else
+  to set up.
+- **135 of WLED's 165 strip effects**, 11 of its particle systems among them, and all 73 palettes,
+  under WLED's names and with WLED's defaults. [All effects](docs/parity.md)
+- **A light like any other.** The strip works in dashboards, scenes, scripts and automations. Its
+  brightness belongs to you: no effect changes it.
+- **Every control of WLED's effects.** There are services for speed, intensity, palette, all three
+  colours, the custom sliders and the checkboxes, and sliders and a list for those that mean the
+  same in every effect. The master speed makes the whole strip faster or slower without a jump.
+- **Playlists**, which show effects one after another, each for a while and with its own controls,
+  and services for the next and the previous effect.
+- **Smooth on slow lights.** Every light gets its own pace, and one that is slow, lost or refuses
+  commands does not hold up the others. Single lights can be dimmed or told to do without fades.
+- **A frame rate that you can lower**, for a slow server or a slow radio network.
+- **Nothing is lost at a restart.** Effect, controls and playlist go on where they were.
+- **Ways to see what is going on:** a self-test that plays every effect, five diagnostic sensors,
+  and a file for bug reports without names in it.
+- **Pictures of effects without a light**, with the command `fauxled preview`.
+
+### Before you use it
+
+- Some effects flash. [Which ones, and when they flash too often](docs/guide.md#flashing)
+- Home Assistant stores every change of every light and every command, 2 GB a day for a strip of
+  eight, unless you [tell it not to](docs/guide.md#keep-the-lights-out-of-the-history).
+- FauxLed is tested with simulated lights and, on 25 December 2026, on five IKEA KAJPLATS spots in
+  Home Assistant: the self-test passed all 135 effects. Those bulbs answer in about 0.6 s, so most
+  frames are dropped and the strip runs at about two frames a second on them.

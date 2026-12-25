@@ -51,6 +51,14 @@ COLOR_MODES = (ColorMode.RGBWW, ColorMode.RGBW, ColorMode.RGB, ColorMode.XY, Col
 # The modes FauxLed can drive. A light that can only be on or off cannot be a pixel.
 DRIVEN_MODES = (*COLOR_MODES, ColorMode.COLOR_TEMP, ColorMode.BRIGHTNESS)
 
+# The attributes of a light that tell what it can do.
+ABILITIES = (
+    ATTR_SUPPORTED_COLOR_MODES,
+    ATTR_SUPPORTED_FEATURES,
+    ATTR_MIN_COLOR_TEMP_KELVIN,
+    ATTR_MAX_COLOR_TEMP_KELVIN,
+)
+
 # The largest difference per channel that is not worth sending, as in fauxled.engine (S7).
 _TOLERANCE = 1
 # How far a colour is from the nearest white, in Oklab at equal lightness: up to _NEAR it counts as
@@ -71,14 +79,12 @@ class Capabilities:
     @classmethod
     def probe(cls, attributes: Mapping[str, Any]) -> Self:
         """Read the capabilities from the attributes of a light's state."""
-        supported = attributes.get(ATTR_SUPPORTED_COLOR_MODES) or ()
+        modes, features, min_kelvin, max_kelvin = map(attributes.get, ABILITIES)
         return cls(
-            mode=next((mode for mode in DRIVEN_MODES if mode in supported), None),
-            transition=bool(
-                (attributes.get(ATTR_SUPPORTED_FEATURES) or 0) & LightEntityFeature.TRANSITION
-            ),
-            min_kelvin=attributes.get(ATTR_MIN_COLOR_TEMP_KELVIN) or DEFAULT_MIN_KELVIN,
-            max_kelvin=attributes.get(ATTR_MAX_COLOR_TEMP_KELVIN) or DEFAULT_MAX_KELVIN,
+            mode=next((mode for mode in DRIVEN_MODES if mode in (modes or ())), None),
+            transition=bool((features or 0) & LightEntityFeature.TRANSITION),
+            min_kelvin=min_kelvin or DEFAULT_MIN_KELVIN,
+            max_kelvin=max_kelvin or DEFAULT_MAX_KELVIN,
         )
 
 

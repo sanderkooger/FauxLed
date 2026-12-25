@@ -3,6 +3,15 @@
     "light": {
       "strip": { "default": "mdi:led-strip-variant" }
     },
+    "number": {
+      "speed": { "default": "mdi:speedometer" },
+      "intensity": { "default": "mdi:tune-variant" },
+      "master_speed": { "default": "mdi:clock-fast" },
+      "frame_rate": { "default": "mdi:filmstrip" }
+    },
+    "select": {
+      "palette": { "default": "mdi:palette" }
+    },
     "sensor": {
       "frames_sent": { "default": "mdi:check" },
       "frames_skipped": { "default": "mdi:debug-step-over" },
@@ -14,9 +23,15 @@
   "services": {
     "set_effect": { "service": "mdi:creation" },
     "next_effect": { "service": "mdi:skip-next" },
+    "previous_effect": { "service": "mdi:skip-previous" },
     "set_speed": { "service": "mdi:speedometer" },
     "set_intensity": { "service": "mdi:tune-variant" },
     "set_palette": { "service": "mdi:palette" },
+    "set_colors": { "service": "mdi:invert-colors" },
+    "set_custom_sliders": { "service": "mdi:tune" },
+    "set_checkboxes": { "service": "mdi:checkbox-multiple-marked-outline" },
+    "start_playlist": { "service": "mdi:playlist-play" },
+    "stop_playlist": { "service": "mdi:playlist-remove" },
     "self_test": { "service": "mdi:stethoscope" }
   }
 }

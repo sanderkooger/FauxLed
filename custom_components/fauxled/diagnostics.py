@@ -28,6 +28,7 @@ async def async_get_config_entry_diagnostics(
         "on": runtime.on,
         "brightness": runtime.brightness,
         "strip": runtime.look,
+        "frame_rate": runtime.frame_rate,
         "tick_rate": round(runtime.tick_rate, 2),
         "lights": [_light(hass, fixture) for fixture in runtime.fixtures],
         "self_test": None if runtime.report is None else _without_names(runtime.report),

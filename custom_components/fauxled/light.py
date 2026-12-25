@@ -1,8 +1,9 @@
 """The strip as a light entity."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from typing import Any
+from datetime import timedelta
+from typing import Any, Literal
 
 from homeassistant.components.light import (
     ATTR_BRIGHTNESS,
@@ -23,18 +24,14 @@ from fauxled.color import RGB, ColorTemperature, rgb_to_temperature, temperature
 from fauxled.effect import controls
 from fauxled.effects import EFFECTS
 from fauxled.engine import Strip
-from fauxled.manifest import load_palettes
+from fauxled.playlist import Entry, Playlist
 
 from .adapters import COLOR_MODES
-from .const import DOMAIN
+from .const import DOMAIN, EFFECT_CODES, EFFECT_NAMES, PALETTE_NAMES
+from .fixture import SOFT
 from .runtime import FauxLedConfigEntry
 
 PARALLEL_UPDATES = 0  # nothing here waits for a device, and the lights have their own pace
-
-# WLED's names, from the manifest and the registry of effects.
-EFFECT_CODES = {spec.meta.name: code for code, spec in EFFECTS.items()}
-EFFECT_NAMES = sorted(EFFECT_CODES)
-PALETTE_NAMES = [palette.name for palette in load_palettes()]  # the position is WLED's ID
 
 
 async def async_setup_entry(
@@ -61,7 +58,7 @@ class StripLight(LightEntity, RestoreEntity):
     _attr_translation_key = "strip"
     _attr_supported_features = LightEntityFeature.EFFECT | LightEntityFeature.TRANSITION
     _attr_effect_list = EFFECT_NAMES
-    _unrecorded_attributes = frozenset({"palette_list"})
+    _unrecorded_attributes = frozenset({"controls", "palette_list", "playlist"})
 
     def __init__(self, entry: FauxLedConfigEntry) -> None:
         """Describe the strip."""
@@ -112,9 +109,12 @@ class StripLight(LightEntity, RestoreEntity):
 
         spec = EFFECTS[look["effect"]]
         palette = PALETTE_NAMES[look["palette"]]
-        shown = controls(spec.meta).keys() - spec.idle
+        shown = {
+            name: label for name, label in controls(spec.meta).items() if name not in spec.idle
+        }
         colorful = "color1" in shown or palette.startswith("* Color")
         red, green, blue = look["color1"]
+        playlist = look["playlist"]
 
         self._attr_available = any(fixture.ready for fixture in runtime.fixtures)
         self._attr_is_on = runtime.on
@@ -130,6 +130,11 @@ class StripLight(LightEntity, RestoreEntity):
             "intensity": look["intensity"],
             "palette": palette,
             "colors": [look["color1"], look["color2"], look["color3"]],
+            **{name: look[name] for name in ("custom1", "custom2", "custom3")},
+            **{name: look[name] for name in ("check1", "check2", "check3")},
+            "controls": shown,
+            "playlist": playlist and list(map(_as_asked_for, playlist["entries"])),
+            "playlist_entry": playlist and playlist["entry"] % len(playlist["entries"]) + 1,
             "palette_list": PALETTE_NAMES,
         }
 
@@ -153,7 +158,7 @@ class StripLight(LightEntity, RestoreEntity):
 
         await self._runtime.async_change(change, fade)
         self._runtime.async_turn_on(kwargs.get(ATTR_BRIGHTNESS), fade)
-        self._refresh()
+        self._runtime.async_tell()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Switch the strip and its lights off."""
@@ -167,53 +172,73 @@ class StripLight(LightEntity, RestoreEntity):
         await self._change(_selection(_effect_code(effect)))
 
     async def async_next_effect(self) -> None:
-        """Show the effect that follows in the list."""
-        place = EFFECT_NAMES.index(EFFECTS[self._runtime.look["effect"]].meta.name)
-        await self.async_set_effect(EFFECT_NAMES[(place + 1) % len(EFFECT_NAMES)])
+        """Show the next entry of the playlist, or else the effect that follows in the list."""
+        await self._change(_step(1))
 
-    async def async_set_speed(
-        self, speed: int | None = None, master_speed: float | None = None
-    ) -> None:
+    async def async_previous_effect(self) -> None:
+        """Show the entry before in the playlist, or else the effect before in the list."""
+        await self._change(_step(-1))
+
+    async def async_set_speed(self, **speeds: float) -> None:
         """Change the speed of the effect, of the whole strip, or both."""
-        if speed is None and master_speed is None:
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_speed")
-
-        def change(strip: Strip) -> None:
-            if speed is not None:
-                strip.settings = replace(strip.settings, speed=speed)
-            if master_speed is not None:
-                strip.master_speed = master_speed
-
-        await self._change(change)
+        await self._set(("speed", "master_speed"), speeds)
 
     async def async_set_intensity(self, intensity: int) -> None:
         """Change the second control of the effect; what it does depends on the effect."""
-        await self._set(intensity=intensity)
+        await self._runtime.async_set(intensity=intensity)
 
     async def async_set_palette(self, palette: str) -> None:
         """Take the colours from another palette, given by name or by WLED's ID."""
-        await self._set(palette=_palette_id(palette))
+        await self._runtime.async_set(palette=_palette_id(palette))
+
+    async def async_set_colors(self, **colors: tuple[int, int, int]) -> None:
+        """Change some of the three colours of the strip."""
+        await self._set(("color1", "color2", "color3"), colors)
+
+    async def async_set_custom_sliders(self, **sliders: int) -> None:
+        """Change some of the sliders that mean something else in every effect."""
+        await self._set(("custom1", "custom2", "custom3"), sliders)
+
+    async def async_set_checkboxes(self, **checkboxes: bool) -> None:
+        """Turn options of the effect on or off."""
+        await self._set(("check1", "check2", "check3"), checkboxes)
+
+    async def async_start_playlist(
+        self, entries: list[dict[str, Any]], repeat: int, transition: float = SOFT
+    ) -> None:
+        """Show one look after another, each for a while."""
+        playlist = Playlist(tuple(map(_playlist_entry, entries)), repeat, transition * 1000)
+        await self._change(lambda strip: strip.play(playlist), transition)
+
+    async def async_stop_playlist(self) -> None:
+        """Stay on the entry that is on now."""
+        await self._change(lambda strip: strip.play(None))
 
     async def async_self_test(self) -> dict[str, Any]:
         """Play every effect for a moment and return how the lights coped (H8)."""
         return await self._runtime.async_self_test()
 
-    async def _set(self, **settings: Any) -> None:
-        def change(strip: Strip) -> None:
-            strip.settings = replace(strip.settings, **settings)
+    async def _set(self, names: Sequence[str], given: Mapping[str, Any]) -> None:
+        """Change those of the named controls that were given; one is the least."""
+        if not given:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="nothing_given",
+                translation_placeholders={"fields": ", ".join(names)},
+            )
+        await self._runtime.async_set(**_settings(given))
 
-        await self._change(change)
-
-    async def _change(self, change: Callable[[Strip], None]) -> None:
-        await self._runtime.async_change(change)
-        self._refresh()
+    async def _change(self, change: Callable[[Strip], None], fade: float | None = None) -> None:
+        await self._runtime.async_change(change, fade)
+        self._runtime.async_tell()
 
 
 def _selection(code: str, *, restart: bool = False) -> Callable[[Strip], None]:
     """Return a change that starts an effect.
 
     If it is the active one already, it goes on: scenes choose it every time. With ``restart``, it
-    begins again. That is for a strip that was off, so that Sunrise works every morning.
+    begins again. That is for a strip that was off, so that Sunrise works every morning. A playlist
+    ends in any case, or it would soon show something else than what the user has chosen.
     """
 
     def select(strip: Strip) -> None:
@@ -221,8 +246,51 @@ def _selection(code: str, *, restart: bool = False) -> Callable[[Strip], None]:
             strip.select(code)
         elif restart:
             strip.restart()
+        else:
+            strip.play(None)
 
     return select
+
+
+def _step(step: Literal[1, -1]) -> Callable[[Strip], None]:
+    """Return a change that goes on to the next effect, or back to the one before."""
+
+    def go(strip: Strip) -> None:
+        if strip.playlist is not None:
+            strip.skip(step)
+            return
+        place = EFFECT_NAMES.index(EFFECTS[strip.effect].meta.name)
+        strip.select(EFFECT_CODES[EFFECT_NAMES[(place + step) % len(EFFECT_NAMES)]])
+
+    return go
+
+
+def _settings(given: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the fields of a service as settings of the core."""
+    settings = {
+        name: RGB(*value) if name.startswith("color") else value for name, value in given.items()
+    }
+    if "palette" in given:
+        settings["palette"] = _palette_id(given["palette"])
+    return settings
+
+
+def _playlist_entry(asked_for: Mapping[str, Any]) -> Entry:
+    """Return an entry of a playlist as the core wants it."""
+    controls = dict(asked_for)
+    effect: str = controls.pop("effect")
+    duration: timedelta = controls.pop("duration")
+    ms = round(duration.total_seconds() * 1000)
+    return Entry(_effect_code(effect), ms, _settings(controls))
+
+
+def _as_asked_for(saved: Mapping[str, Any]) -> dict[str, Any]:
+    """Return an entry of a playlist the way the user wrote it, from the state of the strip."""
+    controls = dict(saved)
+    effect, ms = EFFECTS[controls.pop("effect")].meta.name, controls.pop("ms")
+    if "palette" in controls:
+        controls["palette"] = PALETTE_NAMES[controls["palette"]]
+    return {"effect": effect, "duration": ms / 1000, **controls}
 
 
 def _effect_code(name: str) -> str:

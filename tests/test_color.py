@@ -187,6 +187,34 @@ def test_temperature_round_trips(kelvin: int) -> None:
     assert not back.clipped
 
 
+@pytest.mark.parametrize("color", [WHITE, RGB(255, 160, 0), RGB(255, 200, 150), RGB(190, 210, 255)])
+def test_no_other_temperature_is_nearer(color: RGB) -> None:
+    def uv(rgb: RGB) -> tuple[float, float]:
+        """Return the CIE 1960 coordinates, in which the distance to a white is defined."""
+        red, green, blue = rgb_to_linear(rgb)
+        x = 0.4124 * red + 0.3576 * green + 0.1805 * blue
+        y = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+        z = 0.0193 * red + 0.1192 * green + 0.9505 * blue
+        return 4 * x / (x + 15 * y + 3 * z), 6 * y / (x + 15 * y + 3 * z)
+
+    def away(kelvin: int) -> float:
+        return hypot(*(a - b for a, b in zip(uv(color), black_body(kelvin), strict=True)))
+
+    found = rgb_to_temperature(color).color.kelvin
+
+    assert away(found) <= min(map(away, range(1700, 15000, 10))) + 1e-4
+
+
+def black_body(kelvin: int) -> tuple[float, float]:
+    """Return the CIE 1960 coordinates of a black body, by Krystek's published formula."""
+    return (
+        (0.860117757 + 1.54118254e-4 * kelvin + 1.28641212e-7 * kelvin**2)
+        / (1 + 8.42420235e-4 * kelvin + 7.08145163e-7 * kelvin**2),
+        (0.317398726 + 4.22806245e-5 * kelvin + 4.20481691e-8 * kelvin**2)
+        / (1 - 2.89741816e-5 * kelvin + 1.61456053e-7 * kelvin**2),
+    )
+
+
 def test_mired_is_a_million_over_kelvin() -> None:
     assert ColorTemperature(2000).mired == 500
     assert ColorTemperature.from_mired(153) == ColorTemperature(6536)

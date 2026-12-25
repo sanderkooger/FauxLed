@@ -8,13 +8,24 @@ import sys
 import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, fields, replace
-from typing import Any
+from typing import Any, Literal
 
 from fauxled.color import BLACK, RGB, crossfade
-from fauxled.effect import EffectSpec, Memory, Settings, defaults, is_color, recall, render
-from fauxled.effects import EFFECTS
+from fauxled.effect import (
+    EffectSpec,
+    Memory,
+    Settings,
+    defaults,
+    from_json,
+    is_color,
+    recall,
+    render,
+    to_json,
+)
+from fauxled.effects import EFFECTS, find
 from fauxled.palette import Wrap
 from fauxled.particles import Particle
+from fauxled.playlist import Playlist
 
 SOLID = "FX_MODE_STATIC"  # the effect a strip starts with, as in WLED
 MIN_SPEED, MAX_SPEED = 0.1, 5.0  # the limits of the master speed (P2a)
@@ -87,6 +98,10 @@ class Strip:
         self._before = (BLACK,) * len(self.fixtures)
         self._changed_ms = 0.0  # the strip time of that moment
         self._memory: Memory | None = None
+        # The playlist, the number of the entry that is on, and how long it has been on.
+        self._playlist: Playlist | None = None
+        self._entry = 0
+        self._entry_ms = 0.0
 
         self._last_tick: float | None = None
         self._fade_left_ms = 0.0
@@ -103,13 +118,16 @@ class Strip:
     def select(self, code: str) -> None:
         """Start an effect from its beginning.
 
-        The settings WLED presets with the effect are applied; all others stay as they are.
+        The settings WLED presets with the effect are applied; all others stay as they are. A
+        playlist ends, because this is what the user wants to see now.
         """
-        spec = _find(code)
+        spec = find(code)
+        self._playlist = None
         self._change(spec, replace(self._settings, **defaults(spec.meta)), afresh=True)
 
     def restart(self) -> None:
-        """Start the active effect from its beginning again, with its settings as they are."""
+        """Start the active effect from its beginning again, with its settings; a playlist ends."""
+        self._playlist = None
         self._change(self._spec, self._settings, afresh=True)
 
     @property
@@ -131,7 +149,14 @@ class Strip:
     def master_speed(self, speed: float) -> None:
         self._master_speed = _number("master_speed", speed, MIN_SPEED, MAX_SPEED)
 
-    def _change(self, spec: EffectSpec, settings: Settings, *, afresh: bool = False) -> None:
+    def _change(
+        self,
+        spec: EffectSpec,
+        settings: Settings,
+        *,
+        afresh: bool = False,
+        fade_ms: float | None = None,
+    ) -> None:
         """Take over a new look, and fade over to it if it differs from the old one right now."""
         old = self._draw()
         if self._shown or self._strip_ms:  # else the strip is new, and all its lights are dark
@@ -141,7 +166,65 @@ class Strip:
         if afresh:
             self._effect_ms, self._memory = 0.0, Memory(0, ()) if spec.step else None
         if self._draw() != old:
-            self._fade_left_ms = self.crossfade_ms
+            self._fade_left_ms = self.crossfade_ms if fade_ms is None else fade_ms
+
+    # --- playlists (ADR 0007) ---------------------------------------------------------------------
+
+    @property
+    def playlist(self) -> Playlist | None:
+        """The playlist that is being played."""
+        return self._playlist
+
+    def play(self, playlist: Playlist | None) -> None:
+        """Show the entries of a playlist one after another, from the beginning of the first.
+
+        Settings that are changed in the meantime hold until the next entry. After the last round,
+        the strip stays on the last entry. None ends a playlist and leaves its look as it is.
+        """
+        self._playlist = playlist
+        if playlist is not None:
+            self._turn_to(playlist, 0, self.crossfade_ms, afresh=True)
+
+    def skip(self, step: Literal[1, -1]) -> None:
+        """Go to the next entry of the playlist, or back to the one before.
+
+        Before the first entry comes the last one of the list, and after the very last entry the
+        playlist is over.
+        """
+        playlist = self._playlist
+        if playlist is None:
+            raise ValueError("there is no playlist")
+        if self._entry == playlist.last and step == 1:
+            self._playlist = None
+        else:
+            number = self._entry + step
+            number = number if number >= 0 else len(playlist.entries) - 1
+            self._turn_to(playlist, number, self.crossfade_ms)
+
+    def _turn_to(
+        self, playlist: Playlist, number: int, fade_ms: float, *, afresh: bool = False
+    ) -> None:
+        """Show an entry. If its effect is on already, it goes on unless ``afresh`` is set."""
+        self._entry, self._entry_ms = number, 0.0
+        entry = playlist.entry(number)
+        spec = find(entry.effect)
+        afresh = afresh or spec is not self._spec
+        self._change(spec, entry.settings, afresh=afresh, fade_ms=min(fade_ms, entry.ms))
+
+    def _play_on(self, playlist: Playlist, elapsed_ms: float) -> float:
+        """Let a playlist go on; return for how much of this time the present look has been on.
+
+        An entry begins at its own moment, which is hardly ever that of a frame.
+        """
+        number, ms = playlist.place(self._entry, self._entry_ms + elapsed_ms)
+        if number != self._entry:
+            self._pass(elapsed_ms - ms)
+            self._turn_to(playlist, number, playlist.crossfade_ms)
+            elapsed_ms = ms
+        self._entry_ms = ms
+        if number == playlist.last and ms >= playlist.entry(number).ms:
+            self._playlist = None
+        return elapsed_ms
 
     # --- frames -----------------------------------------------------------------------------------
 
@@ -155,17 +238,9 @@ class Strip:
     def advance(self, elapsed_ms: float) -> Frame:
         """Let time pass and return the frame that follows."""
         _number("elapsed_ms", elapsed_ms, 0)
-        passed = elapsed_ms * self._master_speed
-        self._strip_ms += passed
-        self._effect_ms += passed * self._spec.pace(self._settings)
-        self._memory = recall(
-            self._spec,
-            self._settings,
-            length=len(self.fixtures),
-            t=self._effect_ms,
-            seed=self._seed,
-            memory=self._memory,
-        )
+        if self._playlist is not None:
+            elapsed_ms = self._play_on(self._playlist, elapsed_ms)
+        self._pass(elapsed_ms)
 
         colors = self._draw()
         if self._shown is None or elapsed_ms >= self._fade_left_ms:
@@ -179,6 +254,20 @@ class Strip:
             self._fade_left_ms -= elapsed_ms
         self._shown = colors
         return Frame(tuple(map(self._target, self.fixtures, colors)))
+
+    def _pass(self, elapsed_ms: float) -> None:
+        """Let time pass for the effect and its particles."""
+        passed = elapsed_ms * self._master_speed
+        self._strip_ms += passed
+        self._effect_ms += passed * self._spec.pace(self._settings)
+        self._memory = recall(
+            self._spec,
+            self._settings,
+            length=len(self.fixtures),
+            t=self._effect_ms,
+            seed=self._seed,
+            memory=self._memory,
+        )
 
     def _draw(self) -> tuple[RGB, ...]:
         return render(
@@ -219,11 +308,11 @@ class Strip:
 
     def snapshot(self) -> dict[str, Any]:
         """Return everything that is needed to go on from here, as plain JSON values (S9, H5)."""
-        settings = {field.name: getattr(self._settings, field.name) for field in fields(Settings)}
-        memory = self._memory
+        names = (field.name for field in fields(Settings))
+        memory, playlist = self._memory, self._playlist
         return {
             "effect": self.effect,
-            **{name: list(v) if isinstance(v, RGB) else v for name, v in settings.items()},
+            **{name: to_json(getattr(self._settings, name)) for name in names},
             "master_speed": self._master_speed,
             "seed": self._seed,
             "effect_ms": self._effect_ms,
@@ -231,6 +320,8 @@ class Strip:
             "before": [list(color) for color in self._before],
             "changed_ms": self._changed_ms,
             "memory": memory and [memory.step, [list(particle) for particle in memory.particles]],
+            "playlist": playlist
+            and {**playlist.saved, "entry": self._entry, "entry_ms": self._entry_ms},
         }
 
     def restore(self, state: Mapping[str, Any]) -> None:
@@ -239,15 +330,16 @@ class Strip:
         What the state does not mention gets its default. Raises ``ValueError`` and changes nothing
         if a value is not valid.
         """
-        spec = _find(state.get("effect", SOLID))
+        spec = find(state.get("effect", SOLID))
         names = [field.name for field in fields(Settings) if field.name in state]
-        settings = Settings(**{name: _setting(state[name]) for name in names})
+        settings = Settings(**{name: from_json(state[name]) for name in names})
         master_speed = _number("master_speed", state.get("master_speed", 1.0), MIN_SPEED, MAX_SPEED)
         effect_ms = _number("effect_ms", state.get("effect_ms", 0.0), 0)
         strip_ms = _number("strip_ms", state.get("strip_ms", 0.0), 0)
         before = _frame("before", state.get("before", []), len(self.fixtures))
         changed_ms = _number("changed_ms", state.get("changed_ms", 0.0), 0, strip_ms)
         memory = _memory("memory", state.get("memory"))
+        playlist, entry, entry_ms = _playlist("playlist", state.get("playlist"))
         seed = state.get("seed", 0)
         if not isinstance(seed, int):
             raise ValueError("seed must be a whole number")
@@ -255,14 +347,9 @@ class Strip:
         self._spec, self._settings, self._master_speed = spec, settings, master_speed
         self._effect_ms, self._strip_ms, self._seed = effect_ms, strip_ms, seed
         self._before, self._changed_ms, self._memory = before, changed_ms, memory
+        self._playlist, self._entry, self._entry_ms = playlist, entry, entry_ms
         self._fade_left_ms = self.crossfade_ms
         self._sent.clear()
-
-
-def _find(code: object) -> EffectSpec:
-    if not isinstance(code, str) or code not in EFFECTS:
-        raise ValueError(f"effect {code} is not implemented")
-    return EFFECTS[code]
 
 
 def _number(name: str, value: object, low: float, high: float = MAX_FLOAT) -> float:
@@ -274,7 +361,7 @@ def _number(name: str, value: object, low: float, high: float = MAX_FLOAT) -> fl
 
 def _frame(name: str, value: object, length: int) -> tuple[RGB, ...]:
     """Return a saved frame, cut or filled up with dark lights to fit a strip of this length."""
-    colors = tuple(map(_setting, value)) if isinstance(value, list | tuple) else ()
+    colors = tuple(map(from_json, value)) if isinstance(value, list | tuple) else ()
     if not isinstance(value, list | tuple) or not all(map(is_color, colors)):
         raise ValueError(f"{name} must be a list of RGB colours with channels from 0 to 255")
     return (*colors, *(BLACK,) * length)[:length]
@@ -301,6 +388,13 @@ def _particle(name: str, value: object) -> Particle:
     raise ValueError(f"{name} must have six numbers for every particle, the last a whole one")
 
 
-def _setting(value: Any) -> Any:
-    """Turn a list of three channels back into a colour; ``Settings`` checks the rest."""
-    return RGB(*value) if isinstance(value, list | tuple) and len(value) == 3 else value
+def _playlist(name: str, value: Any) -> tuple[Playlist | None, int, float]:
+    """Return a saved playlist, the number of the entry that was on, and how long it had been on."""
+    if value is None:
+        return None, 0, 0.0
+    playlist = Playlist.load(value)
+    number, ms = value.get("entry", 0), value.get("entry_ms", 0.0)
+    last = MAX_FLOAT if playlist.last is None else playlist.last
+    if not isinstance(number, int):
+        raise ValueError(f"the entry of a {name} must be a whole number")
+    return playlist, int(_number("entry", number, 0, last)), _number("entry_ms", ms, 0)

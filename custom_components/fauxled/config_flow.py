@@ -150,9 +150,8 @@ class FauxLedOptionsFlow(OptionsFlowWithReload):
         return calibration
 
     def _save(self, fixtures: list[str], calibration: dict[str, Any]) -> ConfigFlowResult:
-        return self.async_create_entry(
-            data={CONF_FIXTURES: fixtures, CONF_CALIBRATION: calibration}
-        )
+        changes = {CONF_FIXTURES: fixtures, CONF_CALIBRATION: calibration}
+        return self.async_create_entry(data={**self.config_entry.options, **changes})
 
 
 class _Problem(NamedTuple):

@@ -1,0 +1,30 @@
+name: An effect looks different from WLED
+description: An effect or a palette of FauxLed does not look the way it does on a WLED strip
+labels: [effect]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Some differences are known: [the list of all effects](https://github.com/sanderkooger/FauxLed/blob/main/docs/parity.md)
+        and [what is undetermined](https://github.com/sanderkooger/FauxLed/blob/main/docs/provenance.md#undetermined).
+        Please describe what you see. Do not paste or quote WLED's code: FauxLed is written without it.
+  - type: input
+    id: effect
+    attributes:
+      label: Effect
+      description: And its palette and controls, if they are not the defaults
+      placeholder: Meteor with 5 meteors
+    validations:
+      required: true
+  - type: textarea
+    id: difference
+    attributes:
+      label: What does it do in WLED, and what does it do here?
+      description: A video or photos of a WLED strip help a lot.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions of FauxLed and WLED, and the number of lights
+      placeholder: 0.0.1, 15.0.0, 8 lights

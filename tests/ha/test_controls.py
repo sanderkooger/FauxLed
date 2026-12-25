@@ -1,0 +1,160 @@
+"""The sliders and the palette list on the page of a strip (H2)."""
+
+from typing import Any
+
+import pytest
+from homeassistant.core import HomeAssistant, State
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
+
+from fakes import FakeLight, FakeTime, add_strip, call, control
+from fauxled.effects import EFFECTS
+from fauxled.manifest import load_palettes
+from harness import async_capture_events, mock_restore_cache_with_extra_data
+
+SPEED, INTENSITY = "number.shelf_effect_speed", "number.shelf_effect_intensity"
+MASTER_SPEED, FRAME_RATE = "number.shelf_master_speed", "number.shelf_frame_rate"
+PALETTE = "select.shelf_palette"
+CONTROLS = (SPEED, INTENSITY, MASTER_SPEED, PALETTE)
+
+
+def values(hass: HomeAssistant) -> list[str]:
+    return [hass.states.get(entity_id).state for entity_id in CONTROLS]
+
+
+def attribute(hass: HomeAssistant, name: str) -> Any:
+    return hass.states.get("light.shelf").attributes.get(name)
+
+
+async def test_the_controls_belong_to_the_strip(hass: HomeAssistant) -> None:
+    await add_strip(hass, FakeLight("a"))
+
+    registry = er.async_get(hass)
+    entities = er.async_entries_for_config_entry(registry, "shelf")
+    controls = {e.entity_id: e for e in entities if e.domain in ("number", "select")}
+    strip = registry.async_get("light.shelf")
+    assert strip is not None
+    assert set(controls) == {*CONTROLS, FRAME_RATE}
+    assert {entity.device_id for entity in controls.values()} == {strip.device_id}
+    assert {name for name, e in controls.items() if e.entity_category} == {FRAME_RATE}
+    assert controls[FRAME_RATE].entity_category == "config"
+    assert values(hass) == ["128", "128", "1.0", "Default"]
+    assert hass.states.get(FRAME_RATE).state == "10"
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "limits"),
+    [
+        (SPEED, (0, 255, 1)),
+        (INTENSITY, (0, 255, 1)),
+        (MASTER_SPEED, (0.1, 5, 0.1)),
+        (FRAME_RATE, (1, 10, 1)),
+    ],
+)
+async def test_a_slider_has_the_scale_of_its_control(
+    hass: HomeAssistant, entity_id: str, limits: tuple[float, float, float]
+) -> None:
+    await add_strip(hass, FakeLight("a"))
+
+    attributes = hass.states.get(entity_id).attributes
+    assert tuple(attributes[name] for name in ("min", "max", "step")) == limits
+    for value in (limits[0] - 0.1, limits[1] + 0.1):
+        with pytest.raises(ServiceValidationError):
+            await control(hass, entity_id, value)
+
+
+async def test_the_palette_list_has_all_palettes(hass: HomeAssistant) -> None:
+    await add_strip(hass, FakeLight("a"))
+
+    options = hass.states.get(PALETTE).attributes["options"]
+    assert options == [palette.name for palette in load_palettes()]
+
+
+async def test_a_control_changes_the_strip(hass: HomeAssistant, clock: FakeTime) -> None:
+    light = FakeLight("a", clock)
+    await add_strip(hass, light)
+    await call(hass, "light.turn_on", effect="Breathe")
+    await clock.passes(1)
+
+    await control(hass, SPEED, 200)
+    await control(hass, INTENSITY, 3)
+    await control(hass, MASTER_SPEED, 2.5)
+    await control(hass, PALETTE, "Lava")
+
+    names = ("effect", "speed", "intensity", "master_speed", "palette")
+    assert [attribute(hass, name) for name in names] == ["Breathe", 200, 3, 2.5, "Lava"]
+    assert values(hass) == ["200", "3", "2.5", "Lava"]
+
+
+async def test_the_controls_follow_what_the_services_and_the_effect_set(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    await add_strip(hass, FakeLight("a", clock))
+
+    await call(hass, "fauxled.set_speed", speed=7, master_speed=0.5)
+    await call(hass, "fauxled.set_intensity", intensity=9)
+    await call(hass, "fauxled.set_palette", palette="Ocean")
+    assert values(hass) == ["7", "9", "0.5", "Ocean"]
+
+    # What WLED presets with this effect, from the manifest.
+    presets = EFFECTS["FX_MODE_COLORCLOUDS"].meta.defaults_raw
+    assert presets is not None
+    await call(hass, "light.turn_on", effect="Color Clouds")
+    assert f"sx={values(hass)[0]}" in presets
+    assert f"ix={values(hass)[1]}" in presets
+
+
+async def test_the_controls_can_be_set_while_the_strip_is_off(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    light = FakeLight("a", clock)
+    await add_strip(hass, light)
+
+    await control(hass, SPEED, 1)
+    await clock.passes(1)
+
+    assert light.calls == []
+    assert (hass.states.get("light.shelf").state, values(hass)[0]) == ("off", "1")
+
+
+async def test_the_controls_come_back_after_a_restart_without_a_detour(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    strip = {"effect": "FX_MODE_BREATH", "speed": 1, "intensity": 2, "master_speed": 0.3}
+    saved = {"on": True, "brightness": 9, "strip": {**strip, "palette": 11}}
+    mock_restore_cache_with_extra_data(hass, [(State("light.shelf", "on"), saved)])
+    changes = async_capture_events(hass, "state_changed")
+
+    await add_strip(hass, FakeLight("a", clock))
+
+    assert values(hass) == ["1", "2", "0.3", "Rainbow"]
+    seen = {
+        name: {e.data["new_state"].state for e in changes if e.data["entity_id"] == name}
+        for name in CONTROLS
+    }
+    # The value of a new strip would be a lie in the history, and could start an automation.
+    assert [seen[name] for name in CONTROLS] == [{"1"}, {"2"}, {"0.3"}, {"Rainbow"}]
+
+
+async def test_a_scene_brings_back_the_controls_that_are_in_it(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    await add_strip(hass, FakeLight("a", clock))
+    assert await async_setup_component(hass, "scene", {})
+    await hass.async_block_till_done()
+    await call(hass, "light.turn_on", effect="Breathe", brightness=77)
+    await call(hass, "fauxled.set_speed", speed=60, master_speed=0.7)
+    await call(hass, "fauxled.set_palette", palette="Lava")
+    calm = {"scene_id": "calm", "snapshot_entities": ["light.shelf", *CONTROLS]}
+    await hass.services.async_call("scene", "create", calm, blocking=True)
+    before = [attribute(hass, "effect"), *values(hass)]
+    await call(hass, "light.turn_on", effect="Color Clouds", brightness=200)
+    await call(hass, "fauxled.set_speed", master_speed=3)
+    assert before != [attribute(hass, "effect"), *values(hass)]
+
+    scene = {"entity_id": "scene.calm"}
+    await hass.services.async_call("scene", "turn_on", scene, blocking=True)
+
+    assert [attribute(hass, "effect"), *values(hass)] == before
+    assert attribute(hass, "brightness") == 77

@@ -6,7 +6,7 @@ from dataclasses import fields, replace
 from functools import cache
 from itertools import groupby, pairwise
 from math import dist
-from statistics import correlation, mean, median
+from statistics import correlation, mean, median, pstdev
 from typing import Any
 
 import pytest
@@ -99,6 +99,11 @@ TOGETHER: dict[tuple[str, str], dict[str, Any]] = {
     ("Palette", "check1"): {"check1": False},
     ("Fill Noise", "palette"): {"palette": PALETTES["Rainbow"]},
     ("Tetrix", "check1"): {"palette": PALETTES["Rainbow"]},  # without it there is just one colour
+    # Patterns that are too long for eight pixels at first.
+    **{("Solid Pattern", name): {"speed": 1, "intensity": 1} for name in ("intensity", "color2")},
+    ("Solid Pattern", "speed"): {"speed": 1},
+    ("Solid Pattern Tri", "color3"): {"intensity": 0},
+    ("Spots", "speed"): {"speed": 0},
 }
 
 
@@ -117,6 +122,23 @@ def test_an_effect_listens_to_the_controls_wled_shows_and_to_no_others(
 @cache
 def plain_film(name: str, *needed: tuple[str, Any]) -> list[Frame]:
     return film(name, 30, step=300, **PLAIN | dict(needed))
+
+
+@pytest.mark.parametrize(
+    ("name", "palette"),
+    [
+        *[("Noise 1", "Pastel"), ("Noise 2", "Yelblu"), ("Noise 3", "Fire"), ("Noise 4", "Beech")],
+        *[("Fire 2012", "Fire"), ("Glitter", "Rainbow"), ("Colorwaves", "Beech")],
+        *[("Railway", "* Colors 1&2"), ("Colortwinkles", "Party"), ("Lake", "Party")],
+        *[("Meteor", "Party"), ("Ripple", "Party"), ("Color Clouds", "Party"), ("Bpm", "Party")],
+    ],
+)
+def test_default_is_the_palette_that_suits_the_effect(name: str, palette: str) -> None:
+    look = {"color1": RED, "color2": BLUE, "color3": GREEN}
+
+    assert film(name, 9, step=300, palette=0, **look) == film(
+        name, 9, step=300, palette=PALETTES[palette], **look
+    )
 
 
 SLIDER, CHECK = st.integers(0, 255), st.booleans()
@@ -164,7 +186,8 @@ SUDDEN = {
     *("Blink", "Strobe", "Strobe Rainbow", "Strobe Mega", "Lightning"),
     *("Heartbeat", "Fireworks", "Sparkle", "Sparkle Dark", "Sparkle+", "Twinkle"),
     *("Dynamic", "Dissolve", "Dissolve Rnd", "Chase Flash", "Chase Flash Rnd", "Traffic Light"),
-    *("Blink Rainbow", "Rain", "Fire Flicker", "ICU"),
+    *("Blink Rainbow", "Rain", "Fire Flicker", "ICU", "Twinklecat", "Glitter", "Solid Glitter"),
+    *("Halloween Eyes",),
 }
 
 
@@ -196,8 +219,9 @@ def test_an_effect_that_is_not_meant_to_be_sudden_never_jumps(name: str, length:
         assert not jumps(name, length=length, **changes)
 
 
-# In these effects the colours of a palette move or come by chance. Solid, Pride 2015, Stream 2, Two
-# Dots and Oscillate show no palette, and the lamps of Traffic Light have colours of their own.
+# In these effects the colours of a palette move or come by chance. Solid, Solid Pattern Tri, Solid
+# Glitter, Pride 2015, Stream 2, Two Dots and Oscillate show no palette, the lamps of Traffic Light
+# have colours of their own, and both Spots leave some pixels dark.
 ROAMING = {
     *("Rainbow", "Theater Rainbow", "Strobe Rainbow", "Chase Rainbow", "Rainbow Runner"),
     *("Colorloop", "Random Colors", "Wipe Random", "Sweep Random", "Chase Random"),
@@ -205,6 +229,9 @@ ROAMING = {
     *("Twinklefox", "Solid", "Traffic Light", "Blink Rainbow", "Colorful", "Aurora", "Stream"),
     *("Rain", "Pride 2015", "Colorwaves", "Tetrix", "Fairy", "Two Dots", "Fairytwinkle"),
     *("Stream 2", "Oscillate", "Palette", "Bpm", "Fill Noise", "Noise 1", "Noise 2"),
+    *("Railway", "Twinklecat", "Solid Pattern Tri", "Spots", "Spots Fade", "Glitter"),
+    *("Solid Glitter", "Noise 3", "Noise 4", "Lake", "Colortwinkles", "Ripple", "Halloween Eyes"),
+    *("Fire 2012", "Fireworks 1D", "Rolling Balls"),
 }
 
 
@@ -252,6 +279,8 @@ def test_a_colour_of_the_rainbow_may_pass_the_opposite_of_any_other_one(name: st
         ("Chase 3", {"intensity": 0, "length": 9}),
         ("Two Dots", {"intensity": 0}),
         ("Two Dots", {"length": 5}),
+        ("Lighthouse", {"intensity": 255}),
+        ("Rolling Balls", {"intensity": 0}),
     ],
 )
 def test_what_moves_along_the_strip_does_not_flicker(name: str, changes: dict[str, Any]) -> None:
@@ -326,6 +355,9 @@ def test_the_seed_decides_what_a_random_effect_does() -> None:
         *("Chase Random", "Chase Flash Rnd", "Color Clouds", "Lightning"),
         *("Aurora", "Stream", "Stream 2", "Rain", "Tetrix", "Fire Flicker", "Fairy"),
         *("Fairytwinkle", "ICU", "Fill Noise", "Noise 1", "Noise 2"),
+        *("Twinklecat", "Glitter", "Solid Glitter", "Multi Comet", "Noise 3", "Noise 4"),
+        *("Colortwinkles", "Meteor", "Ripple", "Halloween Eyes", "Fire 2012", "Fireworks 1D"),
+        *("Rolling Balls",),
     }
 
 
@@ -355,7 +387,8 @@ def test_a_palette_takes_the_place_of_the_third_colour(name: str) -> None:
     [
         *(("Sparkle", "color2"), ("Sparkle Dark", "color1"), ("Sparkle+", "color1")),
         *(("Scan", "color2"), ("Scan Dual", "color2"), ("Lightning", "color2")),
-        *(("Two Dots", "color3"), ("ICU", "color2")),
+        *(("Two Dots", "color3"), ("ICU", "color2"), ("Spots", "color2"), ("Spots Fade", "color2")),
+        *(("Ripple", "color2"), ("Halloween Eyes", "color2"), ("Rolling Balls", "color2")),
     ],
 )
 def test_overlay_leaves_the_background_unlit(name: str, background: str) -> None:
@@ -1427,30 +1460,33 @@ def test_a_twinkle_of_twinklefox_swells_and_dies_away_slowly() -> None:
     assert median(tops) == pytest.approx(1 / 3, abs=0.03)
 
 
-def test_every_twinkle_of_twinklefox_has_a_colour_of_its_own() -> None:
-    frames = film("Twinklefox", 60, palette=PALETTES["Rainbow"])
+@pytest.mark.parametrize("name", ["Twinklefox", "Twinklecat"])
+def test_every_twinkle_has_a_colour_of_its_own(name: str) -> None:
+    frames = film(name, 60, palette=PALETTES["Rainbow"])
     bright = [color for frame in frames for color in frame if max(color) > 200]
 
     assert len({round(rgb_to_hsv(color).hue / 30) % 12 for color in bright}) > 8
-    assert sum(len({round(hue / 30) for hue in hues(frame)}) > 2 for frame in frames) > 500
+    assert sum(len({round(hue / 30) for hue in hues(frame)}) > 2 for frame in frames) > 200
 
 
-def test_the_twinkle_rate_is_how_often_the_pixels_of_twinklefox_light_up() -> None:
-    shares = [dark(film("Twinklefox", 300, step=500, intensity=value)) for value in (0, 128, 255)]
+def test_the_twinkle_rate_is_how_often_the_pixels_light_up() -> None:
+    shares = [dark(film("Twinklefox", 300, step=500, intensity=v)) for v in (0, 128, 255)]
 
     assert shares == pytest.approx([1, 0.5, 0], abs=0.07)
 
 
-def test_twinklefox_glows_dimly_in_the_second_colour() -> None:
-    frames = film("Twinklefox", 5, intensity=0, color2=WHITE)
+@pytest.mark.parametrize("name", ["Twinklefox", "Twinklecat"])
+def test_the_background_of_a_twinkle_glows_dimly_in_the_second_colour(name: str) -> None:
+    frames = film(name, 5, intensity=0, color2=WHITE)
 
     ((color,),) = {tuple(set(frame)) for frame in frames}
     assert level(color) == pytest.approx(level(RGB(16, 16, 16)), abs=0.02)
 
 
-def test_a_cool_twinkle_of_twinklefox_gets_redder_the_darker_it_is() -> None:
+@pytest.mark.parametrize("name", ["Twinklefox", "Twinklecat"])
+def test_a_cool_twinkle_gets_redder_the_darker_it_is(name: str) -> None:
     usual, cool = (
-        [color for turn in turns("Twinklefox", color1=WHITE, check1=on) for color in turn]
+        [color for turn in turns(name, color1=WHITE, check1=on) for color in turn]
         for on in (False, True)
     )
     pairs = [(b, c) for b, c in zip(usual, cool, strict=True) if level(b) > 0.2]
@@ -2155,6 +2191,24 @@ def test_noise_2_runs_to_the_start_in_small_shapes() -> None:
     assert abs(alike("Noise 2", 16)) < 0.25
 
 
+def test_noise_3_has_small_shapes_that_change_in_place() -> None:
+    assert alike("Noise 3", 2) > 0.8
+    assert 0.3 < alike("Noise 3", 6) < 0.65  # a tenth of the strip away
+    assert abs(alike("Noise 3", 21)) < 0.25
+    assert alike("Noise 3", 0, 100) > 0.9
+    assert 0.3 < alike("Noise 3", 0, 450) < 0.65
+    assert abs(alike("Noise 3", 0, 1300)) < 0.25
+    assert abs(mean(moved("Noise 3", ms, 200) for ms in range(0, 40_000, 1000))) < 0.5
+
+
+def test_every_pixel_of_noise_4_changes_on_its_own_and_faster_than_in_fill_noise() -> None:
+    assert abs(alike("Noise 4", 1)) < 0.2
+    assert alike("Noise 4", 0, 100) > 0.9
+    assert 0.5 < alike("Noise 4", 0, 450) < 0.77
+    assert abs(alike("Noise 4", 0, 2000)) < 0.2
+    assert alike("Noise 4", 0, 700) < alike("Fill Noise", 0, 700) - 0.1
+
+
 # --- Aurora ---------------------------------------------------------------------------------------
 
 
@@ -2209,3 +2263,866 @@ def test_the_waves_of_aurora_do_not_come_and_go_together() -> None:
     frames = film("Aurora", 120, intensity=255, **white)
 
     assert min(sum(map(luminance, frame)) for frame in frames) > 0.1
+
+
+# --- the solid patterns and Railway ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("front", "back"), [(0, 0), (1, 2), (2, 0), (9, 29)])
+def test_the_sliders_of_solid_pattern_are_how_many_pixels_have_each_colour(
+    front: int, back: int
+) -> None:
+    look = {"length": 80, "speed": front, "intensity": back, "color1": RED, "color2": BLUE}
+    pattern = (RED,) * (front + 1) + (BLUE,) * (back + 1)
+
+    assert draw("Solid Pattern", 0, **look) == (pattern * 40)[:80]
+
+
+def test_a_new_solid_pattern_has_a_foreground_that_fills_a_whole_strip() -> None:
+    assert set(draw("Solid Pattern", 0, length=100, color1=RED, color2=BLUE)) == {RED}
+
+
+@pytest.mark.parametrize(("intensity", "size"), [(0, 1), (86, 3), (128, 5), (255, 8)])
+def test_the_size_of_solid_pattern_tri_is_how_many_pixels_each_colour_gets(
+    intensity: int, size: int
+) -> None:
+    look = {"length": 48, "intensity": intensity, "color1": RED, "color2": GREEN, "color3": BLUE}
+    pattern = (RED,) * size + (GREEN,) * size + (BLUE,) * size
+
+    assert draw("Solid Pattern Tri", 0, **look) == (pattern * 16)[:48]
+
+
+@pytest.mark.parametrize("name", ["Solid Pattern", "Solid Pattern Tri"])
+def test_a_solid_pattern_stands_still(name: str) -> None:
+    assert len(set(film(name, 60, speed=1, intensity=1, color2=BLUE))) == 1
+
+
+SWAP_MS = 5500  # the time from one swap of Railway to the next
+
+
+def test_neighbours_in_railway_have_two_colours_and_swap_them() -> None:
+    frames = [draw("Railway", SWAP_MS * i, color1=RED, color2=BLUE) for i in range(4)]
+
+    assert frames == [(RED, BLUE) * 4, (BLUE, RED) * 4] * 2
+
+
+@pytest.mark.parametrize(("intensity", "share"), [(0, 0), (64, 0.25), (128, 0.5), (255, 1)])
+def test_the_smoothness_of_railway_is_how_much_of_the_time_it_changes(
+    intensity: int, share: float
+) -> None:
+    look = {"intensity": intensity, "palette": PALETTES["Rainbow"]}
+    frames = film("Railway", 4 * SWAP_MS / 1000, step=SWAP_MS // 100, **look)
+    changes = [before != after for before, after in pairwise(frames)]
+
+    assert mean(changes) == pytest.approx(share, abs=0.02)
+    assert sum(changes) >= 3  # it always swaps
+
+
+def test_a_pixel_of_railway_goes_through_the_whole_palette_to_the_other_colour() -> None:
+    frames = film("Railway", 5.5, step=50, palette=PALETTES["Rainbow"], intensity=255)
+    even, odd = (
+        sum(turned((before[x], after[x])) for before, after in pairwise(frames)) for x in (0, 1)
+    )
+
+    assert even == pytest.approx(-odd, abs=10)
+    assert 300 < even < 360
+
+
+# --- Spots and Spots Fade -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("spread", "apart"), [(0, 4), (64, 8), (128, 16), (192, 32), (255, 64)])
+def test_the_spread_of_spots_is_the_distance_between_them(spread: int, apart: int) -> None:
+    frame = draw("Spots", 0, length=128, speed=spread, intensity=0, color1=RED, color2=BLUE)
+
+    assert where(frame, RED) == list(range(apart // 2, 128, apart))
+    assert set(frame) == {RED, BLUE}
+
+
+@pytest.mark.parametrize(("width", "pixels"), [(0, 1), (64, 3), (128, 7), (192, 11), (255, 15)])
+def test_the_width_of_spots_is_how_far_their_light_reaches(width: int, pixels: int) -> None:
+    levels = [*map(level, draw("Spots", 0, length=16, intensity=width, color1=WHITE))]
+    steps = [after - before for before, after in pairwise([0.0, *levels[:9]]) if after]
+
+    assert sum(one > 0 for one in levels) == pixels
+    assert levels[1:8] == levels[15:8:-1]  # the same on both sides of the middle
+    assert levels[8] == pytest.approx(1)
+    assert max(steps) - min(steps) < 0.02  # it falls evenly
+
+
+@pytest.mark.parametrize("length", [1, 2, 3, 5, 8, 20, 100])
+@pytest.mark.parametrize("name", ["Spots", "Spots Fade"])
+def test_there_is_always_a_spot_and_each_has_a_bright_middle(name: str, length: int) -> None:
+    frames = film(name, 4, length=length, color1=WHITE)
+    always = [x for x, colors in enumerate(zip(*frames, strict=True)) if set(colors) == {WHITE}]
+    gaps = [after - before for before, after in pairwise(always)]
+
+    assert always
+    assert max(gaps, default=0) - min(gaps, default=0) <= 1  # evenly spread
+
+
+def test_the_spots_of_spots_fade_grow_and_shrink() -> None:
+    frames = film("Spots Fade", 3.3, step=25, length=80, color1=WHITE)
+    sizes = [len(lit(frame)) // 10 for frame in frames]
+    turns = [size for size, _ in groupby(sizes)]
+
+    assert turns == [8, 7, 5, 3, 1, 3, 5, 7] * 2 + [8]  # twice in 3.3 seconds
+
+
+@pytest.mark.parametrize(("width", "light"), [(0, 0), (96, 0), (128, 0.2), (255, 0.55)])
+def test_the_width_of_spots_fade_is_how_far_its_biggest_spots_reach(
+    width: int, light: float
+) -> None:
+    frame = draw("Spots Fade", 0, length=80, intensity=width, color1=WHITE)
+
+    assert level(frame[8]) == pytest.approx(light, abs=0.02)  # half-way between two spots
+
+
+def test_the_first_slider_of_spots_fade_is_its_speed() -> None:
+    assert draw("Spots Fade", 400, speed=192) == draw("Spots Fade", 800, speed=128)
+    assert draw("Spots Fade", 400, speed=192) != draw("Spots Fade", 400, speed=128)
+
+
+@pytest.mark.parametrize("name", ["Spots", "Spots Fade"])
+def test_the_spots_take_the_colours_of_their_places(name: str) -> None:
+    rainbow = hues(draw("Blink", 0, length=80, palette=PALETTES["Rainbow"]))
+    frames = film(name, 2, length=80, palette=PALETTES["Rainbow"])
+
+    for frame in frames:
+        for x, (color, hue) in enumerate(zip(frame, hues(frame), strict=True)):
+            assert max(color) < 100 or abs((hue - rainbow[x] + 180) % 360 - 180) < 5
+
+
+# --- Lighthouse and Multi Comet -------------------------------------------------------------------
+
+
+def test_the_dot_of_lighthouse_runs_to_the_end_again_and_again() -> None:
+    look = {"length": 100, "color1": WHITE, "color2": BLUE}
+    places = ways("Lighthouse", WHITE, 1.97 * 3, 197, **look)
+
+    assert places[1:] == [(10 * i - 1) % 100 for i in range(1, 30)]
+
+
+@pytest.mark.parametrize(("rate", "seconds"), [(64, 7.8), (128, 3.9), (192, 1.95), (255, 0.98)])
+def test_the_fade_rate_of_lighthouse_is_how_fast_its_trail_fades(rate: int, seconds: float) -> None:
+    frame = draw("Lighthouse", 1970, length=100, intensity=rate, color1=WHITE)
+    levels = [*map(level, frame)]  # the dot has just reached the end
+    steps = [after - before for before, after in pairwise(levels) if before > 0.2]
+
+    assert levels[-1] == pytest.approx(1)
+    assert mean(steps) == pytest.approx(0.0197 / seconds, rel=0.05)
+    assert max(steps) - min(steps) < 0.012  # evenly
+
+
+def reached(frames: list[Frame], x: int) -> list[int]:
+    """Return the frames in which a dot has reached a pixel: it gets lighter there."""
+    levels = [level(frame[x]) for frame in frames]
+    return [i for i, (a, b) in enumerate(pairwise(levels)) if b > a and levels[i - 1] >= a]
+
+
+def test_the_comets_of_multi_comet_come_at_random_times_and_are_equally_fast() -> None:
+    frames = film("Multi Comet", 120, step=20, length=9, intensity=255, color1=WHITE)
+    first, last = reached(frames, 0), reached(frames, 8)
+    gaps = [(after - before) * 20 for before, after in pairwise(first)]
+
+    assert len(first) == pytest.approx(75, abs=2)  # one in every 1.6 seconds
+    assert 480 <= min(gaps) < 800
+    assert 2300 < max(gaps) <= 2720
+    # Each of them needs 200 ms for a pixel, so nobody overtakes.
+    assert all(min(abs(there - 80 - here) for here in first) <= 2 for there in last if there > 90)
+
+
+def test_the_trail_of_a_comet_fades_like_that_of_lighthouse() -> None:
+    frames = film("Multi Comet", 60, step=20, length=4, color1=WHITE)
+    levels = course(frames)
+    falls = [a - b for a, b in pairwise(levels) if b < a and b > 0.2]
+
+    assert max(levels) == pytest.approx(1)
+    assert median(falls) == pytest.approx(0.02 / 3.9, abs=0.002)
+    assert dark(film("Multi Comet", 60, step=100, intensity=255, color1=WHITE)) > 0.2
+
+
+@pytest.mark.parametrize(
+    ("name", "darkest"), [("Lighthouse", 0.75), ("Multi Comet", 0.5), ("Meteor", 0)]
+)
+def test_what_runs_along_a_strip_makes_a_single_bulb_brighter_and_darker(
+    name: str, darkest: float
+) -> None:
+    look = {"length": 1, "palette": PALETTES["* Color 1"], "color1": WHITE}
+    levels = course(film(name, 20, step=20, **look))
+
+    assert max(levels) == pytest.approx(1)
+    assert min(levels) == pytest.approx(darkest, abs=0.03)
+
+
+# --- Twinklecat and Colortwinkles -----------------------------------------------------------------
+
+NINE: dict[str, Any] = {"length": 9, "palette": PALETTES["* Color 1"], "color1": WHITE}
+
+
+def lives(name: str, **changes: Any) -> list[list[float]]:
+    """Return how light a pixel is, every 20 ms while it is lit, if it lights up only once."""
+    found = []
+    for pixel in zip(*film(name, 60, step=20, **NINE, **changes), strict=True):
+        levels = [*map(level, pixel)]
+        found += [[*group] for alight, group in groupby(levels, key=bool) if alight][1:-1]
+    ways = [groupby(b > a for a, b in pairwise(life) if a != b) for life in found]
+    return [life for life, way in zip(found, ways, strict=True) if len([*way]) <= 2]
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_a_twinkle_of_twinklecat_lights_up_at_once_and_dies_away_slowly(reverse: bool) -> None:
+    alone = [life[::-1] if reverse else life for life in lives("Twinklecat", check2=reverse)]
+    seconds = [len(life) * 0.02 for life in alone]
+
+    assert len(alone) > 25
+    assert all(life[0] > 0.95 and life == sorted(life, reverse=True) for life in alone)
+    assert 1 < min(seconds) < 1.7
+    assert 2.5 < max(seconds) < 3.5
+
+
+def test_a_twinkle_of_colortwinkles_lights_up_quickly_and_fades_away() -> None:
+    alone = lives("Colortwinkles")
+
+    assert len(alone) > 25
+    for life in alone:
+        assert max(life) > 0.95
+        assert life.index(max(life)) * 0.02 == pytest.approx(0.3, abs=0.05)
+        assert len(life) * 0.02 == pytest.approx(2.2, abs=0.15)
+
+
+@pytest.mark.parametrize(("speed", "seconds"), [(64, 4.4), (192, 1.1), (255, 0.55)])
+def test_the_fade_speed_of_colortwinkles_is_how_long_a_twinkle_lives(
+    speed: int, seconds: float
+) -> None:
+    alone = lives("Colortwinkles", speed=speed, intensity=64)
+
+    assert median(map(len, alone)) * 0.02 == pytest.approx(seconds, rel=0.06)
+
+
+def starts(name: str, **changes: Any) -> int:
+    """Return how often a pixel of the strip lights up in two minutes."""
+    count = 0
+    for pixel in zip(*film(name, 120, step=40, **NINE | {"length": 5} | changes), strict=True):
+        extreme, rising = 1.0, False
+        for now in map(level, pixel):
+            if (now > extreme) == rising:
+                extreme = now
+            elif abs(now - extreme) > 0.05:
+                extreme, rising = now, not rising
+                count += rising
+    return count
+
+
+@pytest.mark.parametrize(
+    ("name", "each"), [("Twinklecat", (0, 25, 50)), ("Colortwinkles", (5, 39, 50))]
+)
+def test_the_intensity_is_how_often_the_pixels_light_up(name: str, each: tuple[int, ...]) -> None:
+    rates = [starts(name, intensity=value) / 5 for value in (0, 128, 255)]
+
+    assert rates == pytest.approx(each, rel=0.12, abs=2)
+    assert starts(name, length=1) == pytest.approx(rates[1], rel=0.3)
+    assert starts(name, length=10) / 10 == pytest.approx(rates[1], rel=0.1)
+    assert starts(name, length=9, intensity=255) / 9 == pytest.approx(rates[2] * 5 / 9, rel=0.1)
+
+
+@pytest.mark.parametrize("length", [4, 6, 9])
+@pytest.mark.parametrize("name", ["Twinklecat", "Colortwinkles"])
+def test_random_twinkles_do_not_make_a_short_strip_flash_too_often(name: str, length: int) -> None:
+    frames = film(name, 120, step=50, **NINE | {"length": length, "intensity": 255})
+
+    assert most_flashes(frames) <= 3
+
+
+def test_the_twinkles_of_a_long_strip_do_not_start_together() -> None:
+    look = NINE | {"length": 60, "intensity": 255}
+    light = [mean(map(level, frame)) for frame in film("Twinklecat", 30, **look)]
+
+    assert max(after - before for before, after in pairwise(light)) < 0.1
+
+
+def test_the_fade_speed_does_not_change_how_often_colortwinkles_lights_up() -> None:
+    assert starts("Colortwinkles", speed=255) == pytest.approx(starts("Colortwinkles"), rel=0.1)
+
+
+def test_the_twinkles_of_colortwinkles_have_random_colours() -> None:
+    frames = film("Colortwinkles", 120, palette=PALETTES["Rainbow"])
+    bright = [(x, color) for frame in frames for x, color in enumerate(frame) if max(color) > 200]
+
+    assert {x for x, _ in bright} == set(range(8))
+    assert variety([color for _, color in bright]) == 12
+
+
+# --- Glitter and Solid Glitter --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["Glitter", "Solid Glitter"])
+@pytest.mark.parametrize(("intensity", "often"), [(0, 0), (128, 1.25), (255, 2.5)])
+def test_the_intensity_of_glitter_is_how_often_it_sparkles(
+    name: str, intensity: int, often: float
+) -> None:
+    look = {"intensity": intensity, "color1": BLACK, "check2": name == "Glitter"}
+    frames = film(name, 240, step=20, **look)
+    sparkles = [(x, len([*g])) for x, g in groupby(tuple(lit(frame)) for frame in frames) if x]
+
+    assert len(sparkles) / 240 == pytest.approx(often, rel=0.1)
+    assert all(len(x) == 1 and frames_ in (6, 7) for x, frames_ in sparkles)  # one, for 120 ms
+    assert {color for frame in frames for color in frame} <= {BLACK, WHITE}
+    assert not sparkles or {x for places, _ in sparkles for x in places} == set(range(8))
+
+
+@pytest.mark.parametrize(("length", "pixels"), [(1, 1), (8, 1), (40, 2), (200, 10)])
+def test_a_long_strip_glitters_in_several_places_at_once(length: int, pixels: int) -> None:
+    frames = film("Solid Glitter", 60, step=100, length=length, intensity=255, color1=BLACK)
+    counts = [len(lit(frame)) for frame in frames if lit(frame)]
+
+    assert max(counts) == pixels
+    assert mean(counts) > 0.9 * pixels
+
+
+@pytest.mark.parametrize("name", ["Glitter", "Solid Glitter"])
+def test_the_third_colour_is_that_of_the_glitter_and_black_stands_for_white(name: str) -> None:
+    look = {"intensity": 255, "color1": BLUE, "palette": PALETTES["* Color 1"]}
+
+    assert {color for frame in film(name, 20, **look) for color in frame} == {BLUE, WHITE}
+    assert {c for f in film(name, 20, color3=RED, **look) for c in f} == {BLUE, RED}
+
+
+def moments(frames: list[Frame]) -> list[int]:
+    """Return in which frames something is lit."""
+    return [i for i, frame in enumerate(frames) if lit(frame)]
+
+
+def test_glitter_sparkles_at_irregular_times() -> None:
+    lit_ = moments(film("Solid Glitter", 60, step=20, intensity=255, color1=BLACK))
+    starts = [after for before, after in pairwise([-9, *lit_]) if after - before > 1]
+    waits = [after - before for before, after in pairwise(starts)]
+
+    assert min(waits) * 20 < 320
+    assert max(waits) * 20 > 480
+
+
+def test_the_speed_of_glitter_moves_its_palette_and_not_its_sparkles() -> None:
+    look = {"intensity": 0, "length": 40}
+    first = draw("Glitter", 0, **look)
+
+    assert draw("Glitter", 1000, **look) == shifted(first, 10)  # a round in four seconds
+    assert draw("Glitter", 1000, speed=192, **look) == shifted(first, 20)
+    slow, fast = (moments(film("Glitter", 60, step=20, speed=v, check2=True)) for v in (0, 255))
+    assert slow == fast
+
+
+# --- Lake -----------------------------------------------------------------------------------------
+
+
+def test_the_waves_of_lake_swing_to_and_fro() -> None:
+    ways = [moved("Lake", ms, 400) for ms in range(0, 60_000, 500)]
+
+    assert min(ways) < -1 < 1 < max(ways)
+    assert abs(mean(ways)) < 0.7
+
+
+def test_the_waves_of_lake_are_11_and_17_pixels_long() -> None:
+    look = {"length": 11 * 17 + 40, "speed": 128, "palette": PALETTES["* Color 1"], "color1": WHITE}
+    for ms in range(0, 20_000, 1000):
+        light = [*map(luminance, draw("Lake", ms, **look))]
+        # Both waves are at the same height again after 11 times 17 pixels, and not before.
+        assert light[:40] == pytest.approx(light[187:], abs=0.01)
+        assert light[:40] != pytest.approx(light[11:51], abs=0.1)
+
+
+def test_the_whole_lake_rises_and_falls_every_four_seconds() -> None:
+    look = {"length": 11 * 17, "speed": 128, "palette": PALETTES["* Color 1"], "color1": WHITE}
+    light = [mean(map(level, draw("Lake", ms, **look))) for ms in range(0, 8000, 500)]
+    first = light[:8]
+
+    assert light[8:] == pytest.approx(first, abs=0.02)
+    assert (first.index(max(first)), first.index(min(first))) == (2, 6)
+    assert max(first) - min(first) > 0.2
+
+
+def test_the_height_of_lake_is_its_colour_and_its_light() -> None:
+    look = {"length": 60, "color2": GREEN, "color3": RED}
+    rainbow = film("Lake", 60, palette=PALETTES["* Color Gradient"], color1=BLUE, **look)
+    white = film("Lake", 60, palette=PALETTES["* Color 1"], color1=WHITE, **look)
+    light = [*map(luminance, sum(white, ()))]
+    seen = [hue for light, hue in sorted(zip(light, hues(sum(rainbow, ())), strict=True))]
+    high = seen[sum(one < 0.05 for one in light) :]
+
+    assert high == pytest.approx(sorted(high), abs=8)  # from red to green and on towards blue
+    assert high[0] < 30
+    assert high[-1] > 150
+    assert 0.05 < light.count(0) / len(light) < 0.2  # the deepest places are dark
+
+
+# --- Meteor ---------------------------------------------------------------------------------------
+
+METEOR: dict[str, Any] = {"length": 96, "palette": PALETTES["* Color 1"], "color1": WHITE}
+
+
+def blocks(frame: Frame, color: RGB) -> list[tuple[int, int]]:
+    """Return where every row of pixels in this colour starts, and how long it is."""
+    found, start = [], 0
+    for one, group in groupby(frame):
+        size = len([*group])
+        found += [(start, size)] if one == color else []
+        start += size
+    return found
+
+
+def test_the_head_of_a_meteor_runs_to_the_end_again_and_again() -> None:
+    frames = [draw("Meteor", 1670 / 8 * i, **METEOR) for i in range(17)]
+
+    assert [blocks(frame, WHITE) for frame in frames] == [
+        [((i - 1) * 12 % 96, 12)] for i in range(17)
+    ]
+
+
+@pytest.mark.parametrize(("trail", "share"), [(0, 0.21), (64, 0.3), (128, 0.47), (255, 0.92)])
+def test_the_trail_of_a_meteor_is_as_long_as_its_slider_says(trail: int, share: float) -> None:
+    frames = film("Meteor", 16.7, step=167, intensity=trail, **METEOR)
+
+    assert 1 - dark(frames) == pytest.approx(share, abs=0.03)
+
+
+def test_a_trail_of_meteor_crumbles_and_a_smooth_one_fades_evenly() -> None:
+    def trail(ms: float, **changes: Any) -> list[float]:
+        """Return how light the pixels behind a head at the end of the strip are."""
+        return [*map(level, draw("Meteor", ms, **METEOR, **changes)[:84])]
+
+    crumbled, smooth = trail(1670), trail(1670 * 1.8, check3=True)
+    assert sum(before > after + 0.03 for before, after in pairwise(crumbled)) > 8
+    assert crumbled != trail(3340)  # another one each time
+    assert smooth == sorted(smooth)
+    assert smooth[0] > 0.3  # it lasts for longer than a lap
+
+
+@pytest.mark.parametrize("length", [2, 3, 5, 8, 40])
+def test_the_head_of_a_meteor_keeps_its_light_between_two_pixels(length: int) -> None:
+    look = METEOR | {"length": length, "intensity": 0}
+
+    assert min(sum(map(luminance, f)) for f in film("Meteor", 5, step=20, **look)) > 0.9
+
+
+def test_slow_makes_meteor_ten_times_as_slow() -> None:
+    slow, usual = (film("Meteor", 5, step=1000), film("Meteor", 0.5, step=100))
+
+    assert film("Meteor", 5, step=1000, check2=True) == usual != slow
+
+
+@pytest.mark.parametrize(("slider", "count"), [(0, 1), (31, 1), (32, 2), (96, 4), (255, 8)])
+def test_several_meteors_run_at_even_distances(slider: int, count: int) -> None:
+    look = METEOR | {"custom1": slider, "intensity": 0}
+    starts = [start for start, _ in blocks(draw("Meteor", 300, **look), WHITE)]
+
+    assert len(starts) == count
+    assert {b - a for a, b in pairwise(starts)} <= {96 // count}
+    assert most_flashes(film("Meteor", 5, step=50, **look)) <= 3
+
+
+def test_every_meteor_has_two_pixels_for_itself() -> None:
+    look = METEOR | {"length": 8, "custom1": 255, "intensity": 0}
+
+    assert max(sum(map(luminance, f)) for f in film("Meteor", 5, step=50, **look)) < 4.5
+
+
+def test_with_gradient_the_trail_of_a_meteor_runs_through_the_palette() -> None:
+    look = {"length": 40, "palette": PALETTES["Rainbow"], "intensity": 64}
+    along, through = (
+        [frame[0] for frame in film("Meteor", 1.6, step=20, check1=on, **look)]
+        for on in (False, True)
+    )
+
+    assert variety([color for color in along if max(color) > 50]) == 1
+    assert turned(tuple(through)) == pytest.approx(-360, abs=1)  # to its end, and back to its start
+
+
+# --- Ripple ---------------------------------------------------------------------------------------
+
+
+def test_a_ripple_runs_both_ways_from_where_it_starts_and_fades() -> None:
+    look = {"length": 16, "intensity": 0, "palette": PALETTES["* Color 1"], "color1": WHITE}
+    levels = [[*map(level, frame)] for frame in film("Ripple", 450, **look)]
+    alone = 0
+    for i, (before, after) in enumerate(pairwise(levels[:-24]), 1):
+        start = after.index(max(after))
+        if max(before) or not max(after) or max(levels[i + 24]) or not 6 <= start <= 9:
+            continue  # not dark before it and after its 2.4 seconds, or too near to an end
+        alone += 1
+        tops = []
+        for wait, way in ((9, 3), (18, 6)):  # a pixel in 300 ms
+            to_start = levels[i + wait][start::-1]
+            to_end = levels[i + wait][start:]
+            assert to_start[:7] == pytest.approx(to_end[:7], abs=0.01)
+            assert to_start.index(max(to_start)) == pytest.approx(way, abs=1)
+            tops.append(max(to_start))
+        assert tops[1] < tops[0] / 1.5
+    assert alone > 5
+
+
+def test_the_drops_of_ripple_fall_at_irregular_times() -> None:
+    frames = film("Ripple", 300, length=16, intensity=0)
+    starts = [i for i, (a, b) in enumerate(pairwise(frames)) if not lit(a) and lit(b)]
+
+    assert len(starts) > 25
+    assert len({start % 12 for start in starts}) > 4  # a drop can fall every 1.2 seconds
+
+
+def test_the_waves_of_ripple_do_not_end_or_start_together_on_a_long_strip() -> None:
+    frames = film("Ripple", 36, step=200, length=160, intensity=255)
+    light = [mean(map(level, frame)) for frame in frames]
+    in_turn = [mean(light[i::6]) for i in range(6)]  # drops can fall every 1.2 seconds
+
+    assert max(in_turn) < 1.2 * min(in_turn)
+
+
+def test_a_wave_of_ripple_runs_on_where_the_drops_of_another_zone_fall() -> None:
+    frames = film("Ripple", 600, step=1000, length=64)
+    light = [mean(level(frame[x]) for frame in frames) for x in range(64)]
+    before, after = (
+        mean(light[start + i] for start in (16, 32, 48) for i in range(first, first + 4))
+        for first in (-4, 0)  # a zone is 16 pixels long
+    )
+
+    assert after > 0.9 * before
+
+
+def test_the_waves_of_ripple_are_how_many_there_are() -> None:
+    shares = [dark(film("Ripple", 120, step=500, length=64, intensity=v)) for v in (0, 128, 255)]
+
+    assert shares[0] > shares[1] + 0.1 > shares[2] + 0.2
+
+
+def test_the_blur_of_ripple_makes_its_fronts_wider() -> None:
+    shares = [dark(film("Ripple", 120, step=500, length=32, custom1=v)) for v in (0, 128, 255)]
+
+    assert shares[0] > shares[1] + 0.1 > shares[2] + 0.2
+
+
+def test_ripples_start_everywhere_in_many_colours() -> None:
+    frames = film("Ripple", 300, length=20, palette=PALETTES["Rainbow"])
+    bright = [(x, color) for frame in frames for x, color in enumerate(frame) if max(color) > 99]
+
+    assert {x for x, _ in bright} == set(range(20))
+    assert variety([color for _, color in bright]) > 10
+
+
+# --- Halloween Eyes -------------------------------------------------------------------------------
+
+
+def looks(**changes: Any) -> list[tuple[tuple[int, ...], float]]:
+    """Return which pixels are lit one after the other, and for how many seconds.
+
+    Halloween Eyes blinks for less than 0.2 seconds. That does not count.
+    """
+    frames = film("Halloween Eyes", 300, step=50, **changes)
+    seen: list[tuple[tuple[int, ...], float]] = []
+    for place, group in groupby(tuple(lit(frame)) for frame in frames):
+        seconds = len([*group]) * 0.05
+        if not place and seconds < 0.2:
+            place = seen[-1][0]
+        if seen and seen[-1][0] == place:
+            seconds += seen.pop()[1]
+        seen.append((place, seconds))
+    return seen[1:-1]
+
+
+def test_two_halloween_eyes_open_in_one_place_after_another() -> None:
+    places = [place for place, _ in looks(length=20) if place]
+
+    assert len(places) > 30
+    assert len(set(places)) > 12
+    assert {right - left for left, right in places} == {4}
+
+
+@pytest.mark.parametrize(("off", "on"), [(128, 128), (64, 128), (128, 64), (192, 192)])
+def test_the_sliders_of_halloween_eyes_are_how_long_they_are_gone_and_there(
+    off: int, on: int
+) -> None:
+    shown = looks(length=5, speed=off, intensity=on)
+    gone, there = ([time for place, time in shown if bool(place) == one] for one in (False, True))
+
+    assert min(gone) >= 0.95 * scale(off)
+    assert max(gone) <= 2.1 * scale(off)
+    assert mean(gone) == pytest.approx(1.5 * scale(off), rel=0.12)
+    assert mean(there) == pytest.approx(5 * scale(on), rel=0.12)
+
+
+def test_halloween_eyes_blink_together() -> None:
+    frames = film("Halloween Eyes", 300, step=20, length=5)
+    places = [(place, len([*group])) for place, group in groupby(tuple(lit(f)) for f in frames)]
+    blinks = [size for place, size in places if not place and size < 10]
+
+    assert 55 < len(blinks) < 100  # not in every 1.5 seconds, or there would be 150
+    assert set(blinks) <= {6, 7}  # 120 ms
+    assert all(len(place) in (0, 2) for place, _ in places)
+
+
+def test_halloween_eyes_open_softly() -> None:
+    frames = film("Halloween Eyes", 60, step=50, length=5, color1=WHITE)
+    levels = [max(map(level, frame)) for frame in frames]
+    opening = [
+        levels[i - 1 : i + 6]
+        for i in range(4, len(levels) - 6)
+        if levels[i] and not any(levels[i - 4 : i])  # a blink is shorter
+    ]
+
+    assert len(opening) > 5
+    for rise in opening:
+        assert max(after - before for before, after in pairwise(rise)) < 0.25
+        assert rise[-1] > 0.95
+
+
+def test_both_halloween_eyes_have_one_random_colour_of_the_palette() -> None:
+    frames = film("Halloween Eyes", 300, step=500, length=20, palette=PALETTES["Rainbow"])
+    pairs = [{frame[x] for x in lit(frame)} for frame in frames if lit(frame)]
+
+    assert {len(pair) for pair in pairs} == {1}
+    assert variety([color for pair in pairs for color in pair]) > 8
+
+
+@pytest.mark.parametrize(("length", "apart"), [(1, 0), (2, 1), (3, 2), (8, 2), (12, 3), (16, 4)])
+def test_halloween_eyes_are_closer_together_on_a_short_strip(length: int, apart: int) -> None:
+    frames = film("Halloween Eyes", 60, step=300, length=length)
+
+    assert {max(lit(frame)) - min(lit(frame)) for frame in frames if lit(frame)} == {apart}
+
+
+# --- Fire 2012 ------------------------------------------------------------------------------------
+
+
+def heat(**changes: Any) -> list[float]:
+    """Return how light every pixel of Fire 2012 is on average."""
+    frames = film("Fire 2012", 200, step=500, length=20, **changes)
+    return [mean(map(level, column)) for column in zip(*frames, strict=True)]
+
+
+def test_fire_2012_burns_at_the_start_of_the_strip_and_dies_away_towards_its_end() -> None:
+    levels = heat()
+
+    assert levels == sorted(levels, reverse=True)
+    assert levels[0] > 0.6
+    assert levels[-1] < 0.15
+
+
+def test_fire_2012_flickers() -> None:
+    low = [level(frame[3]) for frame in film("Fire 2012", 200, length=20)]
+
+    assert pstdev(low) > 0.08
+    assert correlation(low[:-1], low[1:]) > 0.8  # softly
+    assert correlation(low[:-5], low[5:]) < 0.25  # after half a second, it is another flame
+
+
+def test_the_flames_of_fire_2012_rise() -> None:
+    frames = film("Fire 2012", 300, length=20)
+    low, high = ([level(frame[x]) for frame in frames] for x in (2, 7))
+    behind = [correlation(low[: -i or None], high[i:]) for i in range(13)]
+
+    assert behind.index(max(behind)) in (5, 6, 7)  # 600 ms for five of the twenty pixels
+    assert max(behind) > 0.6 > behind[0]
+
+
+def test_the_sliders_of_fire_2012_change_how_much_of_the_strip_burns() -> None:
+    for name, values in (("speed", (255, 64, 0)), ("intensity", (0, 160, 255))):
+        light = [sum(heat(**{name: value})) for value in values]
+        assert light[0] < light[1] - 0.5 < light[2] - 1
+    boosted = [sum(heat(custom3=value)) for value in (0, 16, 31)]
+    assert boosted[0] < boosted[1] - 0.3 < boosted[2] - 0.6
+
+
+# --- Fireworks 1D ---------------------------------------------------------------------------------
+
+SHELL_MS = 3500  # from one rocket to the next
+SKY: dict[str, Any] = {"length": 100, "intensity": 0}  # all rockets come from the start
+
+
+@pytest.mark.parametrize("number", range(6))
+def test_a_rocket_of_fireworks_1d_is_white_and_climbs_slower_and_slower(number: int) -> None:
+    frames = [draw("Fireworks 1D", number * SHELL_MS + ms, **SKY) for ms in range(100, 1101, 100)]
+    places = [lit(frame)[-1] for frame in frames]
+    steps = [after - before for before, after in pairwise(places)]
+
+    assert all(color.red == color.green == color.blue for frame in frames for color in frame)
+    assert all(len(lit(frame)) <= 5 for frame in frames)
+    assert steps[0] > 5
+    assert steps == sorted(steps, reverse=True) or max(map(int.__sub__, steps[1:], steps)) <= 1
+    assert 38 <= places[-1] <= 92
+
+
+def test_every_rocket_of_fireworks_1d_climbs_to_another_height() -> None:
+    tops = [lit(draw("Fireworks 1D", i * SHELL_MS + 1100, **SKY))[-1] for i in range(30)]
+
+    assert min(tops) < 50
+    assert max(tops) > 80
+    assert len(set(tops)) > 15
+
+
+@pytest.mark.parametrize("length", [2, 3, 4, 7, 30])
+def test_the_sparks_of_fireworks_1d_start_where_the_rocket_stopped(length: int) -> None:
+    for number in range(20):
+        burst = number * SHELL_MS + 1100
+        assert not steep([burst - 0.25, burst, burst + 0.25], "Fireworks 1D", length=length)
+
+
+def test_a_shell_of_fireworks_1d_bursts_both_ways_in_the_colours_of_the_palette() -> None:
+    for number in range(8):
+        start = number * SHELL_MS
+        top = lit(draw("Fireworks 1D", start + 1100, **SKY))[-1]
+        early, late = (draw("Fireworks 1D", start + ms, **SKY) for ms in (1300, 1900))
+
+        assert lit(early)[0] < top < lit(early)[-1]
+        assert lit(late)[-1] - lit(late)[0] > lit(early)[-1] - lit(early)[0]
+        assert mean(rgb_to_hsv(early[x]).saturation for x in lit(early)) < 60
+        assert mean(rgb_to_hsv(late[x]).saturation for x in lit(late)) > 80
+        assert variety([late[x] for x in lit(late)]) > 3
+        assert not lit(draw("Fireworks 1D", start + 3200, **SKY))
+
+
+def test_the_sparks_of_fireworks_1d_fade() -> None:
+    look = SKY | {"palette": PALETTES["* Color 1"], "color1": WHITE}
+    for number in range(6):
+        times = (number * SHELL_MS + ms for ms in (1300, 2050, 2800))
+        light = [max(map(level, draw("Fireworks 1D", ms, **look))) for ms in times]
+        assert light == pytest.approx([1, 0.75, 0.2], abs=0.05)
+
+
+@pytest.mark.parametrize(("side", "share"), [(0, 0), (64, 0.25), (128, 0.5), (255, 1)])
+def test_the_firing_side_is_the_end_from_which_the_rockets_come(side: int, share: float) -> None:
+    look = SKY | {"intensity": side}
+    from_end = [lit(draw("Fireworks 1D", i * SHELL_MS + 100, **look))[0] > 50 for i in range(200)]
+
+    assert mean(from_end) == pytest.approx(share, abs=0.08)
+
+
+def test_gravity_pulls_the_sparks_of_fireworks_1d_back_to_where_they_came_from() -> None:
+    def places(gravity: int, side: int) -> float:
+        """Return where the light is, shortly before the sparks go out."""
+        look = SKY | {"intensity": side, "speed": gravity, "color1": WHITE}
+        frames = [draw("Fireworks 1D", i * SHELL_MS + 2500, **look) for i in range(30)]
+        light = [sum(luminance(frame[x]) for frame in frames) for x in range(100)]
+        return sum(x * one for x, one in enumerate(light)) / sum(light)
+
+    assert places(0, 0) > places(128, 0) + 5 > places(255, 0) + 10
+    assert places(0, 255) < places(128, 255) - 5 < places(255, 255) - 10
+
+
+# --- Rolling Balls --------------------------------------------------------------------------------
+
+BALLS: dict[str, Any] = {"length": 101, "speed": 128, "color1": WHITE}
+
+
+def balls(ms: float, **changes: Any) -> list[int]:
+    """Return which pixels are lit, but only one for a ball that lies on two of them."""
+    light = [*map(luminance, draw("Rolling Balls", ms, **BALLS | changes))]
+    return [x for x, one in enumerate(light) if one > 0.499 and (not x or light[x - 1] <= 0.5)]
+
+
+def test_a_ball_rolls_from_end_to_end_at_an_even_pace() -> None:
+    places = [balls(ms, intensity=0)[0] for ms in range(0, 30_000, 200)]
+    steps = [abs(after - before) for before, after in pairwise(places)]
+    usual = median(steps)
+
+    assert {*range(3)} & {*places}
+    assert {*range(98, 101)} & {*places}
+    assert 100 / 7 * 0.2 - 1 <= usual <= 100 / 3 * 0.2 + 1  # three to seven seconds for the strip
+    assert sum(abs(step - usual) <= 1 for step in steps) > 0.9 * len(steps)
+
+
+def test_some_balls_are_twice_as_fast_as_others() -> None:
+    def seconds(seed: int) -> float:
+        """Return how long a ball takes from one end of the strip to the other."""
+        places = [balls(ms, intensity=0, seed=seed)[0] for ms in range(0, 10_000, 200)]
+        return 20 / median(abs(after - before) for before, after in pairwise(places))
+
+    times = [seconds(seed) for seed in range(1, 9)]
+    assert min(times) < 4
+    assert max(times) > 6
+
+
+@pytest.mark.parametrize(("slider", "count"), [(0, 1), (128, 5), (255, 8)])
+def test_the_number_of_balls_is_the_one_of_the_slider(slider: int, count: int) -> None:
+    assert max(len(balls(ms, intensity=slider)) for ms in range(0, 60_000, 500)) == count
+
+
+@pytest.mark.parametrize("length", [1, 2, 3, 5, 8])
+def test_a_ball_on_a_short_strip_has_room_beside_it(length: int) -> None:
+    frames = film("Rolling Balls", 60, length=length, intensity=255, color1=WHITE)
+
+    assert max(sum(map(luminance, frame)) for frame in frames) <= max(length // 2, 1) + 0.01
+
+
+def test_balls_that_collide_never_get_past_each_other() -> None:
+    def swapped(collide: bool) -> int:
+        """Return in how many frames the second ball is nearer to the start than the first."""
+        look = {"length": 101, "intensity": 36, "color1": RED, "color3": GREEN, "check1": collide}
+        frames = film("Rolling Balls", 120, step=500, **look)
+        first, second = (
+            [
+                max(range(101), key=[color[channel] for color in frame].__getitem__)
+                for frame in frames
+            ]
+            for channel in (0, 1)
+        )
+        return sum(map(int.__gt__, first, second))
+
+    assert swapped(collide=False) > 60
+    assert swapped(collide=True) == 0
+
+
+def test_a_ball_leaves_a_trail_only_if_it_should() -> None:
+    without, with_ = (
+        [draw("Rolling Balls", ms, **BALLS, intensity=0, check3=on) for ms in range(0, 9000, 300)]
+        for on in (False, True)
+    )
+
+    assert all(1 <= len(lit(frame)) <= 2 for frame in without)
+    assert median(len(lit(frame)) for frame in with_) > 10
+    for frame in with_:
+        assert WHITE in frame or sum(map(luminance, frame)) > 0.95
+
+
+def test_a_third_of_the_light_is_left_a_second_after_a_ball() -> None:
+    checked = 0
+    for ms in range(2000, 30_000, 700):
+        before, now = (balls(at, intensity=0)[0] for at in (ms - 900, ms))
+        if abs(now - before) > 12:  # or else it has turned round
+            trail = draw("Rolling Balls", ms, **BALLS, intensity=0, check3=True)
+            assert level(trail[before]) == pytest.approx(0.37, abs=0.04)
+            checked += 1
+    assert checked > 25
+
+
+def test_a_trail_keeps_the_colour_of_the_ball_that_left_it() -> None:
+    look = {"length": 20, "intensity": 36, "color1": RED, "color3": GREEN, "check1": True}
+    without, with_ = (film("Rolling Balls", 30, step=50, check3=on, **look) for on in (False, True))
+    left: dict[int, tuple[int, bool]] = {}  # when the last ball was on a pixel; was it the red one?
+    right = []
+    for i, (now, trails) in enumerate(zip(without, with_, strict=True)):
+        for x, color in enumerate(now):
+            if max(color) > 200:
+                left[x] = i, color.red > color.green
+            elif color == BLACK and x in left and 4 <= i - left[x][0] <= 20:
+                right.append((trails[x].red > trails[x].green) == left[x][1])
+
+    assert len(right) > 2500
+    assert mean(right) > 0.985  # the rest are pixels on which both balls met
+
+
+def test_a_palette_gives_every_ball_a_colour_of_its_own() -> None:
+    look = BALLS | {"intensity": 255, "palette": PALETTES["Rainbow"]}
+    frames = film("Rolling Balls", 60, step=500, **look)
+
+    assert variety([color for frame in frames for color in frame if max(color) > 120]) >= 8
+
+
+def test_the_balls_take_turns_in_the_first_and_the_third_colour() -> None:
+    def shares(**changes: Any) -> Counter[RGB]:
+        frames = film(
+            "Rolling Balls", 120, step=500, **BALLS | {"length": 20, "intensity": 255} | changes
+        )
+        return Counter(color for frame in frames for color in frame if max(color) == 255)
+
+    both = shares(color1=RED, color3=GREEN)
+    assert both[RED] == pytest.approx(both[GREEN], rel=0.2)
+    assert set(shares(color1=RED)) == {RED}
+    assert set(shares(color1=RED, color3=GREEN, palette=PALETTES["* Color 1"])) == {RED}

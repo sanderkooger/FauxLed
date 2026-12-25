@@ -39,6 +39,10 @@ BATCHES = {
     "Blink Rainbow", "Colorful", "Aurora", "Stream", "Rain", "Pride 2015", "Colorwaves", "Tetrix",
     "Fire Flicker", "Fairy", "Two Dots", "Fairytwinkle", "ICU", "Stream 2", "Oscillate", "Palette",
     "Bpm", "Fill Noise", "Noise 1", "Noise 2",
+    # Phase 3, batch 4
+    "Noise 3", "Noise 4", "Colortwinkles", "Lake", "Meteor", "Railway", "Ripple", "Twinklecat",
+    "Halloween Eyes", "Solid Pattern", "Solid Pattern Tri", "Spots", "Spots Fade", "Lighthouse",
+    "Fire 2012", "Fireworks 1D", "Glitter", "Solid Glitter", "Multi Comet", "Rolling Balls",
 }
 # fmt: on
 
@@ -91,14 +95,14 @@ def test_registering_an_effect_wled_does_not_have_is_refused() -> None:
 
 def test_a_default_palette_must_exist() -> None:
     with pytest.raises(ValueError, match="Disco"):
-        effect("FX_MODE_LAKE", default_palette="Disco")(black)
-    assert "FX_MODE_LAKE" not in EFFECTS
+        effect("FX_MODE_IMAGE", default_palette="Disco")(black)
+    assert "FX_MODE_IMAGE" not in EFFECTS
 
 
 def test_only_a_control_of_the_effect_can_be_idle() -> None:
-    with pytest.raises(ValueError, match="Lake has no control 'custom1'"):
-        effect("FX_MODE_LAKE", idle=("color1", "custom1"))(black)
-    assert "FX_MODE_LAKE" not in EFFECTS
+    with pytest.raises(ValueError, match="Image has no control 'custom1'"):
+        effect("FX_MODE_IMAGE", idle=("speed", "custom1"))(black)
+    assert "FX_MODE_IMAGE" not in EFFECTS
 
 
 # --- WLED's metadata ------------------------------------------------------------------------------
@@ -253,10 +257,16 @@ def test_a_first_slider_that_is_named_after_a_speed_sets_the_pace() -> None:
     assert has_speed(BY_NAME["Blends"], Settings())  # "Shift speed"
     assert has_speed(BY_NAME["PacMan"], Settings())  # "Speed"
     assert has_speed(BY_NAME["Blink Rainbow"], Settings())  # "Frequency"
+    assert has_speed(BY_NAME["Colortwinkles"], Settings())  # "Fade speed"
     assert not has_speed(BY_NAME["Fireworks"], Settings())  # WLED hides the slider
     assert not has_speed(BY_NAME["Spots"], Settings())  # here the first slider is called "Spread"
     assert not has_speed(BY_NAME["Bouncing Balls"], Settings())  # and here "Gravity"
     assert not has_speed(BY_NAME["Frizzles"], Settings())  # and here "X frequency", of a pattern
+
+
+def test_the_spread_of_spots_fade_is_a_speed_with_the_wrong_name() -> None:
+    assert controls(BY_NAME["Spots Fade"])["speed"] == "Spread"  # if this fails, WLED renamed it
+    assert has_speed(BY_NAME["Spots Fade"], Settings())
 
 
 @pytest.mark.parametrize("animated", [False, True])

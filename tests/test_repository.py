@@ -62,6 +62,8 @@ DOCUMENTS = {
         "second batch",
         "third batch",
         "fourth batch",
+        "fifth batch",
+        "**Image**",
     ),
     "docs/architecture.md": (EFFECT_COUNT, "custom_components/fauxled", "monotonic", "R2"),
     "docs/guide.md": (EFFECT_COUNT, "Lights that work", "Calibrat", "recorder", "flash", "Remove"),

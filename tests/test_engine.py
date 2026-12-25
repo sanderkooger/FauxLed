@@ -12,7 +12,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from fauxled.color import BLACK, RGB, rgb_to_hsv, rgb_to_oklab
+from fauxled.color import BLACK, RGB, WHITE, rgb_to_hsv, rgb_to_oklab
 from fauxled.effect import Settings
 from fauxled.effects import EFFECTS
 from fauxled.engine import Frame, Strip, Target
@@ -147,8 +147,8 @@ def test_an_effect_that_is_not_there_yet_is_refused_and_changes_nothing() -> Non
     unchanged = strip("Rainbow")
     before = unchanged.snapshot()
 
-    with pytest.raises(ValueError, match="FX_MODE_LAKE"):
-        unchanged.select("FX_MODE_LAKE")
+    with pytest.raises(ValueError, match="FX_MODE_IMAGE"):
+        unchanged.select("FX_MODE_IMAGE")
     assert unchanged.snapshot() == before
 
 
@@ -163,7 +163,7 @@ def test_a_visible_change_fades_over(change: dict[str, Any]) -> None:
     assert largest_step(frames) < 0.1
 
 
-@pytest.mark.parametrize("name", CODES)
+@pytest.mark.parametrize("name", sorted(CODES.keys() - {"Solid Glitter"}))  # it has the next test
 def test_selecting_an_effect_never_flashes(name: str) -> None:
     changing = strip("Solid", length=5)
     changing.settings = replace(changing.settings, color1=BLUE)
@@ -172,6 +172,17 @@ def test_selecting_an_effect_never_flashes(name: str) -> None:
     frames += [changing.advance(25) for _ in range(20)]  # not the end, where sparks may flash again
 
     assert largest_step(frames) < 0.12
+
+
+def test_an_effect_that_looks_like_the_one_before_it_needs_no_crossfade() -> None:
+    changing = strip("Solid", length=5)
+    changing.settings = replace(changing.settings, color1=BLUE)
+    changing.advance(0)
+    changing.select(CODES["Solid Glitter"])
+    frames = [changing.advance(25).colors for _ in range(80)]
+
+    assert set(frames[0]) == {BLUE}
+    assert {color for frame in frames for color in frame} == {BLUE, WHITE}  # its own sparkles
 
 
 def test_a_crossfade_takes_the_set_time_and_never_shows_white() -> None:

@@ -418,43 +418,43 @@
       "code": "FX_MODE_NOISE16_3",
       "name": "Noise 3",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_NOISE16_4",
       "name": "Noise 4",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_COLORTWINKLE",
       "name": "Colortwinkles",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_LAKE",
       "name": "Lake",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_METEOR",
       "name": "Meteor",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_RAILWAY",
       "name": "Railway",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_RIPPLE",
       "name": "Ripple",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_TWINKLEFOX",
@@ -466,55 +466,55 @@
       "code": "FX_MODE_TWINKLECAT",
       "name": "Twinklecat",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_HALLOWEEN_EYES",
       "name": "Halloween Eyes",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_STATIC_PATTERN",
       "name": "Solid Pattern",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_TRI_STATIC_PATTERN",
       "name": "Solid Pattern Tri",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_SPOTS",
       "name": "Spots",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_SPOTS_FADE",
       "name": "Spots Fade",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_COMET",
       "name": "Lighthouse",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_FIRE_2012",
       "name": "Fire 2012",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_EXPLODING_FIREWORKS",
       "name": "Fireworks 1D",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_SPARKLE",
@@ -526,25 +526,25 @@
       "code": "FX_MODE_GLITTER",
       "name": "Glitter",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_SOLID_GLITTER",
       "name": "Solid Glitter",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_MULTI_COMET",
       "name": "Multi Comet",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_ROLLINGBALLS",
       "name": "Rolling Balls",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_STARBURST",

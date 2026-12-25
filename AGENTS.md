@@ -143,7 +143,9 @@ the checks in `tools/PARSE_NOTES.md`.
      three colours meet on a pixel. If two of them are lights that meet over a background, first
      share the light between these two, as `together` in `scan_dual.py` does. Otherwise they turn
      white where they meet.
-   - At its default speed, an effect may not flash more than three times a second.
+   - At its default speed, an effect may not flash more than three times a second. If every pixel
+     lights up by chance on its own, a few bulbs together sometimes do. `lit` in `colortwinkles.py`
+     is a timetable that prevents it.
 5. **Look at it**, on very short strips too:
    `uv run fauxled preview --effect "Blink" --fixtures 3 --out blink.png`.
 6. **Store its golden hash** with `uv run python tests/test_golden.py`. Only the line of your effect

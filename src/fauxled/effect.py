@@ -265,10 +265,13 @@ def has_speed(entry: Effect, settings: Settings) -> bool:
 
     That is "Effect speed" for most, "Repeat speed" for Dissolve and "Frequency" for Blink Rainbow.
     Some effects use the slider for something else, such as the "Gravity" of Bouncing Balls, or hide
-    it. The "Shift" of Palette is a speed as long as its option "Animate Shift" is on.
+    it. The "Shift" of Palette is a speed as long as its option "Animate Shift" is on. The "Spread"
+    of Spots Fade is one with a wrong label, says WLED's pull request 5341.
     """
     shown = controls(entry)
     label = shown.get("speed", "")
     if shown.get("check1") == f"Animate {label}":
         return settings.check1
+    if entry.code == "FX_MODE_SPOTS_FADE":
+        return True
     return "speed" in label.lower() or label == "Frequency"

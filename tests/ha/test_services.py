@@ -100,7 +100,7 @@ async def test_a_strip_that_is_off_stays_off(hass: HomeAssistant, clock: FakeTim
 @pytest.mark.parametrize(
     ("service", "data", "says"),
     [
-        ("set_effect", {"effect": "Fire 2012"}, "no effect called Fire 2012"),
+        ("set_effect", {"effect": "Image"}, "no effect called Image"),
         ("set_palette", {"palette": "Beige"}, "no palette called Beige"),
         ("set_palette", {"palette": "73"}, "no palette called 73"),
         ("set_speed", {}, "Give an effect speed, a master speed or both"),

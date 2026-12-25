@@ -323,8 +323,8 @@ async def test_a_scene_brings_back_the_effect_the_brightness_and_the_colour(
 async def test_an_unknown_effect_is_refused(hass: HomeAssistant, clock: FakeTime) -> None:
     await add_strip(hass, FakeLight("a", clock))
 
-    with pytest.raises(ServiceValidationError, match="Fire 2012"):
-        await call(hass, "light.turn_on", effect="Fire 2012")
+    with pytest.raises(ServiceValidationError, match="Image"):
+        await call(hass, "light.turn_on", effect="Image")
 
     assert shelf(hass).state == "off"
 

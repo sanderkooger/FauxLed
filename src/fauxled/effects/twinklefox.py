@@ -17,16 +17,19 @@ DIM = 0.18  # how light the background is: like a 16th of the second colour's 8-
 EMBER = RGB(255, 40, 0)
 
 
+def glow(ctx: Context, color: RGB, level: float) -> RGB:
+    """Return the colour of a twinkle that is so light, 0-1, over the background."""
+    if ctx.check1:
+        color = mix(EMBER, color, level)
+    return mix(mix(BLACK, ctx.color2, DIM), color, level)
+
+
 @effect("FX_MODE_TWINKLEFOX")
 def twinklefox(ctx: Context) -> RGB:
     """Decide for each turn of the pixel whether it lights up, and in which colour."""
     turn_ms = SHORTEST_MS + (LONGEST_MS - SHORTEST_MS) * ctx.random(0, ctx.x)
     turn, phase = divmod(ctx.t / turn_ms + ctx.random(1, ctx.x), 1)
-    background = mix(BLACK, ctx.color2, DIM)
-    if ctx.random(2, ctx.x, int(turn)) >= ctx.intensity / 256:
-        return background
-    level = phase / RISE if phase < RISE else (1 - phase) / (1 - RISE)
     color = ctx.palette(ctx.random(3, ctx.x, int(turn)))
-    if ctx.check1:
-        color = mix(EMBER, color, level)
-    return mix(background, color, level)
+    if ctx.random(2, ctx.x, int(turn)) >= ctx.intensity / 256:
+        return glow(ctx, color, 0)
+    return glow(ctx, color, phase / RISE if phase < RISE else (1 - phase) / (1 - RISE))

@@ -14,8 +14,8 @@ How far FauxLed is with each of WLED's 219 effects. Programs find the same in
 
 | Status | Reason | Effects | Names |
 |---|---|---|---|
-| `implemented` |  | 70 | Solid, Blink, Breathe, Wipe, Wipe Random, Random Colors, Sweep, Dynamic, Colorloop, Rainbow, Scan, Scan Dual, Fade, Theater, Theater Rainbow, Running, Saw, Twinkle, Dissolve, Dissolve Rnd, Sparkle Dark, Sparkle+, Strobe, Strobe Rainbow, Strobe Mega, Blink Rainbow, Android, Chase, Chase Random, Chase Rainbow, Chase Flash, Chase Flash Rnd, Rainbow Runner, Colorful, Traffic Light, Sweep Random, Chase 2, Aurora, Color Clouds, Stream, Scanner, Rain, Pride 2015, Colorwaves, Fireworks, Tetrix, Fire Flicker, Gradient, Loading, Fairy, Two Dots, Fairytwinkle, Running Dual, Chase 3, Tri Wipe, Tri Fade, Lightning, ICU, Scanner Dual, Stream 2, Oscillate, Juggle, Palette, Bpm, Fill Noise, Noise 1, Noise 2, Twinklefox, Sparkle, Heartbeat |
-| `planned` |  | 54 | Image, Noise 3, Noise 4, Colortwinkles, Lake, Meteor, Railway, Ripple, Twinklecat, Halloween Eyes, Solid Pattern, Solid Pattern Tri, Spots, Spots Fade, Lighthouse, Fire 2012, Fireworks 1D, Glitter, Solid Glitter, Multi Comet, Rolling Balls, Fireworks Starburst, Dancing Shadows, Candle, Bouncing Balls, Popcorn, Drip, Sinelon, Sinelon Dual, Sinelon Rainbow, Plasma, Percent, Ripple Rainbow, Pacifica, Candle Multi, Sunrise, Phased, Twinkleup, Noise Pal, Sine, Phased Noise, Flow, Chunchun, Washing Machine, Blends, TV Simulator, Dynamic Smooth, PacMan, Slow Transition, Xmas Twinkle, Perlin Move, Wavesins, Shimmer, Morse Code |
+| `implemented` |  | 90 | Solid, Blink, Breathe, Wipe, Wipe Random, Random Colors, Sweep, Dynamic, Colorloop, Rainbow, Scan, Scan Dual, Fade, Theater, Theater Rainbow, Running, Saw, Twinkle, Dissolve, Dissolve Rnd, Sparkle Dark, Sparkle+, Strobe, Strobe Rainbow, Strobe Mega, Blink Rainbow, Android, Chase, Chase Random, Chase Rainbow, Chase Flash, Chase Flash Rnd, Rainbow Runner, Colorful, Traffic Light, Sweep Random, Chase 2, Aurora, Color Clouds, Stream, Scanner, Rain, Pride 2015, Colorwaves, Fireworks, Tetrix, Fire Flicker, Gradient, Loading, Fairy, Two Dots, Fairytwinkle, Running Dual, Chase 3, Tri Wipe, Tri Fade, Lightning, ICU, Scanner Dual, Stream 2, Oscillate, Juggle, Palette, Bpm, Fill Noise, Noise 1, Noise 2, Noise 3, Noise 4, Colortwinkles, Lake, Meteor, Railway, Ripple, Twinklefox, Twinklecat, Halloween Eyes, Solid Pattern, Solid Pattern Tri, Spots, Spots Fade, Lighthouse, Fire 2012, Fireworks 1D, Sparkle, Glitter, Solid Glitter, Multi Comet, Rolling Balls, Heartbeat |
+| `planned` |  | 34 | Image, Fireworks Starburst, Dancing Shadows, Candle, Bouncing Balls, Popcorn, Drip, Sinelon, Sinelon Dual, Sinelon Rainbow, Plasma, Percent, Ripple Rainbow, Pacifica, Candle Multi, Sunrise, Phased, Twinkleup, Noise Pal, Sine, Phased Noise, Flow, Chunchun, Washing Machine, Blends, TV Simulator, Dynamic Smooth, PacMan, Slow Transition, Xmas Twinkle, Perlin Move, Wavesins, Shimmer, Morse Code |
 | `planned` | `undetermined-dimension` | 1 | Flow Stripe |
 | `partial` | `particle` | 11 | PS DripDrop, PS Pinball, PS Dancing Shadows, PS Fireworks 1D, PS Sparkler, PS Hourglass, PS Spray 1D, PS 1D Balance, PS Chase, PS Starburst, PS Fire 1D |
 | `out_of_scope` | `2d` | 54 | Rotozoomer, Spaceships, Crazy Bees, Ghost Rider, Blobs, Scrolling Text, Drift Rose, Distortion Waves, GEQ, Analog Clock 2D, Noise2D, Firenoise, Squared Swirl, DNA, Matrix, Metaballs, Funky Plank, Pulser, Drift, Waverly, Sun Radiation, Colored Bursts, Julia, Game Of Life, Tartan, Polar Lights, Swirl, Lissajous, Frizzles, Plasma Ball, Hiphotic, Sindots, DNA Spiral, Black Hole, Soap, Octopus, Waving Cell, Akemi, PS Volcano, PS Fire, PS Fireworks, PS Vortex, PS Fuzzy Noise, PS Ballpit, PS Box, PS Attractor, PS Impact, PS Waterfall, PS Spray, PS GEQ 2D, PS GEQ Nova, PS Ghost Rider, PS Blobs, PS Galaxy |
@@ -133,6 +133,43 @@ because nothing showed how they look in detail. An old page of WLED and previews
 They need no memory either. A brick of Tetrix knows where it is from the time that all bricks before
 it took to fall, and the eyes of ICU look up where they were in the turn before.
 
-**Image** was passed over and is still planned. It shows a picture file, and nothing in FauxLed can
-load one yet: an effect does no I/O, and neither Home Assistant nor the command line has a place to
-choose the file.
+## The fifth batch
+
+These are the next 20 in WLED's order, again without Image:
+
+| Effect | What it brings |
+|---|---|
+| Noise 3 | Small shapes of noise that change quickly in place |
+| Noise 4 | Noise that is unrelated from bulb to bulb, faster than Fill Noise |
+| Colortwinkles | Random lights in random colours, on a timetable |
+| Lake | Two waves and a tide, whose height sets both light and colour |
+| Meteor | A bright head with a trail that crumbles away |
+| Railway | Two colours that the bulbs swap by turns, through the whole palette |
+| Ripple | Waves that run both ways from random places |
+| Twinklecat | Lights that come at once and go slowly, or the other way round |
+| Halloween Eyes | Two eyes that open in random places and blink |
+| Solid Pattern | A pattern that stands still, with sliders for its two parts |
+| Solid Pattern Tri | The same in three colours |
+| Spots | Soft spots at even distances |
+| Spots Fade | Spots that get bigger and smaller |
+| Lighthouse | A dot with a trail that fades slowly |
+| Fire 2012 | Flames that rise and cool |
+| Fireworks 1D | A rocket that climbs and bursts into sparks |
+| Glitter | White sparkles over a palette that moves |
+| Solid Glitter | The same over one colour |
+| Multi Comet | Comets that follow each other at random times |
+| Rolling Balls | Balls that pass each other or bounce off each other |
+
+Five of them look as if each frame built on the one before it. Here they follow from the time and
+the seed, so the engine still remembers nothing:
+
+- **Fire 2012.** A bulb shows how hot the fire was when the flame that reaches it set out.
+- **Fireworks 1D.** A rocket and its sparks fly on curves that are known from the start.
+- **Rolling Balls.** Balls of the same weight that bounce swap their speeds. That looks the same as
+  if they passed through each other and swapped their colours.
+- **Colortwinkles** and **Twinklecat.** Nothing counts which lights are on. In short turns, one bulb
+  of a group lights up, or none.
+
+**Image** stays planned. It shows a picture file, and without one it has nothing to show. A picture
+that FauxLed brings along would be another effect under the same name. To load one, an effect would
+have to read files, which none may do, and Home Assistant would need a place to choose the file.

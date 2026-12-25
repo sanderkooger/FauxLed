@@ -2,9 +2,9 @@
 
 Date: 24 December 2026 · Status: accepted · Scope: Phase 1, the core package
 
-*Phase 3, 25 December 2026:* 60 more effects, in three batches. They needed no change to these
-decisions, but a third way to blend, and a way to say that a control does nothing. The cost of all
-70 effects was measured again.
+*Phase 3, 25 December 2026:* 80 more effects, in four batches. They needed no change to these
+decisions, but a third way to blend, and a way to say that a control does nothing. The cost of the
+first 70 effects was measured again, and that of the last 20 after that.
 
 ## Decision
 
@@ -97,19 +97,43 @@ frame**, the median of five rounds of 2,000 frames. All effects, in ms per frame
 | Fill Noise | 0.034 | 0.109 | 0.158 | 0.302 | 0.570 | 0.16 % |
 | Noise 1 | 0.034 | 0.089 | 0.161 | 0.297 | 0.560 | 0.16 % |
 | Noise 2 | 0.035 | 0.092 | 0.169 | 0.309 | 0.589 | 0.17 % |
-| Twinklefox | 0.044 | 0.118 | 0.211 | 0.389 | 0.765 | 0.21 % |
+| Noise 3 | 0.036 | 0.087 | 0.159 | 0.293 | 0.571 | 0.16 % |
+| Noise 4 | 0.033 | 0.086 | 0.152 | 0.287 | 0.551 | 0.15 % |
+| Colortwinkles | 0.059 | 0.164 | 0.284 | 0.611 | 1.219 | 0.28 % |
+| Lake | 0.033 | 0.088 | 0.158 | 0.294 | 0.538 | 0.16 % |
+| Meteor | 0.058 | 0.143 | 0.238 | 0.435 | 0.880 | 0.24 % |
+| Railway | 0.028 | 0.064 | 0.104 | 0.139 | 0.281 | 0.10 % |
+| Ripple | 0.057 | 0.192 | 0.359 | 0.614 | 1.617 | 0.36 % |
+| Twinklefox | 0.048 | 0.126 | 0.229 | 0.427 | 0.863 | 0.23 % |
+| Twinklecat | 0.087 | 0.217 | 0.310 | 0.623 | 1.235 | 0.31 % |
+| Halloween Eyes | 0.027 | 0.065 | 0.097 | 0.164 | 0.297 | 0.10 % |
+| Solid Pattern | 0.015 | 0.029 | 0.046 | 0.083 | 0.156 | 0.05 % |
+| Solid Pattern Tri | 0.013 | 0.030 | 0.052 | 0.072 | 0.126 | 0.05 % |
+| Spots | 0.018 | 0.037 | 0.076 | 0.144 | 0.270 | 0.08 % |
+| Spots Fade | 0.017 | 0.071 | 0.112 | 0.207 | 0.380 | 0.11 % |
+| Lighthouse | 0.046 | 0.101 | 0.160 | 0.319 | 0.576 | 0.16 % |
+| Fire 2012 | 0.034 | 0.092 | 0.164 | 0.294 | 0.556 | 0.16 % |
+| Fireworks 1D | 0.070 | 0.163 | 0.336 | 0.863 | 2.289 | 0.34 % |
 | Sparkle | 0.017 | 0.036 | 0.056 | 0.098 | 0.185 | 0.06 % |
+| Glitter | 0.033 | 0.083 | 0.139 | 0.298 | 0.581 | 0.14 % |
+| Solid Glitter | 0.023 | 0.050 | 0.076 | 0.144 | 0.286 | 0.08 % |
+| Multi Comet | 0.052 | 0.123 | 0.219 | 0.414 | 0.902 | 0.22 % |
+| Rolling Balls | 0.059 | 0.154 | 0.348 | 0.733 | 1.271 | 0.35 % |
 | Heartbeat | 0.030 | 0.075 | 0.123 | 0.231 | 0.433 | 0.12 % |
 | Color Clouds, busiest | 0.158 | 0.302 | 0.412 | 0.676 | 1.198 | 0.41 % |
 
 "Busiest" is during a crossfade, with the palette that is computed anew for every frame. Each number
 is the median of three runs. These differed by 5 % at the median, but in a few cells by half, and in
 one by a factor of 2.8, because the machine had other work too. On Python 3.13.17, Juggle was the
-most expensive as well, with 0.64 ms for 8 fixtures.
+most expensive as well, with 0.64 ms for 8 fixtures. The 20 effects of the last batch, and
+Twinklefox, were measured later on the same machine, when Solid, Rainbow and Juggle still took as
+long as before.
 
 The cost grows with the length of the strip, except for Twinkle: there it grows with the square,
 because each pixel compares its random number with those of all others. In Rain, each pixel looks
-for drops on the nine pixels above it, so the cost grows faster until a strip has about ten.
+for drops on the nine pixels above it, so the cost grows faster until a strip has about ten. The
+same goes for the sparks of Fireworks 1D, of which there are more on a longer strip, up to 24 on 32
+pixels, and for the balls of Rolling Balls, up to eight on 16 pixels.
 
 ### What Home Assistant adds
 
@@ -159,8 +183,9 @@ that simulate many particles, or a measured frame of more than about 2 ms for 8 
   effect's own speed slider, by adding up scaled ticks, so neither can make an animation jump (P2a).
   That slider is the first one, if its name in WLED speaks of a speed: "Effect speed" for most
   effects, "Repeat speed" for Dissolve and "Frequency" for Blink Rainbow. The "Shift" of Palette
-  counts while its option "Animate Shift" is on. `strip_t` leaves the slider out. It is for motion
-  that another slider controls.
+  counts while its option "Animate Shift" is on, and so does the "Spread" of Spots Fade, a wrong
+  label for its speed. `strip_t` leaves the slider out. It is for motion that another slider
+  controls.
 - **Speed law.** A slider value `v` means a factor of 2^((v − 128) / 64), so ¼ at 0, 1 at 128 and
   almost 4 at the top. WLED does not document its own law. Two public previews fit ours: Wipe Random
   at 192 runs 1.95 times as fast as Wipe at 127, and ours would be 2.02.
@@ -171,9 +196,10 @@ that simulate many particles, or a measured frame of more than about 2 ms for 8 
   first colour only with a palette that is made of it. `@effect(…, idle=("color1",))` says so in one
   place. The tests check that such a control changes nothing, and that every other one does. The
   integration hides the colour picker while the first colour is idle.
-- **The price.** Effects that build on their previous frame, such as fire and the particle systems,
-  do not fit this model. They will need state that the engine keeps for them. None of the first 70
-  needs it, so it is not designed yet. Even the pile of Tetrix follows from the time.
+- **The price.** Effects that build on their previous frame, such as the particle systems, do not
+  fit this model. They will need state that the engine keeps for them. None of the first 90 needs
+  it, so it is not designed yet. Even the pile of Tetrix, the flames of Fire 2012 and the balls that
+  collide in Rolling Balls [follow from the time](../parity.md#the-fifth-batch).
 
 ## The first ten effects
 

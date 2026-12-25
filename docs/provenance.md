@@ -118,6 +118,34 @@ For the fourth batch, at the same commits:
 - The lines about these effects in WLED's changelog.
 - No effect implementation.
 
+For the fifth batch, at the same commits:
+
+- WLED's documentation: the page about effects.
+- In WLED-Utils, the previews of the new effects, on which we measured timing, direction, widths and
+  colours. They were recorded at speed 127, but at 192 for Halloween Eyes and Fireworks 1D, and at
+  speed 32 and intensity 16 for Ripple. These three and Fire 2012 were recorded on a matrix, so we
+  also used the older still pictures of the same project. Rolling Balls has no preview: the files
+  with its number show other effects.
+- The previews from 2019 in WLED-live-visualizations, on strips of 45 and 120 LEDs.
+- In WLED's old wiki, the same page as before.
+- On GitHub, what people wrote about these effects. We did not look at the changes themselves.
+
+  | Effect | Pull requests (PR) and issues |
+  |---|---|
+  | Solid Pattern Tri | issue [2540](https://github.com/wled/WLED/issues/2540), which names three sizes |
+  | Railway | issue [3070](https://github.com/wled/WLED/issues/3070), about its palette |
+  | Twinklecat | issues [3738](https://github.com/wled/WLED/issues/3738), about "Reverse", and [5622](https://github.com/wled/WLED/issues/5622) |
+  | Spots, Spots Fade | issue [3188](https://github.com/wled/WLED/issues/3188), PR [5341](https://github.com/wled/WLED/pull/5341), which says that "Spread" is the speed of Spots Fade |
+  | Glitter | PRs [2933](https://github.com/wled/WLED/pull/2933) and [3004](https://github.com/wled/WLED/pull/3004), about "Overlay" |
+  | Colortwinkles | issues [1679](https://github.com/wled/WLED/issues/1679) and [2437](https://github.com/wled/WLED/issues/2437), PR [1729](https://github.com/wled/WLED/pull/1729) |
+  | Meteor | PRs [77](https://github.com/wled/WLED/pull/77), [3373](https://github.com/wled/WLED/pull/3373) and [5758](https://github.com/wled/WLED/pull/5758) with its pictures, issues [3397](https://github.com/wled/WLED/issues/3397) and [5506](https://github.com/wled/WLED/issues/5506) |
+  | Ripple | PR [683](https://github.com/wled/WLED/pull/683) |
+  | Halloween Eyes | PR [3501](https://github.com/wled/WLED/pull/3501) with its video |
+  | Rolling Balls | PR [1039](https://github.com/wled/WLED/pull/1039) |
+
+- The lines about these effects in WLED's changelog.
+- No effect implementation.
+
 ## Other sources
 
 - The conversion to and from Oklab uses the numbers published by its author,
@@ -148,7 +176,10 @@ compares it with a real WLED strip:
   for Wipe Random, Rainbow and Rainbow Runner, and Party for Color Clouds. The previews from 2019
   show Party for Palette and Bpm, Ocean for Fill Noise, Beech for Colorwaves, and colours of the
   rainbow for Blink Rainbow and Stream. For Noise 1 and Noise 2, no palette fits them well. There we
-  took the ones that WLED presets, Pastel and Yelblu.
+  took the ones that WLED presets, Pastel and Yelblu. We did the same for Noise 3, Noise 4, Railway,
+  Fire 2012 and Glitter. The previews from 2019 show Party for Colortwinkles and Lake. For Meteor
+  and Ripple we chose it as well. The documentation says that the primary colour makes the trail of
+  Meteor, but WLED's metadata offers no first colour for either of them.
 - **`palFunc`.** The Phase 1 brief calls the palette blending modes by this name. It does not occur
   in the reference. The documented setting is "Palette wrapping", and that is what is built.
 
@@ -164,10 +195,11 @@ And from Phase 3:
   all from there on, but in the preview about half of them change at 128. Here the number grows
   evenly.
 - **Sliders with a name but no scale:** "Wave width", "Width", "Size", "# of dots", "Spread",
-  "Fade", "Fade time", "Trail", "Dissolve speed", "Twinkle rate", "Zone size", "Spawning rate",
-  "Hue", "# of flashers", and the intensity of Aurora, Fire Flicker and Fairytwinkle. The previews
-  show one value. Most of ours double every 64 steps, like the speed. "Gap size" is known at two
-  points: 2 pixels by the documentation, and 10 in the preview.
+  "Fade", "Fade rate", "Fade time", "Fade speed", "Trail", "Dissolve speed", "Twinkle rate", "Zone
+  size", "Spawning rate", "Spawn speed", "Smoothness", "Blur", "Wave #", "# of balls", "Hue", "# of
+  flashers", and the intensity of Aurora, Fire Flicker, Fairytwinkle, Glitter and Solid Glitter. The
+  previews show one value. Most of ours double every 64 steps, like the speed. "Gap size" is known
+  at two points: 2 pixels by the documentation, and 10 in the preview.
 - **Running and Saw.** Whether narrow waves follow each other faster. Here they do not.
 - **Running Dual.** Which way the waves "L" and "R" run. Here to the left, which is the start of the
   strip, and to the right.
@@ -195,12 +227,14 @@ And from Phase 3:
 - **Scanner and Scanner Dual.** What "Delay" and "Bi-delay" do. Here the dot rests at the start, or
   at both ends. WLED also offers "Dual" for Scanner Dual, which has two dots anyway. Here it does
   nothing there.
-- **"Overlay"** in the three Sparkles, both Scans and Lightning. WLED shows the segment below. A
-  strip here has none, so the background stays dark.
+- **"Overlay"** in the three Sparkles, both Scans, Lightning, Spots, Glitter, Ripple, Halloween Eyes
+  and Rolling Balls. WLED shows the segment below. A strip here has none, so the background stays
+  dark.
 - **Controls that do nothing here**, because WLED shows them, but no preview shows what they change:
   the three colours of Colorful, the palette of Two Dots, the intensity and the palette of
-  Oscillate, and the first colour of Blink Rainbow, Colorwaves, Bpm, Fill Noise, Noise 1 and
-  Noise 2, unless the palette is made of it. "Anamorphic" in Palette is about the shape of a matrix.
+  Oscillate, and the first colour of Blink Rainbow, Colorwaves, Bpm, Fill Noise, Lake and the four
+  Noise effects, unless the palette is made of it. "Anamorphic" in Palette is about the shape of a
+  matrix, and so is "2D Blur" in Fire 2012.
 - **Aurora.** Which colours it has with the palette "Default". Here the three that can be set.
 - **Stream.** Why its preview flickers every three seconds and goes on with other bands. Here they
   just flow on.
@@ -218,6 +252,31 @@ And from Phase 3:
 - **Palette.** How fast "Animate Rotation" turns. Here once in ten seconds at its middle value.
 - **Bpm.** Whether the speed is always the number of beats per minute. In the preview it is, at 127.
   Ours fits at 64 and 128, but doubles every 64 steps like all speeds, so 192 gives 256 beats.
+- **Noise 3 and Noise 4.** WLED's change between two and three times as fast, which would flash too
+  often here. In its previews, they linger at two places of the palette and pass the middle quickly.
+  Ours show the middle most.
+- **Solid Pattern.** Whether a size of 0 still means one pixel. Here it does.
+- **Spots.** What "Spread" stands for in pixels: the spots are 16 apart in the preview and 8 in the
+  older picture. And how their light falls: in the preview it ends at once at about 45 %. Here it
+  falls evenly to nothing.
+- **Lighthouse and Multi Comet.** Whether a higher "Fade rate" or "Fade" makes the trail shorter. We
+  took the words literally: here it does.
+- **Twinklecat.** What "Cool" does. Here the same as in Twinklefox.
+- **Glitter and Solid Glitter.** How often a short strip sparkles, whether the speed changes that,
+  and what a black third colour means. Here it means white, as WLED's third colour is black at first
+  and the previews sparkle in white.
+- **Lake.** Whether its waves are always 11 and 17 pixels long. They are in the previews from 2019,
+  on 45 pixels as on 120.
+- **Meteor.** How much slower "Slow" is: 12 to 27 times in the demo of the pull request, and ten
+  times here. How long the head is: a ninth of the strip in the previews, but 25 of 500 pixels in
+  the demo. What "Gradient" looks like with a palette other than Fire.
+- **Ripple.** What "Blur" does on a strip. Here it makes the waves wider.
+- **Halloween Eyes.** How long the eyes stay and how long they are gone, and how often they blink.
+- **Fire 2012.** What the numbers of "Cooling" and "Spark rate" mean, and what "Boost" does. Here it
+  makes the fire hotter.
+- **Fireworks 1D.** How strong "Gravity" is, and whether "Firing side" is a chance. Here it is.
+- **Rolling Balls.** How it looks, as it has no preview: the pace, the colours, the weight of the
+  balls, the length of a trail and the highest number of balls. All of these are ours.
 - **Flow Stripe and PS Springy.** Their metadata and the documentation do not say the same;
   [parity.md](parity.md) has the details.
 

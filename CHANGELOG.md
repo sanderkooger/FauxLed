@@ -5,6 +5,9 @@ What changes for the people who use FauxLed. The format follows
 [Semantic Versioning](https://semver.org/): as long as they begin with 0, a new minor version may
 break something that worked before, and this file says so.
 
+<!-- Write below "Unreleased" what users will notice. The release gives it a version and a date:
+     CONTRIBUTING.md#the-changelog -->
+
 ## Unreleased
 
 ### Added
@@ -14,6 +17,11 @@ break something that worked before, and this file says so.
   skipped.
 - **[Benchmarks.md](Benchmarks.md)**, for the frame rates that real bulbs reach. Those who change
   FauxLed can try it on their own lights and add them with `tools/bench_lights.py`.
+
+### Changed
+
+- **Every release now says what is new**, on GitHub and where HACS offers the update. Until now,
+  there was only a link to the list of commits.
 
 ### Fixed
 

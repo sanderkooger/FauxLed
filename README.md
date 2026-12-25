@@ -113,6 +113,7 @@ A `.gif` plays in real time. A `.png` shows the whole run at once, as above.
 - [ADR 0006](docs/adr/0006-wleds-controls-in-home-assistant.md): WLED's controls in Home Assistant
 - [ADR 0007](docs/adr/0007-playlists.md): playlists, and what they leave out
 - [ADR 0008](docs/adr/0008-frame-rate-and-load.md): the frame rate, and what a strip costs
+- [ADR 0009](docs/adr/0009-releases-from-commit-messages.md): how commit messages lead to a release
 - [tools/PARSE_NOTES.md](tools/PARSE_NOTES.md): how the lists of effects and palettes in
   [`data/`](src/fauxled/data) were derived from WLED
 

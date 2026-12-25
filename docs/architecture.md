@@ -1,14 +1,15 @@
 # Architecture
 
-How FauxLed is built. The reasons and the measurements are in eight decision records:
+How FauxLed is built. The reasons and the measurements are in nine decision records:
 [ADR 0001](adr/0001-engine-design-and-language.md) about the engine,
 [ADR 0002](adr/0002-shipping-the-core.md) about packaging,
 [ADR 0003](adr/0003-driving-real-lights.md) about driving lights,
 [ADR 0004](adr/0004-what-an-effect-knows-of-the-past.md) about what an effect knows of the past,
 [ADR 0005](adr/0005-particles-and-their-memory.md) about particles and their memory,
 [ADR 0006](adr/0006-wleds-controls-in-home-assistant.md) about WLED's controls in Home Assistant,
-[ADR 0007](adr/0007-playlists.md) about playlists, and
-[ADR 0008](adr/0008-frame-rate-and-load.md) about the frame rate and what a strip costs.
+[ADR 0007](adr/0007-playlists.md) about playlists,
+[ADR 0008](adr/0008-frame-rate-and-load.md) about the frame rate and what a strip costs, and
+[ADR 0009](adr/0009-releases-from-commit-messages.md) about releases.
 Codes such as R2 refer to [requirements.md](requirements.md), the specification.
 
 ## Two packages, one direction
@@ -54,8 +55,10 @@ the core inside the integration. In a checkout, the integration uses the install
 | Setting up and changing a strip (H1, H4) | `config_flow.py` | built |
 | Sensors and the file for bug reports (H6) | `sensor.py`, `diagnostics.py` | built |
 
-CI runs the tests of both, hassfest and the HACS validation. A tag makes a release.
-[CHANGELOG.md](../CHANGELOG.md) says what the first one will bring.
+CI runs the tests of both, hassfest and the HACS validation. If they pass on `main`, the commit
+messages decide whether there is a release and which version it gets
+([ADR 0009](adr/0009-releases-from-commit-messages.md)). [CHANGELOG.md](../CHANGELOG.md) says what
+each one brings.
 
 ## The strip
 

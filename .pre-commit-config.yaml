@@ -1,4 +1,7 @@
-# Mirrors .github/workflows/ci.yml. The hooks run through uv, so they use the versions in uv.lock.
+# Mirrors .github/workflows/ci.yml, and commits.yml for the message. The hooks run through uv, so
+# they use the versions in uv.lock.
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
 repos:
   - repo: local
     hooks:
@@ -26,3 +29,8 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      - id: commit-message
+        name: commit message
+        entry: uv run python tools/check_commits.py --file
+        language: system
+        stages: [commit-msg]

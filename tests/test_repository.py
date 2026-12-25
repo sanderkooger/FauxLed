@@ -12,11 +12,14 @@ from typing import Any
 
 import pytest
 import yaml
+from check_commits import LIMIT, RULES, TYPES, Commit, broken
+from prepare_release import next_version
 
 import fauxled
 from fauxled.effects import EFFECTS
 
 ROOT = Path(__file__).parents[1]
+WORKFLOWS = sorted(path.stem for path in (ROOT / ".github/workflows").iterdir())
 PACKAGE = ROOT / "src" / "fauxled"
 INTEGRATION = ROOT / "custom_components" / "fauxled"
 GATES = ("ruff check", "ruff format --check", "mypy src custom_components", "pytest -q")
@@ -47,6 +50,12 @@ DOCUMENTS = {
         "Adding a service or an entity",
         "Definition of done",
         "source-available",
+        "Commit messages and releases",
+        "What to type, and what happens next",
+        "tools/check_commits.py --message",
+        "tools/prepare_release.py",
+        "`## Unreleased`",
+        "git pull --rebase",
     ),
     "CONTRIBUTING.md": (
         "MITNC-1.1",
@@ -57,6 +66,13 @@ DOCUMENTS = {
         "Conventional Commits",
         "tools/bench_lights.py",
         "Benchmarks.md",
+        "Where they are checked",
+        "tools/check_commits.py",
+        "How a release is made",
+        "tools/prepare_release.py",
+        "gh workflow run release.yml",
+        "`## Unreleased`",
+        "git pull --rebase",
     ),
     "Benchmarks.md": (
         "| Bulb type | Connected by | Bulbs | Framerate |",
@@ -115,6 +131,15 @@ DOCUMENTS = {
     "docs/adr/0006-wleds-controls-in-home-assistant.md": ("P2", "H2", "H5", "0 to 31", "Left open"),
     "docs/adr/0007-playlists.md": ("H3", "S9", "Rounds", "What v1 leaves out"),
     "docs/adr/0008-frame-rate-and-load.md": ("K5", "bench_load.py", "recorder", "Left open"),
+    "docs/adr/0009-releases-from-commit-messages.md": (
+        "B6",
+        "python-semantic-release",
+        "commitlint",
+        "GITHUB_TOKEN",
+        "git bundle",
+        "1.0.0",
+        "Left open",
+    ),
     "tools/PARSE_NOTES.md": ("219", "Flow Stripe", "Undetermined"),
 }
 
@@ -129,10 +154,16 @@ def load_json(name: str) -> dict[str, Any]:
     return document
 
 
-def test_version_has_one_source() -> None:
-    assert fauxled.__version__ == "0.0.1"
+def test_the_version_is_the_same_everywhere() -> None:
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    unreleased, last, *_ = re.findall(r"^## (.+)$", changelog, re.MULTILINE)
+
     assert version("fauxled") == fauxled.__version__
     assert load_json("custom_components/fauxled/manifest.json")["version"] == fauxled.__version__
+    assert unreleased == "Unreleased"
+    number, _, day = last.partition(" — ")
+    assert number == fauxled.__version__
+    assert re.fullmatch(r"\d{1,2} [A-Z][a-z]+ 20\d\d", day)
 
 
 def imports(path: Path) -> set[str]:
@@ -209,6 +240,7 @@ def test_ci_runs_every_gate_on_every_supported_python() -> None:
 
     # YAML 1.1 reads the key `on` as true.
     assert set(workflow[True]) == {"push", "pull_request", "workflow_call"}
+    assert workflow[True]["push"] == {"branches": ["**"]}
     assert job["runs-on"] == "ubuntu-latest"
     assert job["strategy"]["matrix"]["python-version"] == ["3.13", "3.14"]
     coverage = [
@@ -228,20 +260,7 @@ def test_ci_has_the_integration_validated() -> None:
     assert hacs["with"]["ignore"] == "license"  # the only check that FauxLed cannot pass
 
 
-def test_a_tag_releases_the_zip_after_all_checks() -> None:
-    workflow = load_yaml(".github/workflows/release.yml")
-    release = workflow["jobs"]["release"]
-    commands = "\n".join(step["run"] for step in release["steps"] if "run" in step)
-
-    assert workflow[True] == {"push": {"tags": ["v*"]}}
-    assert workflow["jobs"]["checks"]["uses"] == "./.github/workflows/ci.yml"
-    assert release["needs"] == "checks"
-    assert release["permissions"] == {"contents": "write"}
-    assert 'tools/build_bundle.py --tag "$GITHUB_REF_NAME"' in commands
-    assert 'gh release create "$GITHUB_REF_NAME" dist/fauxled.zip' in commands
-
-
-@pytest.mark.parametrize("name", ["ci", "release"])
+@pytest.mark.parametrize("name", WORKFLOWS)
 def test_actions_are_pinned_to_commits(name: str) -> None:
     jobs = load_yaml(f".github/workflows/{name}.yml")["jobs"].values()
     actions = [step["uses"] for job in jobs for step in job.get("steps", ()) if "uses" in step]
@@ -251,11 +270,96 @@ def test_actions_are_pinned_to_commits(name: str) -> None:
 
 
 def test_pre_commit_mirrors_ci() -> None:
-    (repo,) = load_yaml(".pre-commit-config.yaml")["repos"]
-    entries = [hook["entry"] for hook in repo["hooks"]]
+    config = load_yaml(".pre-commit-config.yaml")
+    (repo,) = config["repos"]
+    *gates, message = repo["hooks"]
 
     for gate in GATES:
-        assert any(gate in entry for entry in entries), gate
+        assert any(gate in hook["entry"] for hook in gates), gate
+    # `pre-commit install` then sets up both, and the gates do not run again for the message.
+    assert config["default_install_hook_types"] == ["pre-commit", "commit-msg"]
+    assert config["default_stages"] == ["pre-commit"]
+    assert message["stages"] == ["commit-msg"]
+    assert message["entry"] == "uv run python tools/check_commits.py --file"
+
+
+# --- the rules for commit messages ----------------------------------------------------------------
+
+
+def rulebook(name: str) -> str:
+    """Return the rules for commit messages in a document."""
+    text = (ROOT / name).read_text(encoding="utf-8")
+    (rules,) = re.findall(
+        r"<!-- The same in CONTRIBUTING\.md and AGENTS\.md, from here -->\n(.*?)<!-- to here -->",
+        text,
+        re.DOTALL,
+    )
+    return str(rules)
+
+
+def table(header: str) -> list[list[str]]:
+    """Return the cells of the table in the rules that has this header."""
+    _, _, rest = rulebook("CONTRIBUTING.md").partition(f"\n{header}\n|---|---|---|\n")
+    lines = rest.partition("\n\n")[0].splitlines()
+    return [[cell.strip() for cell in line.strip("|").split("|")] for line in lines]
+
+
+def steps(text: str) -> set[tuple[str, str]]:
+    """Return the versions in a text such as 0.1.2 → 0.2.0."""
+    return set(re.findall(r"(\d+\.\d+\.\d+) → (\d+\.\d+\.\d+)", text))
+
+
+def test_people_and_bots_have_the_same_rules() -> None:
+    rules = rulebook("CONTRIBUTING.md")
+
+    assert rules == rulebook("AGENTS.md")
+    assert "type(scope)!: subject" in rules
+    assert "Merge commits are exempt" in rules
+
+
+def test_the_rules_say_what_each_type_does_to_the_version() -> None:
+    *plain, breaking = table("| Type | For | Next version |")
+    told = {}
+    for names, _, effect in plain:
+        for name in re.findall(r"`(\w+)`", names):
+            told[name] = steps(effect)
+            assert told[name] or effect == "no release"
+
+    assert told.keys() == TYPES.keys()
+    for name, versions in told.items():
+        for old, new in versions or {("0.1.2", None), ("1.2.3", None)}:
+            assert next_version(old, [Commit("", f"{name}: x")]) == new
+    assert "`!`" in breaking[0]
+    assert "`BREAKING CHANGE: `" in breaking[0]
+    assert steps(breaking[2])
+    for old, new in steps(breaking[2]):
+        assert next_version(old, [Commit("", "docs!: x")]) == new
+        assert next_version(old, [Commit("", "fix: x\n\nBREAKING CHANGE: y")]) == new
+
+
+def test_the_rules_say_what_happens_before_version_one() -> None:
+    (paragraph,) = re.findall(r"^\*\*As long as .*?(?=\n\n)", rulebook("AGENTS.md"), re.M | re.S)
+    text = " ".join(paragraph.split())
+
+    asked = re.findall(r"`(\w+!?)`[^`]*?(\d+\.\d+\.\d+ → \d+\.\d+\.\d+)", text)
+    assert {kind for kind, _ in asked} == {"feat", "fix", "feat!"}
+    for kind, step in asked:
+        old, new = step.split(" → ")
+        assert old.startswith("0.")
+        assert next_version(old, [Commit("", f"{kind}: x")]) == new
+
+
+def test_every_rule_is_told_with_an_example_that_breaks_it() -> None:
+    told = table("| Rule | Wrong | Right |")
+
+    assert [rule.strip("`") for rule, _, _ in told] == [*RULES]
+    for rule, wrong, right in told:
+        for example in re.findall(r"`([^`]+)`", wrong):
+            message = f"fix: x\n\n{example}" if rule == "`co-author-person`" else example
+            assert broken(message) == [rule.strip("`")], example
+        for example in re.findall(r"`([^`]+)`", right):
+            assert broken(example) == [], example
+        assert ("max" in rule) == (f"more than {LIMIT} characters" in wrong)
 
 
 def test_there_are_forms_for_issues_and_pull_requests() -> None:
@@ -269,6 +373,7 @@ def test_there_are_forms_for_issues_and_pull_requests() -> None:
     pull_request = (ROOT / ".github/PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
     assert "No WLED code was copied" in pull_request
     assert "tools/bench_lights.py" in pull_request
+    assert "CONTRIBUTING.md#commit-messages" in pull_request
 
 
 def test_the_texts_name_every_field_of_every_service() -> None:

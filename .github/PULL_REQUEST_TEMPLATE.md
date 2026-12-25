@@ -6,4 +6,7 @@
       this changes nothing that lights are told, or I have no lights to try it on.
 - [ ] No WLED code was copied or translated (docs/provenance.md).
 - [ ] Manifests were regenerated with the tools, not edited by hand.
-- [ ] The docs match the change, and CHANGELOG.md names what users will notice.
+- [ ] The docs match the change, and CHANGELOG.md says under "Unreleased" what users will notice.
+- [ ] The title and all commit messages follow
+      [the rules](https://github.com/sanderkooger/FauxLed/blob/main/CONTRIBUTING.md#commit-messages).
+      The next version depends on them.

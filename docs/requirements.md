@@ -133,7 +133,9 @@ custom1–3 controls. (An earlier provisional count of 220 included a commented-
 - **D7** `CONTRIBUTING.md`: no CLA; DCO sign-off optional; conventional commits; issue/PR templates;
   PR checklist.
 - **D8** CI gates: ruff, mypy --strict, pytest with coverage threshold, HA hassfest + HACS validation.
-- **D9** SemVer, changelog, deprecation policy.
+- **D9** SemVer that follows from the commit messages (B6); a changelog that people write;
+  deprecation policy: as long as the version begins with 0, a minor version may break something, and
+  the changelog says so.
 
 ## 8. Legal & provenance (L)
 - **L1** Licence: **MITNC-1.1 — MIT + No Capture License** by The Shop (`github.com/the-shop/mitnc`,
@@ -212,9 +214,12 @@ custom1–3 controls. (An earlier provisional count of 220 included a commented-
   regression over the agreed threshold.
 - **B5** Preview artifact: the contact sheet / effect gallery image is rendered in CI and uploaded
   per PR for visual review without a human running anything.
-- **B6** Release automation: tag → GitHub Release + HACS zip + changelog; SemVer check.
-- **B7** Pre-commit hooks mirror the same lint/type/test gates so contributors catch failures
-  locally before CI.
+- **B6** Release automation: push to `main` → version from its Conventional Commits (`feat` minor,
+  `fix` patch, breaking major, but minor below 1.0.0) → changelog heading + tag → GitHub Release +
+  HACS zip, once all checks have passed on that very commit. The messages are checked on every PR
+  ([ADR 0009](adr/0009-releases-from-commit-messages.md)).
+- **B7** Pre-commit hooks mirror the same lint/type/test gates, and check the commit message, so
+  contributors catch failures locally before CI.
 - **B8** In-situ bench tests (T1–T4) stay a manual staging gate before a release, not in CI.
 - **B9** Branch protection on `main`: the B1 checks must be green; no direct push after bootstrap.
 

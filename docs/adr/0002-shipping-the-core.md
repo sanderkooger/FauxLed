@@ -52,10 +52,11 @@ publishing it is possible next to this decision.
 
 ## Releasing
 
-A tag `v1.2.3` starts `.github/workflows/release.yml`. It runs all checks, compares the tag with the
-version, builds the zip and creates the GitHub release with it. The version is in
-`src/fauxled/__init__.py` and again in `manifest.json`, because Home Assistant reads it there. A
-test keeps the two equal.
+`.github/workflows/release.yml` builds the zip, runs all checks and creates the GitHub release with
+it. [ADR 0009](0009-releases-from-commit-messages.md) says when it does so, and what decides on the
+version. The version is in `src/fauxled/__init__.py` and again in `manifest.json`, because Home
+Assistant reads it there. The workflow writes both, a test keeps them equal, and `build_bundle.py`
+compares them with the tag.
 
 The same files give the same zip, byte for byte, with the same version of Python. Tests unpack it
 and use the integration in a process that cannot see `src/`.

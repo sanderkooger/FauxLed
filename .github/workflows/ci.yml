@@ -2,9 +2,13 @@ name: CI
 
 on:
   push:
-    branches: ["**"] # a tag starts release.yml, which runs these jobs as well
+    branches: ["**"] # not tags: release.yml has checked what it tags
   pull_request:
   workflow_call:
+    inputs:
+      tag:
+        description: Check this release, which is not pushed yet and comes from the calling workflow
+        type: string
 
 permissions:
   contents: read
@@ -23,6 +27,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - &download
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.tag
+        with:
+          name: release
+          path: dist
+      - &switch
+        name: Go to the commit of the release
+        if: inputs.tag
+        run: git fetch dist/release.bundle "$TAG" && git checkout --detach FETCH_HEAD
+        env:
+          TAG: ${{ inputs.tag }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: ${{ matrix.python-version }}
@@ -41,6 +57,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - *download
+      - *switch
       # Runs the newest hassfest, whatever the version of the action.
       - uses: home-assistant/actions/hassfest@07f46fd2e19967768b5fd3000f91f857452b767c # 2026.11.0
 
@@ -48,7 +66,8 @@ jobs:
     name: HACS
     runs-on: ubuntu-latest
     steps:
-      # Asks GitHub for the repository, so there is nothing to check out. It has no recent releases.
+      # Asks GitHub for the repository, so there is nothing to check out, and it cannot see a release
+      # that is not pushed yet. The action has no recent releases.
       - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main, 8 June 2026
         with:
           category: integration

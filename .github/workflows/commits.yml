@@ -1,0 +1,36 @@
+# The next version follows from the commit messages, so a pull request has to get them right.
+# CONTRIBUTING.md has the rules.
+name: Commits
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited] # edited, because the title counts too
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # it stops when any part of a pipe fails
+
+jobs:
+  messages:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    steps:
+      # The pull request as if it were merged: the first parent is main, the second is the branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+      - name: Check the title and the commits
+        run: uv run --no-project python tools/check_commits.py --message "$TITLE" "HEAD^1..HEAD^2"
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+      # Fails if there is something to release and CHANGELOG.md does not say what.
+      - name: Say what merging it would release
+        if: ${{ !cancelled() }}
+        run: uv run --no-project python tools/prepare_release.py | tee "$GITHUB_STEP_SUMMARY"

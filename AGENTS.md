@@ -37,6 +37,9 @@ open.
 | `tools/bench_load.py` | Measures what a strip costs in a real Home Assistant (K5) |
 | `tools/bench_lights.py` | Runs this checkout in somebody's own Home Assistant, tests it on their lights and measures the frame rate |
 | `tools/build_bundle.py` | Packs the integration and the core into `fauxled.zip` |
+| `tools/check_commits.py` | Checks commit messages, and says what each type does to the version |
+| `tools/prepare_release.py` | Works out the next version, and writes it into the files that have it |
+| `.github/workflows/` | `ci.yml` runs all checks, `commits.yml` checks the messages of a pull request, and `release.yml` makes the releases |
 | `tests/` | The tests of the core; `golden_frames.json` holds a hash of what each effect draws |
 | `tests/ha/` | The tests of the integration, with fake lights and fake time in `fakes.py` |
 | `docs/guide.md` | How to use FauxLed in Home Assistant. Tests run its examples and those in the README. |
@@ -69,6 +72,8 @@ uv run python tools/build_parity.py                   # the status of every effe
 uv run python tools/bench_frame.py                    # processor time per frame, 1.5 minutes
 uv run python tools/bench_load.py                     # load of a real Home Assistant, 6 minutes
 uv run python tools/build_bundle.py                   # what a release installs: dist/fauxled.zip
+uv run python tools/check_commits.py --message "fix: …"  # is this commit message right?
+uv run python tools/prepare_release.py                # a dry run: the next version, and why
 uv run python tools/bench_lights.py --ssh USER@HOST   # try this checkout on real lights, 10 minutes
 ```
 
@@ -118,7 +123,9 @@ the checks in `tools/PARSE_NOTES.md`.
   core into the integration; a release does that.
 - **Do not commit or push** if you are an agent. Leave changes in the working tree for review.
 - **No AI co-author trailers.** Commit messages are authored by Sander Kooger alone. Never add
-  `Co-Authored-By:` (or similar) lines naming an AI tool or model; a commit hook strips them.
+  `Co-Authored-By:` (or similar) lines naming an AI tool or model. The check refuses them.
+- **Commit messages decide on the version.** They have
+  [binding rules](#commit-messages-and-releases), also for one that you propose in a report.
 - **Tests first.** Every deliverable has a test that fails without it.
 - **Strict typing.** `mypy --strict` stays clean on `src/fauxled` and `custom_components/fauxled`.
 - **No guessing.** A rule for reading WLED data must hold on at least three entries checked by hand.
@@ -248,12 +255,101 @@ async def test_a_dimmed_strip_dims_its_lights(hass: HomeAssistant, clock: FakeTi
 `sensor.py`, to `icons.json`, to both files with texts and to the guide. **Another kind of entity**
 needs a file of its own, named after the platform, and a place in `PLATFORMS` in `__init__.py`.
 
-## Releasing
+## Commit messages and releases
 
-For maintainers. Set the version in `src/fauxled/__init__.py`, in
-`custom_components/fauxled/manifest.json` and in `tests/test_repository.py`, and give "Unreleased"
-in `CHANGELOG.md` its number and date. After the merge, push a tag such as `v0.0.1`. `release.yml`
-runs all checks and publishes the release with `fauxled.zip`.
+<!-- The same in CONTRIBUTING.md and AGENTS.md, from here -->
+The version of the next release follows from the commit messages. So these rules are binding, for
+people and for bots alike. They are
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), checked as strictly as
+[commitlint](https://commitlint.js.org/) does by default:
+
+```text
+type(scope)!: subject
+
+body
+
+BREAKING CHANGE: what breaks, and what to do about it
+```
+
+Only `type: subject` is required, with no space before the colon and one after it. The scope names a
+part of FauxLed, such as `cli`. The type decides what happens to the version:
+
+| Type | For | Next version |
+|---|---|---|
+| `feat` | something new that users notice | minor: 0.1.2 → 0.2.0 |
+| `fix` | something that was wrong, if users could notice it | patch: 0.1.2 → 0.1.3 |
+| `docs` | documents | no release |
+| `test` | tests | no release |
+| `refactor` | code that is built differently and does the same | no release |
+| `perf` | code that does the same at less cost | no release |
+| `style` | the form of the code, such as line breaks | no release |
+| `build` | packaging and dependencies | no release |
+| `ci` | the workflows and what they run | no release |
+| `revert` | taking back what was not released yet | no release |
+| `chore` | anything else that users do not notice | no release |
+| any of these with `!`, or with a line that begins with `BREAKING CHANGE: ` | whatever makes users change something | major: 1.2.3 → 2.0.0 |
+
+What users notice decides, not how much work it was. Mending a test is `test`. An effect that has
+become visibly smoother is a `fix`. Taking back something that users have is a `fix` too, or `fix!`
+if they have to change something. A commit that does several things takes the type that does the
+most to the version. A release of several commits goes by the one that does the most.
+
+**As long as the version begins with 0**, a breaking change raises only the second number: `feat!`
+means 0.1.2 → 0.2.0. A zero in the middle changes nothing: `feat` means 0.0.1 → 0.1.0, and `fix`
+means 0.0.1 → 0.0.2. No message leads to 1.0.0. The maintainer decides on that.
+
+A message that breaks one of these rules is refused. All but the last are commitlint's:
+
+| Rule | Wrong | Right |
+|---|---|---|
+| `type-empty` | `Add playlists`, `feat:playlists` | `feat: a service for playlists` |
+| `type-enum` | `feature: playlists` | one of the types above |
+| `type-case` | `Feat: playlists` | `feat: playlists` |
+| `subject-empty` | `feat:` | `feat: playlists` |
+| `subject-case` | `fix: Sunrise ends too early` | `fix: the last frame of Sunrise`, or a name between backticks |
+| `subject-full-stop` | `fix: the last frame of Sunrise.` | `fix: the last frame of Sunrise` |
+| `header-trim` | two spaces after the colon, or one at the end | one after the colon |
+| `header-max-length` | a first line of more than 100 characters | 100 or fewer |
+| `body-leading-blank` | text in the second line | an empty second line |
+| `body-max-line-length` | another line of more than 100 characters | 100 or fewer, unless it has a link |
+| `co-author-person` | `Co-Authored-By: Claude <noreply@anthropic.com>` | only people are authors |
+
+Merge commits are exempt, and nothing else is. The messages that `git revert` and
+`git commit --fixup` write have to be changed.
+<!-- to here -->
+
+### What to type, and what happens next
+
+You are an agent and have changed something:
+
+1. **Choose the type** from the first table. Tests, documents, tools and workflows are never a
+   `feat` or a `fix`, because users do not notice them.
+2. **For a `feat`, a `fix` or a breaking change, write an entry** below `## Unreleased` in
+   `CHANGELOG.md`: what users will notice, in their words, and not which files you changed. Without
+   it, the check of the pull request fails, and so does the release.
+3. **Check your message.** If this refuses it, change the message and not the rules:
+
+   ```sh
+   uv run python tools/check_commits.py --message "feat: a service for playlists"
+   ```
+
+4. **End your report with the message**, because you [do not commit](#rules). Only if you were asked
+   to, type `git commit -m "feat: a service for playlists"`. Never name a tool as an author, and
+   never use `--no-verify` to get around the hook that checks the message.
+5. **The rest happens by itself.** On a pull request, `commits.yml` checks the title and every
+   commit. After the merge, CI runs on `main`. If it passes, and there is a `feat`, a `fix` or a
+   breaking change, `release.yml` works out the version, commits and tags it in the name of Sander
+   Kooger, runs all of CI on that commit, pushes it and publishes the release. Nobody has to press a
+   button: a `feat` on `main` is a release. After any other type, nothing more happens.
+
+**Never** change the version, rename `## Unreleased`, make a tag or publish a release. The workflow
+does that. After a release, `main` has a new commit, so whoever pushes next needs
+`git pull --rebase` first.
+
+`uv run python tools/prepare_release.py` says what would be released now, and changes nothing. A
+commit on `main` without one of the types above does not count, and the workflow warns about it.
+[CONTRIBUTING.md](CONTRIBUTING.md#how-a-release-is-made) describes every step, and
+[ADR 0009](docs/adr/0009-releases-from-commit-messages.md) has the reasons.
 
 ## Definition of done
 
@@ -263,4 +359,5 @@ runs all checks and publishes the release with `fauxled.zip`.
   `Benchmarks.md` has the row. If that was not possible, say so.
 - The docs match the code, `CHANGELOG.md` names what users will notice, and anything undetermined is
   written down.
+- `tools/check_commits.py --message` accepts the commit message that you propose.
 - Nothing from WLED was copied beyond what [docs/provenance.md](docs/provenance.md) lists.

@@ -40,7 +40,7 @@
       "code": "FX_MODE_RANDOM_COLOR",
       "name": "Random Colors",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_COLOR_SWEEP",
@@ -52,13 +52,13 @@
       "code": "FX_MODE_DYNAMIC",
       "name": "Dynamic",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_RAINBOW",
       "name": "Colorloop",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_RAINBOW_CYCLE",
@@ -70,13 +70,13 @@
       "code": "FX_MODE_SCAN",
       "name": "Scan",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_DUAL_SCAN",
       "name": "Scan Dual",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_FADE",
@@ -118,25 +118,25 @@
       "code": "FX_MODE_DISSOLVE",
       "name": "Dissolve",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_DISSOLVE_RANDOM",
       "name": "Dissolve Rnd",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_FLASH_SPARKLE",
       "name": "Sparkle Dark",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_HYPER_SPARKLE",
       "name": "Sparkle+",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_STROBE",
@@ -166,7 +166,7 @@
       "code": "FX_MODE_ANDROID",
       "name": "Android",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_CHASE_COLOR",
@@ -178,7 +178,7 @@
       "code": "FX_MODE_CHASE_RANDOM",
       "name": "Chase Random",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_CHASE_RAINBOW",
@@ -190,13 +190,13 @@
       "code": "FX_MODE_CHASE_FLASH",
       "name": "Chase Flash",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_CHASE_FLASH_RANDOM",
       "name": "Chase Flash Rnd",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_CHASE_RAINBOW_WHITE",
@@ -214,13 +214,13 @@
       "code": "FX_MODE_TRAFFIC_LIGHT",
       "name": "Traffic Light",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_COLOR_SWEEP_RANDOM",
       "name": "Sweep Random",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_RUNNING_COLOR",
@@ -250,7 +250,7 @@
       "code": "FX_MODE_LARSON_SCANNER",
       "name": "Scanner",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_RAIN",
@@ -334,19 +334,19 @@
       "code": "FX_MODE_TRICOLOR_CHASE",
       "name": "Chase 3",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_TRICOLOR_WIPE",
       "name": "Tri Wipe",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_TRICOLOR_FADE",
       "name": "Tri Fade",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_LIGHTNING",
@@ -364,7 +364,7 @@
       "code": "FX_MODE_DUAL_LARSON_SCANNER",
       "name": "Scanner Dual",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_RANDOM_CHASE",

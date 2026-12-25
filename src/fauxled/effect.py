@@ -253,5 +253,9 @@ def controls(entry: Effect) -> dict[str, str]:
 
 
 def has_speed(entry: Effect) -> bool:
-    """Return whether the effect's first slider is WLED's "Effect speed"."""
-    return entry.params_raw is None or entry.params_raw[:1] == ("!",)
+    """Return whether the effect's first slider is a speed.
+
+    That is "Effect speed" for most, and "Repeat speed" for Dissolve. Some effects use the slider
+    for something else, such as the "Gravity" of Bouncing Balls, or hide it.
+    """
+    return "speed" in controls(entry).get("speed", "").lower()

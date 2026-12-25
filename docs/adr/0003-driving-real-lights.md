@@ -120,7 +120,8 @@ values that WLED has. So the service descriptions, the README and the guide warn
 
 *Added in Phase 3:* Strobe, Lightning, Heartbeat and others flash too. A test makes sure that at its
 default speed no effect passes three flashes a second, on one light or on the whole strip, with any
-intensity. More speed can still do it: Heartbeat needs no master speed for that.
+intensity. For that, Chase Flash is slower than in WLED. More speed can still do it: 25 of the first
+50 effects need no master speed for that, and Chase 2 and Chase Flash only a speed of about 130.
 
 ## Left open
 

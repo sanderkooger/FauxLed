@@ -29,7 +29,7 @@ the core inside the integration. In a checkout, the integration uses the install
 | Palettes | `palette.py` | built |
 | Seeded randomness | `rng.py` | built |
 | Effect API and registry | `effect.py` | built |
-| Effects, one file each | `effects/` | 30 of WLED's 164 |
+| Effects, one file each | `effects/` | 50 of WLED's 164 |
 | Strip: time, crossfades, skipped targets, saved state | `engine.py` | built |
 | Lists and previews (D5) | `cli.py` | built |
 
@@ -124,4 +124,4 @@ if it is out of date or if an effect that counts as implemented does not draw it
 | Lowest and highest level, colour correction of a light (C5) | **Open.** Brightness and transitions can be calibrated. |
 | Playlists and the previous effect (H3) | **Open** |
 | Should Rainbow Runner use `cover`, like the later effects? Over a dark first colour, its block gets darker between two bulbs. | **Open.** It would change how a built effect looks. |
-| Where do effects with a memory keep it? Fire and the particle systems build on their previous frame. | **Open.** The effect API has no place for it, and the first 30 effects do without. |
+| Where do effects with a memory keep it? Fire and the particle systems build on their previous frame. | **Open.** The effect API has no place for it, and the first 50 effects do without. |

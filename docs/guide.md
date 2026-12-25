@@ -108,8 +108,8 @@ Half speed for whatever is playing, for example in a script:
 
 ## Self-test
 
-The self-test plays every effect for two seconds, about a minute in all, and then goes on with what
-the strip was doing. Switching the strip on or off stops it.
+The self-test plays every effect for two seconds, almost two minutes in all, and then goes on with
+what the strip was doing. Switching the strip on or off stops it.
 
 ```yaml
 - action: fauxled.self_test
@@ -158,17 +158,21 @@ changes only when you change it.
 
 ## Flashing
 
-**Blink, Heartbeat, Lightning, Strobe, Strobe Mega and Strobe Rainbow flash**, on the whole strip or
-a part of it. In other effects, such as Fireworks, Sparkle and Twinkle, single lights come and go.
+**Blink, Chase Flash, Chase Flash Rnd, Heartbeat, Lightning, Sparkle Dark, Sparkle+, Strobe, Strobe
+Mega and Strobe Rainbow flash**, on the whole strip or a part of it. In other effects, such as
+Fireworks, Sparkle, Twinkle and Dissolve, single lights come and go. Where something runs along the
+strip, as in Chase 2, Running and Theater, each light goes on and off when it passes.
 
-At its default speed, no effect flashes more than three times a second. **With more speed, they
-can**, and that may trigger seizures in people with photosensitive epilepsy. Heartbeat passes this
-limit from a speed of about 165, and with the master speed turned up most effects do. FauxLed warns,
-but does not stop you. The self-test plays all effects at their default speeds.
+At its default speed, no effect flashes more than three times a second. **With more speed, many of
+them can**, and that may trigger seizures in people with photosensitive epilepsy. Depending on the
+intensity, Chase 2, Chase Flash and Chase Flash Rnd pass this limit from a speed of about 130, and
+others, such as Heartbeat, Running and Theater, from about 160. With the master speed turned up as
+well, most effects do. FauxLed warns, but does not stop you. The self-test plays all effects at
+their default speeds.
 
 ## Limitations
 
-- 30 of WLED's 164 strip effects are built. [The list of all effects](parity.md) has the others.
+- 50 of WLED's 164 strip effects are built. [The list of all effects](parity.md) has the others.
 - WLED's second and third colour, and the extra sliders and checkboxes of some effects, keep their
   defaults. No service changes them yet.
 - A scene brings back the effect, the brightness and the first colour. Speeds, intensity and palette

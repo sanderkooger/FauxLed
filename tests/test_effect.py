@@ -31,6 +31,10 @@ BATCHES = {
     "Fade", "Heartbeat", "Strobe", "Strobe Rainbow", "Strobe Mega", "Running", "Saw",
     "Running Dual", "Gradient", "Loading", "Theater", "Theater Rainbow", "Chase", "Chase Rainbow",
     "Chase 2", "Sparkle", "Twinkle", "Twinklefox", "Lightning", "Juggle",
+    # Phase 3, batch 2
+    "Random Colors", "Dynamic", "Colorloop", "Scan", "Scan Dual", "Dissolve", "Dissolve Rnd",
+    "Sparkle Dark", "Sparkle+", "Android", "Chase Random", "Chase Flash", "Chase Flash Rnd",
+    "Traffic Light", "Sweep Random", "Scanner", "Chase 3", "Tri Wipe", "Tri Fade", "Scanner Dual",
 }
 # fmt: on
 
@@ -59,7 +63,7 @@ def test_every_registered_effect_is_a_strip_effect_from_the_manifest() -> None:
 
 def test_an_effect_is_one_file_named_after_it() -> None:
     for spec in EFFECTS.values():
-        name = re.sub(r"[^a-z0-9]+", "_", spec.meta.name.lower())
+        name = re.sub(r"[^a-z0-9]+", "_", spec.meta.name.lower().replace("+", " plus"))
         assert spec.function.__module__ == f"fauxled.effects.{name}"
 
 
@@ -83,8 +87,8 @@ def test_registering_an_effect_wled_does_not_have_is_refused() -> None:
 
 def test_a_default_palette_must_exist() -> None:
     with pytest.raises(ValueError, match="Disco"):
-        effect("FX_MODE_SCAN", default_palette="Disco")(black)
-    assert "FX_MODE_SCAN" not in EFFECTS
+        effect("FX_MODE_AURORA", default_palette="Disco")(black)
+    assert "FX_MODE_AURORA" not in EFFECTS
 
 
 # --- WLED's metadata ------------------------------------------------------------------------------
@@ -232,11 +236,15 @@ def test_a_slider_scales_from_a_quarter_to_four_times() -> None:
     assert scale(255) == pytest.approx(4, rel=0.02)
 
 
-def test_only_wleds_effect_speed_slider_counts_as_speed() -> None:
+def test_a_first_slider_that_is_named_after_a_speed_sets_the_pace() -> None:
     assert has_speed(BY_NAME["Rainbow"])
     assert has_speed(BY_NAME["Oscillate"])  # no metadata, so WLED shows its default sliders
+    assert has_speed(BY_NAME["Dissolve"])  # "Repeat speed"
+    assert has_speed(BY_NAME["Blends"])  # "Shift speed"
+    assert has_speed(BY_NAME["PacMan"])  # "Speed"
     assert not has_speed(BY_NAME["Fireworks"])  # WLED hides the slider
     assert not has_speed(BY_NAME["Spots"])  # here the first slider is called "Spread"
+    assert not has_speed(BY_NAME["Bouncing Balls"])  # and here "Gravity"
 
 
 def test_an_effect_is_asked_for_each_pixel_in_turn() -> None:

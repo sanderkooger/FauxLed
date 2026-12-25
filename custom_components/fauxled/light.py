@@ -111,7 +111,7 @@ class StripLight(LightEntity, RestoreEntity):
             mode = ColorMode.BRIGHTNESS
 
         spec = EFFECTS[look["effect"]]
-        palette = PALETTE_NAMES[look["palette"] or spec.default_palette]
+        palette = PALETTE_NAMES[look["palette"]]
         colorful = "color1" in controls(spec.meta) or palette.startswith("* Color")
         red, green, blue = look["color1"]
 
@@ -127,7 +127,7 @@ class StripLight(LightEntity, RestoreEntity):
             "speed": look["speed"],
             "master_speed": look["master_speed"],
             "intensity": look["intensity"],
-            "palette": PALETTE_NAMES[look["palette"]],
+            "palette": palette,
             "colors": [look["color1"], look["color2"], look["color3"]],
             "palette_list": PALETTE_NAMES,
         }

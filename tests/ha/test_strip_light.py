@@ -1,5 +1,6 @@
 """The strip as a light entity: what it advertises, what it can be told, and what it remembers."""
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -12,6 +13,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 
 from fakes import FakeLight, FakeTime, add_lights, add_strip, call
+from fauxled.color import RGB
+from fauxled.effect import Settings, defaults, render
 from fauxled.effects import EFFECTS
 from harness import async_capture_events, mock_restore_cache_with_extra_data
 
@@ -111,6 +114,30 @@ async def test_the_colour_picker_goes_away_when_colour_does_not_matter(
 
     await call(hass, "light.turn_on", effect="Breathe")
     assert attribute(hass, "color_mode") == "rgb"
+
+
+async def test_the_colour_picker_is_there_if_colour_matters_without_a_palette(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    await add_strip(hass, FakeLight("a", clock))
+    offered, matters = {}, {}
+
+    for code, spec in EFFECTS.items():
+        await call(hass, "light.turn_on", effect=spec.meta.name)
+        await call(hass, "fauxled.set_palette", palette="Default")
+        offered[spec.meta.name] = attribute(hass, "color_mode") == "rgb"
+        settings = Settings(**defaults(spec.meta) | {"palette": 0})
+        films = [
+            [draw(code, replace(settings, color1=color), ms) for ms in range(0, 40_000, 250)]
+            for color in (RGB(255, 0, 0), RGB(0, 0, 255))
+        ]
+        matters[spec.meta.name] = films[0] != films[1]
+
+    assert offered == matters
+
+
+def draw(code: str, settings: Settings, ms: float) -> tuple[RGB, ...]:
+    return render(EFFECTS[code], settings, length=3, t=ms, strip_t=ms, seed=1)
 
 
 # --- on, off, effect, brightness and colour -------------------------------------------------------

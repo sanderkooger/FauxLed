@@ -72,6 +72,8 @@ palettes come from the manifests.
 
 ## What was read in Phase 3
 
+For the second batch of effects:
+
 - WLED's documentation, at the same commit: again the pages about effects, palettes and the JSON
   API, and the one about the web interface, for the signs that mark strip, matrix and sound effects.
 - The previews of 78 effects in WLED-Utils, at the same commit. We measured timing, direction and
@@ -80,6 +82,17 @@ palettes come from the manifests.
 - The list of effects in the README of [WS2812FX](https://github.com/kitesurfer1404/WS2812FX) (MIT
   licence) at commit `6f5783d33bd81a5723f2a2d12f055d16ccdbc500`. WLED names it among its credits.
   Two descriptions there helped: those of Twinkle and Multi Strobe.
+- No effect implementation.
+
+For the third batch, at the same commits:
+
+- WLED's documentation: the page about effects, also for its list of effects that were merged into
+  others, and the page about segments, for "Overlay".
+- In WLED-Utils, the previews of three more effects (Rain, Fire Flicker and Dynamic Smooth), the
+  descriptions that go with the previews, and once more the script that recorded them. We measured
+  timing, direction, widths and colours on the previews of the 20 new effects, and on Dynamic Smooth
+  for the checkbox "Smooth" of Dynamic. They were recorded at speed 127, but at 192 for Random
+  Colors, Sweep Random and Chase Flash Rnd.
 - No effect implementation.
 
 ## Other sources
@@ -120,12 +133,14 @@ And from Phase 3:
 - **The previews.** The script that recorded them does not set the intensity, so we took it to be
   WLED's 128. Its files say 60 ms for a frame that took 65 or 66 ms. The new effects allow for that.
   Rainbow, Rainbow Runner and Breathe do not, so they are about 9 % too fast.
-- **The intensity** of Heartbeat, Strobe Mega, Twinkle and Lightning. Nothing says what it does.
-  Here it is how long a beat glows, how many flashes follow each other, how many pixels light up,
-  and how many flashes a strike has.
-- **Sliders with a name but no scale:** "Wave width", "Width", "Spread", "Fade", "Trail" and
-  "Twinkle rate". The previews show one value. Most of ours double every 64 steps, like the speed.
-  "Gap size" is known at two points: 2 pixels by the documentation, and 10 in the preview.
+- **The intensity** of Heartbeat, Strobe Mega, Twinkle, Lightning, Dynamic, Sparkle Dark and
+  Sparkle+. Nothing says what it does. Here it is how long a beat glows, how many flashes follow
+  each other, how many pixels light up, how many flashes a strike has, how many pixels change at a
+  time, and how often pixels go dark.
+- **Sliders with a name but no scale:** "Wave width", "Width", "Size", "# of dots", "Spread",
+  "Fade", "Fade time", "Trail", "Dissolve speed" and "Twinkle rate". The previews show one value.
+  Most of ours double every 64 steps, like the speed. "Gap size" is known at two points: 2 pixels by
+  the documentation, and 10 in the preview.
 - **Running and Saw.** Whether narrow waves follow each other faster. Here they do not.
 - **Running Dual.** Which way the waves "L" and "R" run. Here to the left, which is the start of the
   strip, and to the right.
@@ -135,10 +150,30 @@ And from Phase 3:
 - **Twinkle.** When it starts over: after a set number of pixels or a set time. Here it is the
   number.
 - **Twinklefox.** What "Cool" does. Here a twinkle gets redder as it goes dark.
-- **"Overlay"** in Sparkle and Lightning. WLED shows the segment below. A strip here has none, so
-  the background stays dark.
-- **Blink Rainbow** is not built yet because of this: WLED offers a first colour for it, and neither
-  the documentation nor the preview shows where that goes.
+- **Random Colors.** Whether "Fade time" is a part of the time between two colours or a time of its
+  own. Here it is a part.
+- **Colorloop.** What "Saturation" does apart from 128, where the colours are full. Here lower
+  values make them paler, and higher ones change nothing.
+- **Scan.** What its third colour is for. Here it does nothing.
+- **Scan Dual.** Which colour the second block has without a palette. Its preview was recorded with
+  one, and shows both blocks in it. Here it is the third colour.
+- **Dissolve.** What "Random" and "Complete" do, and what happens to a pass that takes longer than
+  the time until the next one. Here "Random" gives every pixel a colour of its own, as in Dissolve
+  Rnd, a slow pass leaves pixels out, and "Complete" makes the next pass wait.
+- **Sparkle Dark, Sparkle+, Chase Flash and Chase Flash Rnd.** How long and how often they flash.
+  Their flashes, too, are shorter than a frame of the previews.
+- **Chase Flash Rnd.** WLED's effect list says that the pair flashes in random colours, and the
+  preview shows the first colour. FauxLed follows the preview. That ends in the first lap, so it
+  does not show what lies ahead of the pair later. Here it is always the second colour.
+- **Traffic Light.** How long red and yellow last, and from which value on "US style" leaves out red
+  with yellow. Here that gets shorter step by step, down to nothing at 255.
+- **Scanner and Scanner Dual.** What "Delay" and "Bi-delay" do. Here the dot rests at the start, or
+  at both ends. WLED also offers "Dual" for Scanner Dual, which has two dots anyway. Here it does
+  nothing there.
+- **"Overlay"** in the three Sparkles, both Scans and Lightning. WLED shows the segment below. A
+  strip here has none, so the background stays dark.
+- **Blink Rainbow, Colorful and Two Dots** are not built yet because of points like these;
+  [parity.md](parity.md#the-third-batch) says which.
 - **Flow Stripe and PS Springy.** Their metadata and the documentation do not say the same;
   [parity.md](parity.md) has the details.
 

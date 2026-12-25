@@ -6,7 +6,7 @@ from dataclasses import fields, replace
 from functools import cache
 from itertools import groupby, pairwise
 from math import dist
-from statistics import mean, median
+from statistics import correlation, mean, median
 from typing import Any
 
 import pytest
@@ -87,19 +87,33 @@ OTHERS: dict[str, Any] = {
 }
 
 
+# Controls that only matter together with another one.
+TOGETHER: dict[tuple[str, str], dict[str, Any]] = {
+    ("Dissolve", "check2"): {"speed": 255, "intensity": 0},  # a pass that takes too long
+    ("Dissolve Rnd", "check2"): {"speed": 255, "intensity": 0},  # where it would matter as well
+    ("Scanner", "check2"): {"custom1": 200},  # the wait that it repeats at the other end
+    ("Scanner", "color3"): {"check1": True},  # the second dot
+    ("Scanner Dual", "check2"): {"custom1": 200},
+}
+# WLED offers these, but nothing shows what they would change. See docs/provenance.md.
+IDLE = {("Scan", "color3"), ("Scanner Dual", "check1")}
+
+
 @pytest.mark.parametrize("control", OTHERS)
 @pytest.mark.parametrize("name", BY_NAME)
 def test_an_effect_listens_to_the_controls_wled_shows_and_to_no_others(
     name: str, control: str
 ) -> None:
-    after = film(name, 30, step=300, **PLAIN | {control: OTHERS[control]})
+    needed = TOGETHER.get((name, control), {})
+    after = film(name, 30, step=300, **PLAIN | needed | {control: OTHERS[control]})
+    listens = control in controls(BY_NAME[name].meta) and (name, control) not in IDLE
 
-    assert (after != plain_film(name)) == (control in controls(BY_NAME[name].meta))
+    assert (after != plain_film(name, *needed.items())) == listens
 
 
 @cache
-def plain_film(name: str) -> list[Frame]:
-    return film(name, 30, step=300, **PLAIN)
+def plain_film(name: str, *needed: tuple[str, Any]) -> list[Frame]:
+    return film(name, 30, step=300, **PLAIN | dict(needed))
 
 
 SLIDER, CHECK = st.integers(0, 255), st.booleans()
@@ -145,7 +159,8 @@ def test_frames_do_not_depend_on_the_frames_before_them(name: str) -> None:
 # In these effects light comes or goes at once, because that is what they are about.
 SUDDEN = {
     *("Blink", "Strobe", "Strobe Rainbow", "Strobe Mega", "Lightning"),
-    *("Heartbeat", "Fireworks", "Sparkle", "Twinkle"),
+    *("Heartbeat", "Fireworks", "Sparkle", "Sparkle Dark", "Sparkle+", "Twinkle"),
+    *("Dynamic", "Dissolve", "Dissolve Rnd", "Chase Flash", "Chase Flash Rnd", "Traffic Light"),
 }
 
 
@@ -159,15 +174,46 @@ def steep(times: Sequence[float], name: str, **changes: Any) -> list[float]:
     ]
 
 
+def jumps(name: str, **changes: Any) -> list[float]:
+    """Return the moments at which a light changes at once, in the first 2.4 s at full speed."""
+    look = {"speed": 255, **changes}
+    starts = steep(range(0, 2400, 5), name, **look)
+    # A light that is only fast changes in small steps when one looks closer.
+    return [
+        ms for start in starts for ms in steep([start + i / 4 for i in range(21)], name, **look)
+    ]
+
+
 @pytest.mark.parametrize("length", [1, 2, 3, 7])
 @pytest.mark.parametrize("name", sorted(BY_NAME.keys() - SUDDEN))
 def test_an_effect_that_is_not_meant_to_be_sudden_never_jumps(name: str, length: int) -> None:
     # The third is for pixels on which three colours meet.
     for changes in ({"intensity": 128}, {"intensity": 255}, {"color2": BLUE, "color3": GREEN}):
-        look = {"length": length, "speed": 255, **changes}
-        for start in steep(range(0, 2400, 5), name, **look):
-            # A light that is only fast changes in small steps when one looks closer.
-            assert not steep([start + i / 4 for i in range(21)], name, **look)
+        assert not jumps(name, length=length, **changes)
+
+
+# In these effects the colours of a palette move or come by chance. Solid shows no palette, and the
+# lamps of Traffic Light have colours of their own.
+ROAMING = {
+    *("Rainbow", "Theater Rainbow", "Strobe Rainbow", "Chase Rainbow", "Rainbow Runner"),
+    *("Colorloop", "Random Colors", "Wipe Random", "Sweep Random", "Chase Random"),
+    *("Chase Flash Rnd", "Dynamic", "Dissolve Rnd", "Color Clouds", "Fireworks", "Juggle"),
+    *("Twinklefox", "Solid", "Traffic Light"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(BY_NAME.keys() - ROAMING))
+def test_a_palette_lies_along_the_strip(name: str) -> None:
+    look: dict[str, Any] = {"palette": PALETTES["Rainbow"], "color1": BLACK}
+    places = hues(draw("Blink", 0, **look))
+    bright = set()
+    for frame in film(name, 60, step=70, **look):
+        for x, (color, hue) in enumerate(zip(frame, hues(frame), strict=True)):
+            if max(color) > 100:
+                bright.add(x)
+                assert abs((hue - places[x] + 180) % 360 - 180) < 5
+
+    assert bright == set(range(8))
 
 
 @pytest.mark.parametrize("name", ["Chase Rainbow", "Rainbow Runner", "Theater Rainbow"])
@@ -193,6 +239,11 @@ def test_a_colour_of_the_rainbow_may_pass_the_opposite_of_any_other_one(name: st
         ("Gradient", {"length": 5}),
         ("Loading", {}),
         ("Loading", {"intensity": 128, "length": 5}),
+        ("Scan", {"intensity": 0}),
+        ("Scan", {"length": 5}),
+        ("Android", {"intensity": 0}),
+        ("Chase Random", {"palette": PALETTES["* Color 1"], "color1": BLACK, "color3": WHITE}),
+        ("Chase 3", {"intensity": 0, "length": 9}),
     ],
 )
 def test_what_moves_along_the_strip_does_not_flicker(name: str, changes: dict[str, Any]) -> None:
@@ -239,16 +290,20 @@ def test_the_seed_decides_what_a_random_effect_does() -> None:
     random = {
         name
         for name in BY_NAME
-        if film(name, 10, step=500, seed=1) != film(name, 10, step=500, seed=2)
+        if film(name, 30, step=300, seed=1) != film(name, 30, step=300, seed=2)
     }
 
     assert random == {
-        *("Wipe Random", "Color Clouds", "Fireworks"),
-        *("Sparkle", "Twinkle", "Twinklefox", "Lightning"),
+        *("Wipe Random", "Sweep Random", "Random Colors", "Dynamic", "Dissolve", "Dissolve Rnd"),
+        *("Sparkle", "Sparkle Dark", "Sparkle+", "Twinkle", "Twinklefox", "Fireworks"),
+        *("Chase Random", "Chase Flash Rnd", "Color Clouds", "Lightning"),
     }
 
 
-@pytest.mark.parametrize("name", ["Strobe Mega", "Sparkle", "Chase", "Gradient", "Loading"])
+@pytest.mark.parametrize(
+    "name",
+    ["Strobe Mega", "Sparkle", "Chase", "Gradient", "Loading", "Android", "Chase 3"],
+)
 def test_a_palette_takes_the_place_of_the_second_colour(name: str) -> None:
     colors = {"color1": RED, "color2": BLUE, "color3": RED}
     without, with_ = (film(name, 6, palette=palette, **colors) for palette in (0, 2))
@@ -257,9 +312,24 @@ def test_a_palette_takes_the_place_of_the_second_colour(name: str) -> None:
     assert set(with_) == {(RED,) * 8}  # palette 2 is "* Color 1"
 
 
-@pytest.mark.parametrize("name", ["Sparkle", "Lightning"])
-def test_overlay_leaves_the_background_unlit(name: str) -> None:
-    painted, overlaid = (film(name, 30, color2=BLUE, check2=on) for on in (False, True))
+@pytest.mark.parametrize("name", ["Tri Wipe", "Tri Fade"])
+def test_a_palette_takes_the_place_of_the_third_colour(name: str) -> None:
+    colors = {"color1": RED, "color2": RED, "color3": BLUE}
+    without, with_ = (film(name, 30, palette=palette, **colors) for palette in (0, 2))
+
+    assert BLUE in {color for frame in without for color in frame}
+    assert set(with_) == {(RED,) * 8}
+
+
+@pytest.mark.parametrize(
+    ("name", "background"),
+    [
+        *(("Sparkle", "color2"), ("Sparkle Dark", "color1"), ("Sparkle+", "color1")),
+        *(("Scan", "color2"), ("Scan Dual", "color2"), ("Lightning", "color2")),
+    ],
+)
+def test_overlay_leaves_the_background_unlit(name: str, background: str) -> None:
+    painted, overlaid = (film(name, 30, **{background: BLUE}, check2=on) for on in (False, True))
     pairs = zip(sum(painted, ()), sum(overlaid, ()), strict=True)
 
     assert {over for color, over in pairs if color == BLUE} == {BLACK}
@@ -324,7 +394,7 @@ def test_breathe_fades_towards_the_second_colour() -> None:
     assert dimmest[0].blue > 200
 
 
-# --- Wipe, Wipe Random and Sweep ------------------------------------------------------------------
+# --- the wipes and the sweeps ---------------------------------------------------------------------
 
 
 def order(frames: list[Frame], color: RGB) -> list[int]:
@@ -359,13 +429,20 @@ def test_the_intensity_of_wipe_softens_its_edge(intensity: int, width: int) -> N
     assert max(between) == width
 
 
-def test_wipe_random_brings_a_new_colour_with_every_pass() -> None:
-    frames = film("Wipe Random", 90, step=9000)  # the start of ten passes
+def differ(colors: Sequence[RGB]) -> bool:
+    """Return whether each colour has clearly another hue than the one before."""
+    turns = [abs(a - b) for a, b in pairwise(rgb_to_hsv(color).hue for color in colors)]
+    return all(30 < turn < 330 for turn in turns)
+
+
+@pytest.mark.parametrize(
+    ("name", "ms"), [("Wipe Random", 9000), ("Sweep Random", 9000), ("Random Colors", 6700)]
+)
+def test_a_random_effect_brings_a_new_colour_with_every_pass(name: str, ms: int) -> None:
+    frames = [draw(name, ms * number) for number in range(10)]
 
     assert all(len(set(frame)) == 1 for frame in frames)
-    for before, after in pairwise(frame[0] for frame in frames):
-        turn = abs(rgb_to_hsv(before).hue - rgb_to_hsv(after).hue)
-        assert min(turn, 360 - turn) > 30
+    assert differ([frame[0] for frame in frames])
 
 
 def test_wipe_random_gets_to_see_the_whole_palette() -> None:
@@ -386,13 +463,26 @@ def test_wipe_random_wipes_the_new_colour_over_the_old_one() -> None:
     [
         *("Wipe", "Sweep", "Wipe Random", "Fade", "Running", "Saw"),
         *("Gradient", "Loading", "Theater", "Chase 2"),
+        *("Random Colors", "Sweep Random", "Chase Random", "Scan", "Scanner", "Android"),
+        *("Chase 3", "Tri Wipe", "Tri Fade"),
     ],
 )
 def test_a_soft_edge_between_two_colours_is_never_white(name: str) -> None:
     # Straight through the middle, the way from yellow to blue is grey, which a bulb shows as white.
-    frames = film(name, 18, step=20, color1=RGB(255, 255, 0), color2=BLUE)
+    frames = film(name, 18, step=20, color1=RGB(255, 255, 0), color2=BLUE, color3=RED)
 
     assert min(rgb_to_hsv(color).saturation for frame in frames for color in frame) > 90
+
+
+@pytest.mark.parametrize("length", [1, 2, 3, 8])
+@pytest.mark.parametrize("name", ["Scan Dual", "Scanner Dual", "Running Dual"])
+def test_two_lights_that_meet_over_a_dark_background_never_get_white(
+    name: str, length: int
+) -> None:
+    frames = film(name, 20, step=50, length=length, color1=RGB(255, 255, 0), color3=BLUE)
+    bright = [color for frame in frames for color in frame if max(color) > 60]
+
+    assert min(rgb_to_hsv(color).saturation for color in bright) > 90
 
 
 def test_sweep_goes_back_the_way_it_came() -> None:
@@ -402,18 +492,39 @@ def test_sweep_goes_back_the_way_it_came() -> None:
     assert order(frames[180:], BLUE) == [7, 6, 5, 4, 3, 2, 1, 0]
 
 
-# --- Rainbow --------------------------------------------------------------------------------------
+def test_sweep_random_wipes_a_new_colour_on_in_both_directions() -> None:
+    frames = film("Sweep Random", 27.1, step=50)
+    there, back, again = (order(frames[i : i + 181], frames[i + 180][0]) for i in (0, 180, 360))
+
+    assert there == again == [0, 1, 2, 3, 4, 5, 6, 7]
+    assert back == [7, 6, 5, 4, 3, 2, 1, 0]
+
+
+def test_tri_wipe_wipes_three_colours_over_each_other() -> None:
+    frames = film("Tri Wipe", 27.1, step=50, color1=RED, color2=GREEN, color3=BLUE)
+
+    for start, old, new in ((0, BLUE, RED), (180, RED, GREEN), (360, GREEN, BLUE)):
+        assert frames[start] == (old,) * 8
+        assert order(frames[start : start + 181], new) == [0, 1, 2, 3, 4, 5, 6, 7]
+
+
+# --- Rainbow and Colorloop ------------------------------------------------------------------------
 
 
 def hues(frame: Frame) -> list[float]:
     return [rgb_to_hsv(color).hue for color in frame]
 
 
-def test_rainbow_shows_every_hue_once_along_the_strip() -> None:
-    frame = hues(draw("Rainbow", 0, length=100))
-    turns = [(after - before) % 360 for before, after in pairwise([*frame, frame[0]])]
+def turned(frame: Frame) -> float:
+    """Return by how many degrees the hue turns from one colour to the next, in the end."""
+    turns = [(after - before) % 360 for before, after in pairwise(hues(frame))]
+    return sum(turn if turn < 180 else turn - 360 for turn in turns)
 
-    assert sum(turn if turn < 180 else turn - 360 for turn in turns) == pytest.approx(360)
+
+def test_rainbow_shows_every_hue_once_along_the_strip() -> None:
+    frame = draw("Rainbow", 0, length=100)
+
+    assert turned((*frame, frame[0])) == pytest.approx(360)
 
 
 def test_rainbow_moves() -> None:
@@ -428,6 +539,25 @@ def test_a_larger_size_repeats_the_rainbow() -> None:
 
     assert frame[:4] == frame[4:]
     assert len(set(frame)) == 4
+
+
+def test_colorloop_takes_the_whole_strip_through_the_rainbow() -> None:
+    frames = film("Colorloop", 1.98, step=10)
+
+    assert all(len(set(frame)) == 1 for frame in frames)
+    assert frames[-1] == frames[0]
+    assert abs(turned(tuple(frame[0] for frame in frames))) == pytest.approx(360)
+
+
+def test_the_saturation_of_colorloop_takes_out_the_white() -> None:
+    white, pale, full, more = (
+        rgb_to_hsv(draw("Colorloop", 0, intensity=value)[0]).saturation
+        for value in (0, 64, 128, 255)
+    )
+
+    assert white == 0
+    assert 20 < pale < 80
+    assert full == more == 100
 
 
 # --- Rainbow Runner -------------------------------------------------------------------------------
@@ -570,7 +700,7 @@ def test_fireworks_light_up_over_the_second_colour() -> None:
     assert sum(frame.count(BLUE) for frame in frames) > len(frames)
 
 
-# --- Fade and Heartbeat ---------------------------------------------------------------------------
+# --- Fade, Tri Fade, Random Colors and Heartbeat --------------------------------------------------
 
 
 def test_fade_goes_evenly_from_the_second_colour_to_the_first_and_back() -> None:
@@ -579,6 +709,23 @@ def test_fade_goes_evenly_from_the_second_colour_to_the_first_and_back() -> None
 
     assert [levels[0], levels[13], levels[26]] == pytest.approx([0, 1, 0], abs=0.01)
     assert steps == pytest.approx([1 / 13] * 13 + [-1 / 13] * 13, abs=0.015)  # no rest anywhere
+
+
+def test_tri_fade_takes_the_whole_strip_from_one_colour_to_the_next() -> None:
+    rests = [draw("Tri Fade", 1330 * i, color1=RED, color2=GREEN, color3=BLUE) for i in range(7)]
+    levels = course(film("Tri Fade", 4, step=133, color1=WHITE))
+
+    assert rests == [(color,) * 8 for color in (RED, GREEN, BLUE, RED, GREEN, BLUE, RED)]
+    assert levels[:11] == pytest.approx([1 - i / 10 for i in range(11)], abs=0.02)  # no rest
+    assert set(levels[11:21]) == {0}
+    assert levels[21:] == pytest.approx([i / 10 for i in range(1, 11)], abs=0.02)
+
+
+@pytest.mark.parametrize(("intensity", "share"), [(0, 0.05), (128, 0.2), (255, 0.79)])
+def test_the_fade_time_is_how_long_random_colors_changes(intensity: int, share: float) -> None:
+    frames = film("Random Colors", 67, step=67, intensity=intensity)
+
+    assert mean(a != b for a, b in pairwise(frames)) == pytest.approx(share, abs=0.02)
 
 
 def test_heartbeat_beats_twice_and_waits() -> None:
@@ -598,6 +745,111 @@ def test_the_intensity_of_heartbeat_is_how_long_a_beat_glows() -> None:
     ]
 
     assert glow == pytest.approx([0.25, 0.6, 0.87], abs=0.05)
+
+
+# --- Dynamic, Dissolve and Dissolve Rnd -----------------------------------------------------------
+
+
+def variety(colors: Sequence[RGB]) -> int:
+    """Return how many of twelve hues occur."""
+    return len({round(rgb_to_hsv(color).hue / 30) % 12 for color in colors})
+
+
+def test_dynamic_gives_pixels_random_colours_at_every_step() -> None:
+    frames = film("Dynamic", 19, length=40)
+    steps = [frames[i : i + 19] for i in range(0, 190, 19)]
+
+    assert all(len(set(step)) == 1 for step in steps)
+    assert all(before[0] != after[0] for before, after in pairwise(steps))
+    assert min(variety(step[0]) for step in steps) > 8
+
+
+@pytest.mark.parametrize(("intensity", "share"), [(0, 0.01), (64, 0.25), (128, 0.5), (255, 1)])
+def test_the_intensity_of_dynamic_is_how_many_pixels_change_at_a_time(
+    intensity: int, share: float
+) -> None:
+    frames = film("Dynamic", 190, step=1900, length=100, intensity=intensity)
+    changed = [mean(map(RGB.__ne__, before, after)) for before, after in pairwise(frames)]
+
+    assert mean(changed) == pytest.approx(share, rel=0.1)
+
+
+def test_smooth_dynamic_blends_into_the_same_colours() -> None:
+    for step in range(10):
+        sudden, smooth = (draw("Dynamic", 1900 * step + 1800, check1=on) for on in (False, True))
+        assert sudden == smooth
+    assert jumps("Dynamic")
+    assert not jumps("Dynamic", check1=True)
+
+
+def test_dissolve_fills_the_strip_in_random_order_and_empties_it_in_another() -> None:
+    frames = film("Dissolve", 7.4, step=10, length=100, color1=RED, color2=BLUE)
+    filling, emptying = frames[:370], frames[370:]
+    orders = order(filling, RED), order(emptying, BLUE)
+
+    assert (filling[0].count(BLUE), emptying[0].count(RED)) == pytest.approx((100, 100), abs=1)
+    assert set(filling[80]) == {RED}  # it takes 0.8 s
+    assert set(emptying[80]) == {BLUE}
+    for i in (20, 40, 60):
+        assert filling[i].count(RED) == pytest.approx(i / 0.8, abs=12)
+    assert abs(correlation(*orders)) < 0.25
+    assert all(abs(correlation(one, range(100))) < 0.25 for one in orders)
+    assert set(sum(frames, ())) == {RED, BLUE}
+
+
+@pytest.mark.parametrize("speed", [64, 128, 140])
+@pytest.mark.parametrize(("intensity", "ms"), [(0, 3200), (128, 800), (255, 202)])
+def test_dissolve_has_a_slider_for_each_of_its_speeds(speed: int, intensity: int, ms: int) -> None:
+    second = 3700 / scale(speed)  # when the second pass begins
+    look: dict[str, Any] = {"length": 100, "speed": speed, "intensity": intensity}
+
+    for begin, lights in ((0, 0), (second, 100)):  # a pass takes as long at any speed
+        half, end = (len(lit(draw("Dissolve", begin + part * ms, **look))) for part in (0.5, 1))
+        assert half == pytest.approx(50, abs=15)
+        assert end == 100 - lights
+
+
+@pytest.mark.parametrize("name", ["Dissolve", "Dissolve Rnd"])
+def test_a_slow_pass_of_dissolve_leaves_pixels_out_when_the_next_one_begins(name: str) -> None:
+    look: dict[str, Any] = {"length": 100, "speed": 255, "intensity": 0}
+    for number in range(8):
+        begin, *_, end = lights = [
+            set(lit(draw(name, 3700 / scale(255) * (number + part), **look)))
+            for part in (0.01, 0.3, 0.6, 0.99)
+        ]
+        assert lights == sorted(lights, key=len, reverse=number % 2 == 1)
+        assert begin > end if number % 2 else begin < end  # none changes the other way
+        assert 0 < len(end) < 100
+
+
+def test_a_complete_dissolve_waits_for_its_last_pixel() -> None:
+    def counts(complete: bool) -> set[int]:
+        look: dict[str, Any] = {"length": 20, "speed": 255, "intensity": 0, "check2": complete}
+        return {len(lit(frame)) for frame in film("Dissolve", 60, **look)[50:]}
+
+    assert 0 < min(counts(False)) < max(counts(False)) < 20
+    assert {0, 20} <= counts(True)
+    assert film("Dissolve", 30, check2=True) == film("Dissolve", 30)  # it need not wait here
+
+
+@pytest.mark.parametrize(("name", "look"), [("Dissolve", {"check1": True}), ("Dissolve Rnd", {})])
+def test_a_random_dissolve_gives_every_pixel_a_colour_of_its_own(
+    name: str, look: dict[str, Any]
+) -> None:
+    rounds = [draw(name, 7400 * i + 1000, length=100, color2=BLACK, **look) for i in range(5)]
+
+    assert all(min(max(color) for color in frame) > 150 for frame in rounds)
+    assert min(map(variety, rounds)) == 12
+    assert all(sum(map(RGB.__eq__, *pair)) < 5 for pair in pairwise(rounds))
+    for i, frame in enumerate(rounds):
+        assert draw(name, 7400 * i + 3600, length=100, **look) == frame
+        assert not lit(draw(name, 7400 * i + 4700, length=100, **look))
+
+
+def test_a_random_dissolve_takes_its_colours_from_the_palette() -> None:
+    ocean = {"palette": PALETTES["Ocean"], "length": 100}
+
+    assert draw("Dissolve", 1000, check1=True, **ocean) == draw("Dissolve Rnd", 1000, **ocean)
 
 
 # --- the strobes ----------------------------------------------------------------------------------
@@ -829,7 +1081,249 @@ def test_chase_2_moves_equal_blocks_of_two_colours_to_the_end(intensity: int, wi
     assert draw("Chase 2", 175, **look)[1:] == frame[:-1]
 
 
-# --- Sparkle, Twinkle and Twinklefox --------------------------------------------------------------
+def test_chase_random_leaves_a_trail_in_a_new_colour_on_every_lap() -> None:
+    laps = [draw("Chase Random", 2000 * i + 1000, length=100, color1=WHITE) for i in range(8)]
+
+    for frame in laps:
+        assert set(frame[37:50]) == {WHITE}  # the blocks of Chase, half-way along the strip
+        assert set(frame[24:36]) == {BLACK}
+        assert len(set(frame[:23])) == len(set(frame[50:])) == 1
+    assert all(before[0] == after[99] for before, after in pairwise(laps))
+    assert differ([frame[0] for frame in laps])
+
+
+@pytest.mark.parametrize(
+    ("name", "control"), [("Chase Flash", "color2"), ("Chase Flash Rnd", "color1")]
+)
+def test_chase_flash_moves_a_pair_of_flashing_pixels_to_the_end(name: str, control: str) -> None:
+    frames = film(name, 7.2, step=40, **{control: WHITE})
+    flashing = [[x for x, color in enumerate(frame) if color == WHITE] for frame in frames]
+    runs = [(pixels, len(list(group))) for pixels, group in groupby(flashing)]
+
+    assert runs[::2] == [(sorted({i % 8, (i + 1) % 8}), 3) for i in range(20)]
+    assert runs[1::2] == [([], 6)] * 20
+
+
+def test_chase_flash_keeps_the_rest_of_the_strip_in_the_first_colour() -> None:
+    frames = film("Chase Flash", 7.2, step=40, color1=RED, color2=BLUE)
+
+    assert set(sum(frames, ())) == {RED, BLUE}
+    assert draw("Chase Flash", 300, color1=RED, color2=BLUE) == (RED,) * 8
+
+
+@pytest.mark.parametrize("speed", [0, 128, 200, 255])
+def test_chase_flash_always_goes_out_between_two_flashes(speed: int) -> None:
+    frames = film("Chase Flash", 60, step=10, speed=speed, length=1, color1=RED, color2=BLUE)
+    lasts = [len(list(group)) for color, group in groupby(frames) if color == (BLUE,)][:-1]
+
+    assert max(lasts) - min(lasts) <= 1
+    assert mean(lasts) * 10 == pytest.approx(min(120, 240 / scale(speed)), abs=5)
+
+
+def test_chase_flash_rnd_leaves_a_random_colour_behind() -> None:
+    laps = [
+        [draw("Chase Flash Rnd", 360 * (8 * lap + i) + 200, color2=WHITE) for i in range(8)]
+        for lap in range(6)
+    ]
+
+    for lap in laps:
+        color = lap[0][0]
+        assert lap == [(color,) * (i + 1) + (WHITE,) * (7 - i) for i in range(8)]
+    assert differ([lap[0][0] for lap in laps])
+
+
+@pytest.mark.parametrize(("intensity", "size"), [(0, 1), (128, 9), (255, 16)])
+def test_chase_3_moves_equal_blocks_of_three_colours_to_the_end(intensity: int, size: int) -> None:
+    colors = {"color1": RED, "color2": GREEN, "color3": BLUE}
+    frame = draw("Chase 3", 0, length=144, intensity=intensity, **colors)
+    blocks = [(color, len(list(group))) for color, group in groupby(frame)][1:-1]
+
+    assert {count for _, count in blocks} == {size}
+    # A pixel sees the first colour, then the second and then the third.
+    follows = {RED: GREEN, GREEN: BLUE, BLUE: RED}
+    assert all(follows[after] == before for (before, _), (after, _) in pairwise(blocks))
+    assert draw("Chase 3", 295, length=144, intensity=intensity, **colors)[1:] == frame[:-1]
+
+
+# --- Android --------------------------------------------------------------------------------------
+
+
+def test_android_grows_and_shrinks_while_it_runs() -> None:
+    frames = film("Android", 2.3, step=113, length=100, color1=WHITE)
+    lengths = [sum(map(luminance, frame)) for frame in frames]
+
+    assert lengths == pytest.approx([1 + 4.9 * min(i, 20 - i) for i in range(21)], abs=0.5)
+    assert frames[20] == frames[0]  # it is where it was after exactly one lap
+
+
+def test_the_front_and_the_back_of_android_take_turns_to_run_ahead() -> None:
+    def ends(ms: int) -> tuple[int, int]:
+        """Return the first and the last pixel of the section."""
+        section = lit(draw("Android", ms, length=100))
+        return section[0], section[-1]
+
+    (back, front), (middle_back, middle_front), (end_back, end_front) = map(ends, (60, 1130, 2200))
+    assert (middle_front - front, end_front - middle_front) == pytest.approx((71, 24), abs=2)
+    assert (middle_back - back, end_back - middle_back) == pytest.approx((24, 71), abs=2)
+
+
+def test_the_width_of_android_is_how_long_it_gets() -> None:
+    longest = [
+        max(len(lit(frame)) for frame in film("Android", 2.3, step=113, length=100, intensity=v))
+        for v in (0, 128, 255)
+    ]
+
+    assert longest == pytest.approx([1, 50, 100], abs=1.5)
+
+
+# --- Scan and Scan Dual ---------------------------------------------------------------------------
+
+
+def where(frame: Frame, color: RGB) -> list[int]:
+    return [x for x, one in enumerate(frame) if one == color]
+
+
+@pytest.mark.parametrize(
+    ("ms", "start"), [(0, 0), (4800, 37), (9600, 74), (14_400, 37), (19_200, 0)]
+)
+def test_scan_moves_a_block_to_the_end_and_back(ms: int, start: int) -> None:
+    frame = draw("Scan", ms, length=100, color1=RED, color2=BLUE)
+
+    assert where(frame, RED) == list(range(start, start + 26))
+    assert set(frame) == {RED, BLUE}
+
+
+@pytest.mark.parametrize("name", ["Scan", "Scan Dual"])
+def test_the_number_of_dots_is_the_length_of_a_block(name: str) -> None:
+    lengths = [
+        len(where(draw(name, 9600, length=100, intensity=value, color3=RED), RGB(255, 160, 0)))
+        for value in (0, 128, 255)
+    ]
+
+    assert lengths == pytest.approx([1, 26, 51], abs=1)
+
+
+def test_scan_dual_moves_a_second_block_the_other_way() -> None:
+    colors = {"color1": RED, "color2": BLUE, "color3": GREEN}
+    start, meeting, end = (draw("Scan Dual", ms, length=100, **colors) for ms in (0, 4800, 9600))
+
+    assert (where(start, RED), where(start, GREEN)) == ([*range(26)], [*range(74, 100)])
+    assert (where(meeting, RED), where(meeting, GREEN)) == ([*range(37, 63)], [])
+    assert (where(end, RED), where(end, GREEN)) == ([*range(74, 100)], [*range(26)])
+
+
+@pytest.mark.parametrize("changes", [{}, {"color3": GREEN, "palette": PALETTES["* Color 1"]}])
+def test_both_blocks_of_scan_dual_are_alike_without_a_third_colour_or_with_a_palette(
+    changes: dict[str, Any],
+) -> None:
+    for frame in film("Scan Dual", 20, length=20, color1=RED, color2=BLUE, **changes):
+        assert frame == frame[::-1]
+        assert all(color.green == 0 for color in frame)
+
+
+# --- Scanner and Scanner Dual ---------------------------------------------------------------------
+
+
+def brightest(ms: float, **changes: Any) -> int:
+    """Return where the dot of Scanner is, on a strip of 101 pixels."""
+    levels = [level(color) for color in draw("Scanner", ms, length=101, color1=WHITE, **changes)]
+    assert max(levels) == pytest.approx(1)
+    return levels.index(max(levels))
+
+
+def test_scanner_moves_a_dot_to_the_end_and_back() -> None:
+    assert [brightest(825 * i) for i in range(9)] == [0, 50, 100, 50, 0, 50, 100, 50, 0]
+
+
+def test_a_dot_of_scanner_keeps_its_light_between_two_pixels() -> None:
+    for frame in film("Scanner", 6.6, step=30, length=20, intensity=0, color1=WHITE):
+        assert sum(map(luminance, frame)) > 0.9
+
+
+@pytest.mark.parametrize(("intensity", "left"), [(0, 0), (128, 0.65), (255, 0.91)])
+def test_the_trail_of_scanner_fades_evenly(intensity: int, left: float) -> None:
+    frame = draw("Scanner", 1650, length=101, intensity=intensity, color1=WHITE)
+    levels = [level(color) for color in frame]
+    steps = [after - before for before, after in pairwise(levels) if before > 0.3]
+
+    assert levels[0] == pytest.approx(left, abs=0.01)
+    assert max(steps) - min(steps) < 0.01
+    way_back = draw("Scanner", 3300, length=101, intensity=intensity, color1=WHITE)
+    assert way_back == frame[::-1]
+
+
+def test_scanner_rests_at_the_start_and_with_bi_delay_at_both_ends() -> None:
+    once, twice = (
+        [brightest(825 * i, custom1=128, check2=both) for i in range(8)] for both in (False, True)
+    )
+
+    assert once == [0, 50, 100, 50, 0, 0, 0, 50]
+    assert twice == [0, 50, 100, 100, 100, 50, 0, 0]
+
+
+@pytest.mark.parametrize("palette", ["Default", "* Color 1"])
+@pytest.mark.parametrize(("name", "dual"), [("Scanner", {"check1": True}), ("Scanner Dual", {})])
+def test_a_second_dot_in_the_third_colour_mirrors_the_first(
+    name: str, dual: dict[str, Any], palette: str
+) -> None:
+    look = {"length": 101, "palette": PALETTES[palette], "color1": RED, "color3": GREEN, **dual}
+    places = [
+        (where(frame, RED)[-1], where(frame, GREEN)[:1])
+        for frame in (draw(name, 412.5 * i, **look) for i in range(5))
+    ]
+
+    assert places == [(0, [100]), (25, [75]), (50, []), (75, [25]), (100, [0])]
+    # Each dot covers the trail of the other one with its own.
+    end = draw(name, 1650, **look)
+    assert {(color.red > 0, color.green > 0) for color in end[:50]} == {(False, True)}
+    assert {(color.red > 0, color.green > 0) for color in end[51:]} == {(True, False)}
+
+
+@pytest.mark.parametrize(("name", "dual"), [("Scanner", {"check1": True}), ("Scanner Dual", {})])
+def test_both_dots_are_alike_without_a_third_colour(name: str, dual: dict[str, Any]) -> None:
+    for frame in film(name, 7, length=20, color1=RED, color2=BLUE, **dual):
+        assert frame == frame[::-1]
+
+
+# --- Traffic Light --------------------------------------------------------------------------------
+
+
+def lamps(**changes: Any) -> list[tuple[Frame, float]]:
+    """Return what Traffic Light shows one after the other, and for how many seconds."""
+    frames = film("Traffic Light", 29 * 2, color2=BLUE, **changes)
+    return [(frame, len(list(group)) / 10) for frame, group in groupby(frames)]
+
+
+def test_traffic_light_goes_through_its_signals() -> None:
+    shown = lamps(length=7)
+    names = [tuple("RYG"[x] for x in range(3) if frame[x] != BLUE) for frame, _ in shown]
+
+    assert names == [("R",), ("R", "Y"), ("G",), ("Y",)] * 2
+    assert [seconds for _, seconds in shown] == pytest.approx([12, 2.5, 12, 2.5] * 2, abs=0.11)
+    assert all(frame[:3] == frame[3:6] and frame[0] == frame[6] for frame, _ in shown)
+    red, yellow, green = shown[1][0][0], shown[1][0][1], shown[2][0][2]
+    assert [round(hue) for hue in hues((red, green))] == [0, 120]
+    assert 40 <= rgb_to_hsv(yellow).hue <= 60
+
+
+def test_the_us_style_of_traffic_light_leaves_out_red_with_yellow() -> None:
+    def together(intensity: int) -> list[float]:
+        shown = lamps(length=3, intensity=intensity)
+        return [seconds for frame, seconds in shown if frame.count(BLUE) == 1]
+
+    assert together(255) == []
+    assert 0 < max(together(200)) < max(together(128)) < max(together(0))
+
+
+def test_traffic_light_shows_every_signal_on_one_or_two_bulbs() -> None:
+    one, two = ([frame for frame, _ in lamps(length=length)][:4] for length in (1, 2))
+    yellow = one[2][0]
+
+    assert one[:3] == [(RED,), (GREEN,), (yellow,)]
+    assert two == [(RED, RED), (RED, yellow), (GREEN, GREEN), (yellow, yellow)]
+
+
+# --- the sparkles, Twinkle and Twinklefox ---------------------------------------------------------
 
 
 def test_sparkle_lights_one_pixel_after_another() -> None:
@@ -838,6 +1332,45 @@ def test_sparkle_lights_one_pixel_after_another() -> None:
     assert {len(lit(frame)) for frame in frames} == {1}
     assert {x for frame in frames for x in lit(frame)} == set(range(8))
     assert draw("Sparkle", 0) == draw("Sparkle", 260)
+
+
+def gaps(name: str, seconds: float, step: int = 60, **changes: Any) -> list[list[int]]:
+    """Return which pixels are dark in each flash of a dark sparkle."""
+    frames = film(name, seconds, step=step, color1=WHITE, **changes)
+    return [pixels for pixels, _ in groupby(where(frame, BLACK) for frame in frames) if pixels]
+
+
+def test_sparkle_dark_turns_off_one_random_pixel_for_a_moment() -> None:
+    flashes = gaps("Sparkle Dark", 300)
+
+    assert {len(pixels) for pixels in flashes} == {1}
+    assert {x for pixels in flashes for x in pixels} == set(range(8))
+    assert len(flashes) == pytest.approx(300 / 2.6, rel=0.15)
+    assert dark(film("Sparkle Dark", 300, step=60)) < 0.01
+
+
+@pytest.mark.parametrize("name", ["Sparkle Dark", "Sparkle+"])
+def test_the_intensity_of_a_dark_sparkle_is_how_often_it_flashes(name: str) -> None:
+    counts = [len(gaps(name, 130, intensity=value)) for value in (0, 64, 128, 255)]
+
+    assert counts == sorted(counts)
+    assert (counts[0], counts[-1]) == (0, 99)  # once in every 1.3 seconds, after the first 1.3
+
+
+@pytest.mark.parametrize("speed", [0, 128, 255])
+def test_no_flash_of_a_dark_sparkle_falls_between_two_frames(speed: int) -> None:
+    seen, all_ = (gaps("Sparkle Dark", 60, step, speed=speed) for step in (100, 10))
+
+    assert seen in (all_, all_[:-1])  # the last one may come after the last frame
+    assert len(all_) == pytest.approx(60 * scale(speed) / 2.6, abs=6)
+
+
+@pytest.mark.parametrize(("length", "share"), [(1, 1), (2, 0.5), (3, 0.33), (100, 0.27)])
+def test_sparkle_plus_turns_off_many_pixels_at_once(length: int, share: float) -> None:
+    single, many = (gaps(name, 300, length=length) for name in ("Sparkle Dark", "Sparkle+"))
+
+    assert len(many) == len(single)  # there is always at least one
+    assert mean(map(len, many)) / length == pytest.approx(share, abs=0.02)
 
 
 @pytest.mark.parametrize(("intensity", "most"), [(0, 1), (128, 4), (255, 8)])

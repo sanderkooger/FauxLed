@@ -57,7 +57,7 @@ uv run fauxled preview --effect "Wipe" --out wipe.png # a row for each frame; .g
 uv run fauxled gallery --seed 4 --seconds 12 --out docs/images/gallery.png  # for the README
 uv run python tests/test_golden.py                    # store new golden hashes
 uv run python tools/build_parity.py                   # the status of every effect, after adding one
-uv run python tools/bench_frame.py                    # processor time per frame, in 40 seconds
+uv run python tools/bench_frame.py                    # processor time per frame, in a minute
 uv run python tools/build_bundle.py                   # what a release installs: dist/fauxled.zip
 ```
 
@@ -117,7 +117,9 @@ the checks in `tools/PARSE_NOTES.md`.
    the preview there, never from its source.
 3. **Write tests** in `tests/test_effects.py` for what makes it recognisable. The tests at the top
    of that file check every effect by themselves. Some name the effects that they are about, such as
-   those that change suddenly, use chance or move along the strip. Add yours where it belongs.
+   those that change suddenly, use chance, move along the strip or do not spread a palette over it.
+   Add yours where it belongs. A control that only matters together with another one goes into
+   `TOGETHER`, and one that nobody can explain into `IDLE`.
 4. **Write the effect** in `src/fauxled/effects/`, in a file named after it. It is found and
    registered by itself. [`blink.py`](src/fauxled/effects/blink.py) is a complete, small example.
    - The docstring starts with the name and has one line `Source: …` that says where the behaviour
@@ -135,7 +137,9 @@ the checks in `tools/PARSE_NOTES.md`.
      between two bulbs flickers.
    - Colours that change while they are blended need `mix`, also inside `cover`. A crossfade jumps
      when one of them passes the opposite of the other on the colour circle. That also happens where
-     three colours meet on a pixel.
+     three colours meet on a pixel. If two of them are lights that meet over a background, first
+     share the light between these two, as `together` in `scan_dual.py` does. Otherwise they turn
+     white where they meet.
    - At its default speed, an effect may not flash more than three times a second.
 5. **Look at it**, on very short strips too:
    `uv run fauxled preview --effect "Blink" --fixtures 3 --out blink.png`.

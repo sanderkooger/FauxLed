@@ -78,7 +78,7 @@ def test_the_zip_works_without_the_repository(bundle: Path, tmp_path: Path) -> N
 
     assert run.returncode == 0, run.stderr
     first, second = run.stdout.splitlines()
-    assert "config/custom_components/fauxled/core/__init__.py ['Blink'" in first
+    assert "config/custom_components/fauxled/core/__init__.py ['Android'" in first
     assert first.endswith("73")
     assert second == "RGB(red=255, green=160, blue=0)"
 

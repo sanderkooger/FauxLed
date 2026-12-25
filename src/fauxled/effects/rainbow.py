@@ -1,9 +1,9 @@
 """Rainbow: the whole palette spread along the strip and moving.
 
-WLED does not document which way its "Size" slider works. Here it is the number of rainbows on the
-strip: a quarter of one at 0, one at 128 and four at 255.
+"Size" is the number of rainbows on the strip: a quarter of one at 0, one at 128 and four at 255.
 
-Source: WLED's effect list, https://kno.wled.ge/features/effects/, and the timing of its preview
+Source: WLED's effect list, https://kno.wled.ge/features/effects/, the "List of effects and
+palettes" in WLED's old wiki, and the timing of the preview
 """
 
 from fauxled.color import RGB

@@ -83,7 +83,8 @@ def test_the_status_goes_with_the_reason() -> None:
     ("name", "status", "reason"),
     [
         ("Solid", "implemented", None),
-        ("Aurora", "planned", None),
+        ("Aurora", "implemented", None),
+        ("Lake", "planned", None),
         ("Matrix", "out_of_scope", "2d"),
         ("Gravimeter", "out_of_scope", "audio"),
         ("PS Fire 1D", "partial", "particle"),
@@ -133,7 +134,7 @@ def test_the_tool_writes_both(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     before, start, table, end, after = document.read_text(encoding="utf-8").split("\n\n")
     assert (before, after) == ("Before", "After\n")
     assert (start, end) == (build_parity.START, build_parity.END)
-    for name in ("Solid", "Aurora", "PS Fire 1D", "Matrix", "Flow Stripe"):
+    for name in ("Solid", "Lake", "PS Fire 1D", "Matrix", "Flow Stripe"):
         assert name in table
 
 

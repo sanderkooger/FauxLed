@@ -6,14 +6,14 @@ FauxLed is a Home Assistant custom integration that makes a group of ordinary sm
 one [WLED](https://github.com/wled/WLED) 1-D LED strip. Each bulb is one pixel: pick the lights, put
 them in order, and run WLED's 1-D effects and palettes across them under the names WLED uses.
 
-![Fifty effects on a strip of eight bulbs, 12 seconds from top to bottom](docs/images/gallery.png)
+![Seventy effects on a strip of eight bulbs, 12 seconds from top to bottom](docs/images/gallery.png)
 
 Each column is a bulb, and time runs from top to bottom: 12 seconds on a strip of 8 bulbs.
 
 ## Status: Phase 3 — more effects
 
 - Any mix of lights that can be dimmed becomes a strip, in Home Assistant's user interface.
-- 50 of WLED's 164 strip effects and all 73 palettes work, with WLED's defaults.
+- 70 of WLED's 164 strip effects and all 73 palettes work, with WLED's defaults.
   [The list of all effects](docs/parity.md) says which ones are still to come, and which are not.
 - Services change effect, palette, speed and intensity. A self-test shows whether the lights keep
   up.
@@ -22,9 +22,9 @@ It has been tested with simulated lights only, not yet on real bulbs.
 
 ## Before you start
 
-- **Some effects flash**, such as Strobe, Chase Flash, Lightning and Blink. With more speed, many
-  effects can pass three flashes a second, which may trigger seizures in people with photosensitive
-  epilepsy. [More about this](docs/guide.md#flashing)
+- **Some effects flash**, such as Strobe, Chase Flash, Lightning and Blink. With more speed or some
+  palettes, many effects can pass three flashes a second, which may trigger seizures in people with
+  photosensitive epilepsy. [More about this](docs/guide.md#flashing)
 - **Keep the lights of a strip out of Home Assistant's history**, or its database grows by gigabytes
   a day. [How to do that](docs/guide.md#keep-the-lights-out-of-the-history)
 

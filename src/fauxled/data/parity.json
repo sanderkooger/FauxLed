@@ -160,7 +160,7 @@
       "code": "FX_MODE_BLINK_RAINBOW",
       "name": "Blink Rainbow",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_ANDROID",
@@ -208,7 +208,7 @@
       "code": "FX_MODE_COLORFUL",
       "name": "Colorful",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_TRAFFIC_LIGHT",
@@ -232,7 +232,7 @@
       "code": "FX_MODE_AURORA",
       "name": "Aurora",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_COLORCLOUDS",
@@ -244,7 +244,7 @@
       "code": "FX_MODE_RUNNING_RANDOM",
       "name": "Stream",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_LARSON_SCANNER",
@@ -256,19 +256,19 @@
       "code": "FX_MODE_RAIN",
       "name": "Rain",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_PRIDE_2015",
       "name": "Pride 2015",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_COLORWAVES",
       "name": "Colorwaves",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_FIREWORKS",
@@ -280,13 +280,13 @@
       "code": "FX_MODE_TETRIX",
       "name": "Tetrix",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_FIRE_FLICKER",
       "name": "Fire Flicker",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_GRADIENT",
@@ -304,19 +304,19 @@
       "code": "FX_MODE_FAIRY",
       "name": "Fairy",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_TWO_DOTS",
       "name": "Two Dots",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_FAIRYTWINKLE",
       "name": "Fairytwinkle",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_RUNNING_DUAL",
@@ -358,7 +358,7 @@
       "code": "FX_MODE_ICU",
       "name": "ICU",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_DUAL_LARSON_SCANNER",
@@ -370,13 +370,13 @@
       "code": "FX_MODE_RANDOM_CHASE",
       "name": "Stream 2",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_OSCILLATE",
       "name": "Oscillate",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_JUGGLE",
@@ -388,31 +388,31 @@
       "code": "FX_MODE_PALETTE",
       "name": "Palette",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_BPM",
       "name": "Bpm",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_FILLNOISE8",
       "name": "Fill Noise",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_NOISE16_1",
       "name": "Noise 1",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_NOISE16_2",
       "name": "Noise 2",
       "reason": null,
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "code": "FX_MODE_NOISE16_3",

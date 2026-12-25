@@ -116,7 +116,7 @@
     },
     "set_speed": {
       "name": "Set speed",
-      "description": "Changes how fast a strip moves, without a jump or a restart. Give at least one of the two speeds.",
+      "description": "Changes how fast a strip moves, without a jump or a restart. Give at least one of the two speeds. With more speed, many effects flash.",
       "fields": {
         "speed": {
           "name": "Effect speed",
@@ -140,7 +140,7 @@
     },
     "set_palette": {
       "name": "Set palette",
-      "description": "Lets an effect take its colors from another palette.",
+      "description": "Lets an effect take its colors from another palette. Some effects flash with a palette that has many light and dark bands.",
       "fields": {
         "palette": {
           "name": "Palette",

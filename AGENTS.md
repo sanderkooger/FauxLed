@@ -57,7 +57,7 @@ uv run fauxled preview --effect "Wipe" --out wipe.png # a row for each frame; .g
 uv run fauxled gallery --seed 4 --seconds 12 --out docs/images/gallery.png  # for the README
 uv run python tests/test_golden.py                    # store new golden hashes
 uv run python tools/build_parity.py                   # the status of every effect, after adding one
-uv run python tools/bench_frame.py                    # processor time per frame, in a minute
+uv run python tools/bench_frame.py                    # processor time per frame, 1.5 minutes
 uv run python tools/build_bundle.py                   # what a release installs: dist/fauxled.zip
 ```
 
@@ -119,7 +119,7 @@ the checks in `tools/PARSE_NOTES.md`.
    of that file check every effect by themselves. Some name the effects that they are about, such as
    those that change suddenly, use chance, move along the strip or do not spread a palette over it.
    Add yours where it belongs. A control that only matters together with another one goes into
-   `TOGETHER`, and one that nobody can explain into `IDLE`.
+   `TOGETHER`.
 4. **Write the effect** in `src/fauxled/effects/`, in a file named after it. It is found and
    registered by itself. [`blink.py`](src/fauxled/effects/blink.py) is a complete, small example.
    - The docstring starts with the name and has one line `Source: …` that says where the behaviour
@@ -130,6 +130,9 @@ the checks in `tools/PARSE_NOTES.md`.
      Name the palette that "Default" stands for if it is not the first colour:
      `@effect("FX_MODE_…", default_palette="Rainbow")`. For a background,
      `ctx.palette_or(ctx.color2)` is the second colour until the user chooses a palette.
+   - If nothing explains what one of WLED's controls is for, let it do nothing, and say so:
+     `@effect("FX_MODE_…", idle=("color3",))`. The same goes for the first colour if it only shows
+     with a palette that is made of it: then Home Assistant hides the colour picker.
    - `ctx.random(1, 7)` always gives the same number for a seed, and `ctx.random.noise()` is smooth.
      Use nothing from `random` or `time`, and keep nothing between calls.
    - `mix` is for levels of light, `crossfade` for going from one colour to another, and `cover` for

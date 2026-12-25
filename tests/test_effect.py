@@ -35,6 +35,10 @@ BATCHES = {
     "Random Colors", "Dynamic", "Colorloop", "Scan", "Scan Dual", "Dissolve", "Dissolve Rnd",
     "Sparkle Dark", "Sparkle+", "Android", "Chase Random", "Chase Flash", "Chase Flash Rnd",
     "Traffic Light", "Sweep Random", "Scanner", "Chase 3", "Tri Wipe", "Tri Fade", "Scanner Dual",
+    # Phase 3, batch 3
+    "Blink Rainbow", "Colorful", "Aurora", "Stream", "Rain", "Pride 2015", "Colorwaves", "Tetrix",
+    "Fire Flicker", "Fairy", "Two Dots", "Fairytwinkle", "ICU", "Stream 2", "Oscillate", "Palette",
+    "Bpm", "Fill Noise", "Noise 1", "Noise 2",
 }
 # fmt: on
 
@@ -87,8 +91,14 @@ def test_registering_an_effect_wled_does_not_have_is_refused() -> None:
 
 def test_a_default_palette_must_exist() -> None:
     with pytest.raises(ValueError, match="Disco"):
-        effect("FX_MODE_AURORA", default_palette="Disco")(black)
-    assert "FX_MODE_AURORA" not in EFFECTS
+        effect("FX_MODE_LAKE", default_palette="Disco")(black)
+    assert "FX_MODE_LAKE" not in EFFECTS
+
+
+def test_only_a_control_of_the_effect_can_be_idle() -> None:
+    with pytest.raises(ValueError, match="Lake has no control 'custom1'"):
+        effect("FX_MODE_LAKE", idle=("color1", "custom1"))(black)
+    assert "FX_MODE_LAKE" not in EFFECTS
 
 
 # --- WLED's metadata ------------------------------------------------------------------------------
@@ -237,14 +247,25 @@ def test_a_slider_scales_from_a_quarter_to_four_times() -> None:
 
 
 def test_a_first_slider_that_is_named_after_a_speed_sets_the_pace() -> None:
-    assert has_speed(BY_NAME["Rainbow"])
-    assert has_speed(BY_NAME["Oscillate"])  # no metadata, so WLED shows its default sliders
-    assert has_speed(BY_NAME["Dissolve"])  # "Repeat speed"
-    assert has_speed(BY_NAME["Blends"])  # "Shift speed"
-    assert has_speed(BY_NAME["PacMan"])  # "Speed"
-    assert not has_speed(BY_NAME["Fireworks"])  # WLED hides the slider
-    assert not has_speed(BY_NAME["Spots"])  # here the first slider is called "Spread"
-    assert not has_speed(BY_NAME["Bouncing Balls"])  # and here "Gravity"
+    assert has_speed(BY_NAME["Rainbow"], Settings())
+    assert has_speed(BY_NAME["Oscillate"], Settings())  # no metadata: WLED's default sliders
+    assert has_speed(BY_NAME["Dissolve"], Settings())  # "Repeat speed"
+    assert has_speed(BY_NAME["Blends"], Settings())  # "Shift speed"
+    assert has_speed(BY_NAME["PacMan"], Settings())  # "Speed"
+    assert has_speed(BY_NAME["Blink Rainbow"], Settings())  # "Frequency"
+    assert not has_speed(BY_NAME["Fireworks"], Settings())  # WLED hides the slider
+    assert not has_speed(BY_NAME["Spots"], Settings())  # here the first slider is called "Spread"
+    assert not has_speed(BY_NAME["Bouncing Balls"], Settings())  # and here "Gravity"
+    assert not has_speed(BY_NAME["Frizzles"], Settings())  # and here "X frequency", of a pattern
+
+
+@pytest.mark.parametrize("animated", [False, True])
+def test_the_shift_of_palette_is_a_speed_while_it_is_animated(animated: bool) -> None:
+    settings = Settings(speed=192, check1=animated)
+    spec = EffectSpec(BY_NAME["Palette"], black, default_palette=2)
+
+    assert has_speed(spec.meta, settings) == animated
+    assert spec.pace(settings) == (2 if animated else 1)
 
 
 def test_an_effect_is_asked_for_each_pixel_in_turn() -> None:

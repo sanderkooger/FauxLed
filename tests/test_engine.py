@@ -147,8 +147,8 @@ def test_an_effect_that_is_not_there_yet_is_refused_and_changes_nothing() -> Non
     unchanged = strip("Rainbow")
     before = unchanged.snapshot()
 
-    with pytest.raises(ValueError, match="FX_MODE_AURORA"):
-        unchanged.select("FX_MODE_AURORA")
+    with pytest.raises(ValueError, match="FX_MODE_LAKE"):
+        unchanged.select("FX_MODE_LAKE")
     assert unchanged.snapshot() == before
 
 

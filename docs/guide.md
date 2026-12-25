@@ -108,8 +108,8 @@ Half speed for whatever is playing, for example in a script:
 
 ## Self-test
 
-The self-test plays every effect for two seconds, almost two minutes in all, and then goes on with
-what the strip was doing. Switching the strip on or off stops it.
+The self-test plays every effect for two seconds, almost two and a half minutes in all, and then
+goes on with what the strip was doing. Switching the strip on or off stops it.
 
 ```yaml
 - action: fauxled.self_test
@@ -158,21 +158,32 @@ changes only when you change it.
 
 ## Flashing
 
-**Blink, Chase Flash, Chase Flash Rnd, Heartbeat, Lightning, Sparkle Dark, Sparkle+, Strobe, Strobe
-Mega and Strobe Rainbow flash**, on the whole strip or a part of it. In other effects, such as
-Fireworks, Sparkle, Twinkle and Dissolve, single lights come and go. Where something runs along the
-strip, as in Chase 2, Running and Theater, each light goes on and off when it passes.
+**Blink, Blink Rainbow, Bpm, Chase Flash, Chase Flash Rnd, Heartbeat, Lightning, Sparkle Dark,
+Sparkle+, Strobe, Strobe Mega and Strobe Rainbow flash**, on the whole strip or a part of it. In
+other effects, such as Dissolve, Fairy, Fireworks, Rain, Sparkle and Twinkle, single lights come and
+go. Where something runs along the strip, as in Chase 2, Running and Theater, each light goes on and
+off when it passes.
 
-At its default speed, no effect flashes more than three times a second. **With more speed, many of
-them can**, and that may trigger seizures in people with photosensitive epilepsy. Depending on the
-intensity, Chase 2, Chase Flash and Chase Flash Rnd pass this limit from a speed of about 130, and
-others, such as Heartbeat, Running and Theater, from about 160. With the master speed turned up as
-well, most effects do. FauxLed warns, but does not stop you. The self-test plays all effects at
-their default speeds.
+More than three flashes a second **may trigger seizures in people with photosensitive epilepsy**. At
+its default speed, with its default palette or a plain colour, no effect goes that far. These things
+can change that:
+
+- **More speed.** Bpm passes the limit from a speed of about 80, and Tetrix from about 95. Depending
+  on the intensity, Chase 2, Chase Flash, Chase Flash Rnd, Fire Flicker and Rain do from about 130,
+  and others, such as Heartbeat, Oscillate, Running and Theater, from about 150. With the master
+  speed turned up as well, most effects do.
+- **A palette with many light and dark bands**, such as Rainbow Bands, April Night, Autumn or
+  Tiamat. With one of these, Chase Rainbow, Colorloop, Colorwaves, Fill Noise, Noise 1, Noise 2,
+  Rainbow and Rainbow Runner can pass the limit at their default speed. In Noise 2, a quarter of all
+  palettes does it.
+- **Chance**, in Rain. At its highest intensity, drops follow each other so closely every few
+  minutes.
+
+FauxLed warns, but does not stop you. In the self-test, no effect passes the limit.
 
 ## Limitations
 
-- 50 of WLED's 164 strip effects are built. [The list of all effects](parity.md) has the others.
+- 70 of WLED's 164 strip effects are built. [The list of all effects](parity.md) has the others.
 - WLED's second and third colour, and the extra sliders and checkboxes of some effects, keep their
   defaults. No service changes them yet.
 - A scene brings back the effect, the brightness and the first colour. Speeds, intensity and palette

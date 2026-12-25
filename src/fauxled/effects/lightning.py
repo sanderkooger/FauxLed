@@ -1,11 +1,12 @@
 """Lightning: now and then a random stretch of the strip flickers in the palette and is dark again.
 
-WLED does not document its sliders. Here the speed is how often lightning strikes, and the intensity
-how many flashes a strike has: one at 0, up to three at 128 and up to five at 255. In between, the
-second colour shows. "Overlay" leaves it out: WLED then shows the segment below, and as a strip here
-has none, it stays dark.
+The intensity is how many flashes a strike has: one at 0, up to three at 128 and up to five at 255.
+WLED does not document the speed. Here it is how often lightning strikes. In between, the second
+colour shows. "Overlay" leaves it out: WLED then shows the segment below, and as a strip here has
+none, it stays dark.
 
-Source: WLED's effect list, https://kno.wled.ge/features/effects/, and the look of its preview
+Source: WLED's effect list, https://kno.wled.ge/features/effects/, the "List of effects and
+palettes" in WLED's old wiki, and the look of the preview
 """
 
 from fauxled.color import BLACK, RGB, mix

@@ -118,10 +118,22 @@ guidelines (WCAG 2.3.1) draw the line. Fireworks lights up single lights at rand
 A limit would have to know how often every effect flashes at every setting, and would take away
 values that WLED has. So the service descriptions, the README and the guide warn instead.
 
-*Added in Phase 3:* Strobe, Lightning, Heartbeat and others flash too. A test makes sure that at its
+*Added in Phase 3:* Strobe, Lightning, Heartbeat and others flash too. Tests make sure that at its
 default speed no effect passes three flashes a second, on one light or on the whole strip, with any
-intensity. For that, Chase Flash is slower than in WLED. More speed can still do it: 25 of the first
-50 effects need no master speed for that, and Chase 2 and Chase Flash only a speed of about 130.
+intensity, with its default palette or a plain colour, and in the self-test. For that, some effects
+are slower or calmer than in WLED: Chase Flash, Fairy, Fill Noise, Noise 1, Noise 2, Bpm, and the
+waves of brightness in Pride 2015 and Colorwaves.
+
+The user can still pass the limit in three ways, and the guide warns of each:
+
+- **More speed.** 38 of the first 70 effects need no master speed for that. Bpm needs only a speed
+  of about 80, and Chase 2 and Chase Flash one of about 130.
+- **A palette with many light and dark bands** that moves past the lights. We tried the 70 palettes
+  from 3 to 72 with each effect at its default speed. Eight effects pass the limit with some of
+  them: Noise 2 with 17, Chase Rainbow, Rainbow, Rainbow Runner and Colorwaves with four each,
+  Noise 1 with three, and Colorloop and Fill Noise with Rainbow Bands only.
+- **Chance.** In Rain at its highest intensity, four drops pass one of eight lights within a second
+  about once in two minutes. At its default intensity we saw that twice in five hours.
 
 ## Left open
 

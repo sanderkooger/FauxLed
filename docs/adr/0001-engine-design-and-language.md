@@ -2,8 +2,9 @@
 
 Date: 24 December 2026 · Status: accepted · Scope: Phase 1, the core package
 
-*Phase 3, 25 December 2026:* 40 more effects, in two batches. They needed no change to these
-decisions, but a third way to blend. The cost of all 50 effects was measured again.
+*Phase 3, 25 December 2026:* 60 more effects, in three batches. They needed no change to these
+decisions, but a third way to blend, and a way to say that a control does nothing. The cost of all
+70 effects was measured again.
 
 ## Decision
 
@@ -24,70 +25,91 @@ E5-2673 v3 at 2.40 GHz. At 10 frames a second, 1 ms per frame is 1 % of a core.
 ### What the engine costs
 
 `uv run python tools/bench_frame.py` measures `Strip.advance`: effect, palette lookup, colour
-pipeline and the comparison with what was sent before. Rainbow on 32 fixtures took **0.341 ms per
+pipeline and the comparison with what was sent before. Rainbow on 32 fixtures took **0.347 ms per
 frame**, the median of five rounds of 2,000 frames. All effects, in ms per frame:
 
 | Fixtures | 1 | 4 | 8 | 16 | 32 | 8 at 10 fps |
 |---|---|---|---|---|---|---|
-| Solid | 0.010 | 0.021 | 0.035 | 0.064 | 0.121 | 0.04 % |
-| Blink | 0.014 | 0.027 | 0.045 | 0.078 | 0.147 | 0.04 % |
-| Breathe | 0.028 | 0.066 | 0.114 | 0.208 | 0.395 | 0.11 % |
-| Wipe | 0.035 | 0.053 | 0.075 | 0.120 | 0.207 | 0.07 % |
-| Wipe Random | 0.056 | 0.122 | 0.206 | 0.369 | 0.702 | 0.21 % |
-| Random Colors | 0.040 | 0.113 | 0.205 | 0.389 | 0.759 | 0.20 % |
-| Sweep | 0.035 | 0.053 | 0.077 | 0.121 | 0.208 | 0.08 % |
-| Dynamic | 0.030 | 0.077 | 0.138 | 0.254 | 0.491 | 0.14 % |
-| Colorloop | 0.025 | 0.057 | 0.096 | 0.173 | 0.331 | 0.10 % |
-| Rainbow | 0.024 | 0.057 | 0.099 | 0.182 | 0.342 | 0.10 % |
-| Scan | 0.018 | 0.076 | 0.099 | 0.145 | 0.236 | 0.10 % |
-| Scan Dual | 0.019 | 0.094 | 0.132 | 0.187 | 0.294 | 0.13 % |
-| Fade | 0.032 | 0.077 | 0.132 | 0.244 | 0.459 | 0.13 % |
-| Theater | 0.021 | 0.047 | 0.081 | 0.142 | 0.257 | 0.08 % |
-| Theater Rainbow | 0.026 | 0.061 | 0.108 | 0.196 | 0.366 | 0.11 % |
-| Running | 0.031 | 0.079 | 0.134 | 0.247 | 0.467 | 0.13 % |
-| Saw | 0.032 | 0.080 | 0.143 | 0.254 | 0.477 | 0.14 % |
-| Twinkle | 0.022 | 0.074 | 0.195 | 0.623 | 2.228 | 0.20 % |
-| Dissolve | 0.021 | 0.047 | 0.082 | 0.147 | 0.283 | 0.08 % |
-| Dissolve Rnd | 0.025 | 0.064 | 0.115 | 0.211 | 0.416 | 0.12 % |
-| Sparkle Dark | 0.021 | 0.046 | 0.080 | 0.145 | 0.270 | 0.08 % |
-| Sparkle+ | 0.021 | 0.047 | 0.079 | 0.142 | 0.274 | 0.08 % |
-| Strobe | 0.014 | 0.028 | 0.045 | 0.077 | 0.144 | 0.04 % |
-| Strobe Rainbow | 0.014 | 0.029 | 0.047 | 0.084 | 0.153 | 0.05 % |
-| Strobe Mega | 0.015 | 0.029 | 0.047 | 0.084 | 0.153 | 0.05 % |
-| Android | 0.016 | 0.073 | 0.097 | 0.141 | 0.228 | 0.10 % |
-| Chase | 0.037 | 0.074 | 0.094 | 0.143 | 0.236 | 0.09 % |
-| Chase Random | 0.051 | 0.139 | 0.198 | 0.319 | 0.565 | 0.20 % |
-| Chase Rainbow | 0.039 | 0.099 | 0.148 | 0.242 | 0.435 | 0.15 % |
-| Chase Flash | 0.017 | 0.034 | 0.056 | 0.098 | 0.183 | 0.06 % |
-| Chase Flash Rnd | 0.027 | 0.057 | 0.095 | 0.163 | 0.292 | 0.10 % |
-| Rainbow Runner | 0.027 | 0.075 | 0.116 | 0.198 | 0.352 | 0.12 % |
-| Traffic Light | 0.014 | 0.027 | 0.045 | 0.078 | 0.145 | 0.04 % |
-| Sweep Random | 0.057 | 0.124 | 0.220 | 0.388 | 0.703 | 0.22 % |
-| Chase 2 | 0.019 | 0.043 | 0.074 | 0.129 | 0.233 | 0.07 % |
-| Color Clouds | 0.042 | 0.116 | 0.207 | 0.418 | 0.811 | 0.21 % |
-| Scanner | 0.052 | 0.120 | 0.183 | 0.312 | 0.569 | 0.18 % |
-| Fireworks | 0.039 | 0.213 | 0.470 | 0.898 | 1.915 | 0.47 % |
-| Gradient | 0.023 | 0.055 | 0.085 | 0.153 | 0.276 | 0.09 % |
-| Loading | 0.014 | 0.066 | 0.099 | 0.162 | 0.324 | 0.10 % |
-| Running Dual | 0.024 | 0.063 | 0.110 | 0.195 | 0.386 | 0.11 % |
-| Chase 3 | 0.017 | 0.040 | 0.071 | 0.122 | 0.219 | 0.07 % |
-| Tri Wipe | 0.037 | 0.051 | 0.068 | 0.118 | 0.177 | 0.07 % |
-| Tri Fade | 0.030 | 0.069 | 0.121 | 0.225 | 0.425 | 0.12 % |
-| Lightning | 0.022 | 0.051 | 0.091 | 0.163 | 0.310 | 0.09 % |
-| Scanner Dual | 0.063 | 0.155 | 0.240 | 0.391 | 0.693 | 0.24 % |
-| Juggle | 0.092 | 0.314 | 0.594 | 1.150 | 2.433 | **0.59 %** |
-| Twinklefox | 0.045 | 0.118 | 0.208 | 0.390 | 0.788 | 0.21 % |
-| Sparkle | 0.015 | 0.032 | 0.055 | 0.097 | 0.178 | 0.06 % |
-| Heartbeat | 0.030 | 0.068 | 0.122 | 0.225 | 0.421 | 0.12 % |
-| Color Clouds, busiest | 0.156 | 0.259 | 0.379 | 0.654 | 1.167 | 0.38 % |
+| Solid | 0.011 | 0.022 | 0.038 | 0.066 | 0.124 | 0.04 % |
+| Blink | 0.015 | 0.028 | 0.048 | 0.081 | 0.150 | 0.05 % |
+| Breathe | 0.029 | 0.068 | 0.117 | 0.214 | 0.406 | 0.12 % |
+| Wipe | 0.036 | 0.054 | 0.079 | 0.123 | 0.213 | 0.08 % |
+| Wipe Random | 0.060 | 0.128 | 0.215 | 0.385 | 0.728 | 0.21 % |
+| Random Colors | 0.041 | 0.114 | 0.209 | 0.399 | 0.786 | 0.21 % |
+| Sweep | 0.037 | 0.054 | 0.080 | 0.124 | 0.215 | 0.08 % |
+| Dynamic | 0.031 | 0.078 | 0.139 | 0.264 | 0.505 | 0.14 % |
+| Colorloop | 0.026 | 0.057 | 0.098 | 0.181 | 0.341 | 0.10 % |
+| Rainbow | 0.025 | 0.059 | 0.101 | 0.186 | 0.352 | 0.10 % |
+| Scan | 0.019 | 0.078 | 0.103 | 0.151 | 0.244 | 0.10 % |
+| Scan Dual | 0.021 | 0.097 | 0.137 | 0.194 | 0.302 | 0.14 % |
+| Fade | 0.033 | 0.078 | 0.139 | 0.250 | 0.470 | 0.14 % |
+| Theater | 0.022 | 0.048 | 0.085 | 0.148 | 0.265 | 0.09 % |
+| Theater Rainbow | 0.028 | 0.064 | 0.113 | 0.202 | 0.400 | 0.11 % |
+| Running | 0.032 | 0.081 | 0.144 | 0.255 | 0.485 | 0.14 % |
+| Saw | 0.035 | 0.084 | 0.147 | 0.264 | 0.498 | 0.15 % |
+| Twinkle | 0.023 | 0.076 | 0.197 | 0.626 | 2.204 | 0.20 % |
+| Dissolve | 0.022 | 0.048 | 0.084 | 0.150 | 0.286 | 0.08 % |
+| Dissolve Rnd | 0.026 | 0.067 | 0.116 | 0.218 | 0.428 | 0.12 % |
+| Sparkle Dark | 0.022 | 0.047 | 0.081 | 0.148 | 0.278 | 0.08 % |
+| Sparkle+ | 0.022 | 0.049 | 0.082 | 0.149 | 0.281 | 0.08 % |
+| Strobe | 0.015 | 0.028 | 0.046 | 0.078 | 0.149 | 0.05 % |
+| Strobe Rainbow | 0.015 | 0.030 | 0.050 | 0.086 | 0.158 | 0.05 % |
+| Strobe Mega | 0.016 | 0.030 | 0.049 | 0.086 | 0.158 | 0.05 % |
+| Blink Rainbow | 0.020 | 0.043 | 0.070 | 0.127 | 0.241 | 0.07 % |
+| Android | 0.017 | 0.074 | 0.097 | 0.142 | 0.231 | 0.10 % |
+| Chase | 0.038 | 0.075 | 0.097 | 0.145 | 0.240 | 0.10 % |
+| Chase Random | 0.052 | 0.137 | 0.202 | 0.336 | 0.596 | 0.20 % |
+| Chase Rainbow | 0.041 | 0.104 | 0.153 | 0.251 | 0.451 | 0.15 % |
+| Chase Flash | 0.019 | 0.036 | 0.057 | 0.098 | 0.183 | 0.06 % |
+| Chase Flash Rnd | 0.027 | 0.059 | 0.097 | 0.168 | 0.304 | 0.10 % |
+| Rainbow Runner | 0.030 | 0.080 | 0.125 | 0.202 | 0.368 | 0.12 % |
+| Colorful | 0.024 | 0.052 | 0.085 | 0.152 | 0.284 | 0.09 % |
+| Traffic Light | 0.015 | 0.028 | 0.045 | 0.083 | 0.147 | 0.04 % |
+| Sweep Random | 0.058 | 0.123 | 0.214 | 0.388 | 0.718 | 0.21 % |
+| Chase 2 | 0.020 | 0.045 | 0.074 | 0.129 | 0.233 | 0.07 % |
+| Aurora | 0.131 | 0.323 | 0.552 | 1.005 | 1.900 | 0.55 % |
+| Color Clouds | 0.042 | 0.116 | 0.208 | 0.422 | 0.821 | 0.21 % |
+| Stream | 0.042 | 0.117 | 0.213 | 0.414 | 0.834 | 0.21 % |
+| Scanner | 0.056 | 0.127 | 0.201 | 0.326 | 0.586 | 0.20 % |
+| Rain | 0.027 | 0.135 | 0.382 | 1.044 | 2.452 | 0.38 % |
+| Pride 2015 | 0.034 | 0.083 | 0.149 | 0.273 | 0.525 | 0.15 % |
+| Colorwaves | 0.034 | 0.092 | 0.171 | 0.298 | 0.567 | 0.17 % |
+| Fireworks | 0.041 | 0.213 | 0.482 | 0.915 | 1.910 | 0.48 % |
+| Tetrix | 0.044 | 0.116 | 0.189 | 0.301 | 0.544 | 0.19 % |
+| Fire Flicker | 0.031 | 0.076 | 0.135 | 0.249 | 0.475 | 0.14 % |
+| Gradient | 0.023 | 0.054 | 0.087 | 0.152 | 0.284 | 0.09 % |
+| Loading | 0.016 | 0.067 | 0.102 | 0.166 | 0.299 | 0.10 % |
+| Fairy | 0.032 | 0.053 | 0.092 | 0.167 | 0.308 | 0.09 % |
+| Two Dots | 0.037 | 0.071 | 0.097 | 0.149 | 0.244 | 0.10 % |
+| Fairytwinkle | 0.031 | 0.082 | 0.146 | 0.268 | 0.529 | 0.15 % |
+| Running Dual | 0.026 | 0.065 | 0.113 | 0.198 | 0.375 | 0.11 % |
+| Chase 3 | 0.019 | 0.040 | 0.068 | 0.112 | 0.210 | 0.07 % |
+| Tri Wipe | 0.033 | 0.047 | 0.069 | 0.107 | 0.184 | 0.07 % |
+| Tri Fade | 0.031 | 0.072 | 0.125 | 0.227 | 0.430 | 0.12 % |
+| Lightning | 0.024 | 0.053 | 0.091 | 0.167 | 0.319 | 0.09 % |
+| ICU | 0.030 | 0.072 | 0.130 | 0.238 | 0.459 | 0.13 % |
+| Scanner Dual | 0.064 | 0.157 | 0.242 | 0.383 | 0.694 | 0.24 % |
+| Stream 2 | 0.064 | 0.204 | 0.387 | 0.752 | 1.445 | 0.39 % |
+| Oscillate | 0.028 | 0.071 | 0.100 | 0.160 | 0.274 | 0.10 % |
+| Juggle | 0.092 | 0.306 | 0.598 | 1.188 | 2.360 | **0.60 %** |
+| Palette | 0.027 | 0.063 | 0.108 | 0.196 | 0.350 | 0.11 % |
+| Bpm | 0.035 | 0.090 | 0.156 | 0.295 | 0.559 | 0.16 % |
+| Fill Noise | 0.034 | 0.109 | 0.158 | 0.302 | 0.570 | 0.16 % |
+| Noise 1 | 0.034 | 0.089 | 0.161 | 0.297 | 0.560 | 0.16 % |
+| Noise 2 | 0.035 | 0.092 | 0.169 | 0.309 | 0.589 | 0.17 % |
+| Twinklefox | 0.044 | 0.118 | 0.211 | 0.389 | 0.765 | 0.21 % |
+| Sparkle | 0.017 | 0.036 | 0.056 | 0.098 | 0.185 | 0.06 % |
+| Heartbeat | 0.030 | 0.075 | 0.123 | 0.231 | 0.433 | 0.12 % |
+| Color Clouds, busiest | 0.158 | 0.302 | 0.412 | 0.676 | 1.198 | 0.41 % |
 
 "Busiest" is during a crossfade, with the palette that is computed anew for every frame. Each number
-is the median of three runs. These differed by 4 % at the median, and by up to 42 % in a few cells,
-because the machine had other work too. On Python 3.13.17, Juggle was the most expensive as well,
-with 0.61 ms for 8 fixtures.
+is the median of three runs. These differed by 5 % at the median, but in a few cells by half, and in
+one by a factor of 2.8, because the machine had other work too. On Python 3.13.17, Juggle was the
+most expensive as well, with 0.64 ms for 8 fixtures.
 
 The cost grows with the length of the strip, except for Twinkle: there it grows with the square,
-because each pixel compares its random number with those of all others.
+because each pixel compares its random number with those of all others. In Rain, each pixel looks
+for drops on the nine pixels above it, so the cost grows faster until a strip has about ten.
 
 ### What Home Assistant adds
 
@@ -136,17 +158,22 @@ that simulate many particles, or a measured frame of more than about 2 ms for 8 
 - **Two times.** `t` is effect time. The engine has already applied the master speed and the
   effect's own speed slider, by adding up scaled ticks, so neither can make an animation jump (P2a).
   That slider is the first one, if its name in WLED speaks of a speed: "Effect speed" for most
-  effects, and "Repeat speed" for Dissolve. `strip_t` leaves it out. It is for motion that another
-  slider controls.
+  effects, "Repeat speed" for Dissolve and "Frequency" for Blink Rainbow. The "Shift" of Palette
+  counts while its option "Animate Shift" is on. `strip_t` leaves the slider out. It is for motion
+  that another slider controls.
 - **Speed law.** A slider value `v` means a factor of 2^((v − 128) / 64), so ¼ at 0, 1 at 128 and
   almost 4 at the top. WLED does not document its own law. Two public previews fit ours: Wipe Random
   at 192 runs 1.95 times as fast as Wipe at 127, and ours would be 2.02.
 - **Randomness by key.** `ctx.random(7, 3)` always gives the same number for a seed. Nothing depends
   on the order or number of calls (R4), so the same seed gives the same frames at any tick rate
   (R5).
+- **Idle controls.** WLED shows a few controls whose use nothing explains, and some effects show the
+  first colour only with a palette that is made of it. `@effect(…, idle=("color1",))` says so in one
+  place. The tests check that such a control changes nothing, and that every other one does. The
+  integration hides the colour picker while the first colour is idle.
 - **The price.** Effects that build on their previous frame, such as fire and the particle systems,
-  do not fit this model. They will need state that the engine keeps for them. None of the first 50
-  needs it, so it is not designed yet.
+  do not fit this model. They will need state that the engine keeps for them. None of the first 70
+  needs it, so it is not designed yet. Even the pile of Tetrix follows from the time.
 
 ## The first ten effects
 

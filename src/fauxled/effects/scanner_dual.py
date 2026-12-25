@@ -11,7 +11,7 @@ from fauxled.effect import Context, effect
 from fauxled.effects.scanner import dots
 
 
-@effect("FX_MODE_DUAL_LARSON_SCANNER")
+@effect("FX_MODE_DUAL_LARSON_SCANNER", idle=("check1",))
 def scanner_dual(ctx: Context) -> RGB:
     """Draw both dots in any case."""
     return dots(ctx, dual=True)

@@ -95,6 +95,29 @@ For the third batch, at the same commits:
   Colors, Sweep Random and Chase Flash Rnd.
 - No effect implementation.
 
+For the fourth batch, at the same commits:
+
+- WLED's documentation: the page about effects.
+- In WLED-Utils, the previews of the 20 new effects, on which we measured timing, direction, widths
+  and colours. They were recorded at speed 127, but at 192 for Tetrix, and at an intensity of 192
+  for Fire Flicker and ICU.
+- The previews in
+  [WLED-live-visualizations](https://github.com/photocromax/WLED-live-visualizations) (MIT licence)
+  at commit `f3a51a4ff619cfab0a16dbaf44bc94f714940e0f`, recorded in November 2019. WLED's old wiki
+  shows them. We measured on them what the newer previews leave open: colours without a palette,
+  because the newer ones have Party, and faint light, because those are three times as bright.
+- In WLED's old wiki, the page
+  [List of effects and palettes](https://github.com/wled/WLED/wiki/List-of-effects-and-palettes), as
+  of June 2021. For most of the effects of that time, it says in a few words what the intensity
+  does.
+- On GitHub, what people wrote about WLED's pull requests
+  [3683](https://github.com/wled/WLED/pull/3683), [4145](https://github.com/wled/WLED/pull/4145) and
+  [4263](https://github.com/wled/WLED/pull/4263), which changed Palette, and issue
+  [1147](https://github.com/wled/WLED/issues/1147), about the direction of Rain. We did not look at
+  the changes themselves.
+- The lines about these effects in WLED's changelog.
+- No effect implementation.
+
 ## Other sources
 
 - The conversion to and from Oklab uses the numbers published by its author,
@@ -117,14 +140,15 @@ compares it with a real WLED strip:
 
 - **Speed.** How a speed value becomes a pace. Ours is a law of our own, set to match the previews
   at speed 127 ([ADR 0001](adr/0001-engine-design-and-language.md#effects)).
-- **Wipe and Sweep.** What the intensity does. Here it softens the moving edge.
-- **Rainbow.** Which way "Size" works. Here a higher value gives more rainbows.
 - **Fireworks.** How many sparks a short strip gets. The preview shows only a handful in ten
   seconds, on 225 pixels. Ours has more per pixel, or a few bulbs would stay dark most of the time.
 - **Color Clouds.** With which settings its preview was recorded. Ours looks like it at speed 127,
   and is three times as slow at WLED's default of 24.
 - **The palette "Default".** The documentation says that it depends on the effect. We chose Rainbow
-  for Wipe Random, Rainbow and Rainbow Runner, and Party for Color Clouds.
+  for Wipe Random, Rainbow and Rainbow Runner, and Party for Color Clouds. The previews from 2019
+  show Party for Palette and Bpm, Ocean for Fill Noise, Beech for Colorwaves, and colours of the
+  rainbow for Blink Rainbow and Stream. For Noise 1 and Noise 2, no palette fits them well. There we
+  took the ones that WLED presets, Pastel and Yelblu.
 - **`palFunc`.** The Phase 1 brief calls the palette blending modes by this name. It does not occur
   in the reference. The documented setting is "Palette wrapping", and that is what is built.
 
@@ -133,14 +157,17 @@ And from Phase 3:
 - **The previews.** The script that recorded them does not set the intensity, so we took it to be
   WLED's 128. Its files say 60 ms for a frame that took 65 or 66 ms. The new effects allow for that.
   Rainbow, Rainbow Runner and Breathe do not, so they are about 9 % too fast.
-- **The intensity** of Heartbeat, Strobe Mega, Twinkle, Lightning, Dynamic, Sparkle Dark and
-  Sparkle+. Nothing says what it does. Here it is how long a beat glows, how many flashes follow
-  each other, how many pixels light up, how many flashes a strike has, how many pixels change at a
-  time, and how often pixels go dark.
+- **The intensity** of Heartbeat, Strobe Mega, Sparkle Dark and Sparkle+. WLED's old wiki has no use
+  for it in 2021, and nothing tells what it does now. Here it is how long a beat glows, how many
+  flashes follow each other, and how often pixels go dark.
+- **Dynamic.** How many pixels the intensity changes at a time. The old wiki says one below 128 and
+  all from there on, but in the preview about half of them change at 128. Here the number grows
+  evenly.
 - **Sliders with a name but no scale:** "Wave width", "Width", "Size", "# of dots", "Spread",
-  "Fade", "Fade time", "Trail", "Dissolve speed" and "Twinkle rate". The previews show one value.
-  Most of ours double every 64 steps, like the speed. "Gap size" is known at two points: 2 pixels by
-  the documentation, and 10 in the preview.
+  "Fade", "Fade time", "Trail", "Dissolve speed", "Twinkle rate", "Zone size", "Spawning rate",
+  "Hue", "# of flashers", and the intensity of Aurora, Fire Flicker and Fairytwinkle. The previews
+  show one value. Most of ours double every 64 steps, like the speed. "Gap size" is known at two
+  points: 2 pixels by the documentation, and 10 in the preview.
 - **Running and Saw.** Whether narrow waves follow each other faster. Here they do not.
 - **Running Dual.** Which way the waves "L" and "R" run. Here to the left, which is the start of the
   strip, and to the right.
@@ -152,8 +179,6 @@ And from Phase 3:
 - **Twinklefox.** What "Cool" does. Here a twinkle gets redder as it goes dark.
 - **Random Colors.** Whether "Fade time" is a part of the time between two colours or a time of its
   own. Here it is a part.
-- **Colorloop.** What "Saturation" does apart from 128, where the colours are full. Here lower
-  values make them paler, and higher ones change nothing.
 - **Scan.** What its third colour is for. Here it does nothing.
 - **Scan Dual.** Which colour the second block has without a palette. Its preview was recorded with
   one, and shows both blocks in it. Here it is the third colour.
@@ -172,8 +197,27 @@ And from Phase 3:
   nothing there.
 - **"Overlay"** in the three Sparkles, both Scans and Lightning. WLED shows the segment below. A
   strip here has none, so the background stays dark.
-- **Blink Rainbow, Colorful and Two Dots** are not built yet because of points like these;
-  [parity.md](parity.md#the-third-batch) says which.
+- **Controls that do nothing here**, because WLED shows them, but no preview shows what they change:
+  the three colours of Colorful, the palette of Two Dots, the intensity and the palette of
+  Oscillate, and the first colour of Blink Rainbow, Colorwaves, Bpm, Fill Noise, Noise 1 and
+  Noise 2, unless the palette is made of it. "Anamorphic" in Palette is about the shape of a matrix.
+- **Aurora.** Which colours it has with the palette "Default". Here the three that can be set.
+- **Stream.** Why its preview flickers every three seconds and goes on with other bands. Here they
+  just flow on.
+- **Rain.** How many drops there are. Its preview was recorded on a matrix. Here a pixel gets as
+  many as it gets sparks in Fireworks.
+- **Colorwaves.** Whether it really never shows the second half of a palette. The previews say so
+  for Party and Beech.
+- **Tetrix.** Whether 0 has a special meaning for speed and width. WLED presets both, and its
+  preview has other values. Also what "One color" does. Here all bricks of a pile have the same
+  colour.
+- **ICU.** How the intensity sets the distance between the eyes. It is known at two points: half of
+  the strip at 128 in the old preview, and 5 of 100 pixels at 192 in the new one.
+- **Oscillate.** How wide the areas are: a quarter of the strip in the old preview, and 11 of 100
+  pixels in the new one. Here a quarter, which a few bulbs can show.
+- **Palette.** How fast "Animate Rotation" turns. Here once in ten seconds at its middle value.
+- **Bpm.** Whether the speed is always the number of beats per minute. In the preview it is, at 127.
+  Ours fits at 64 and 128, but doubles every 64 steps like all speeds, so 192 gives 256 beats.
 - **Flow Stripe and PS Springy.** Their metadata and the documentation do not say the same;
   [parity.md](parity.md) has the details.
 

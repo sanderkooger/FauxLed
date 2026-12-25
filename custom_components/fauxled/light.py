@@ -112,7 +112,8 @@ class StripLight(LightEntity, RestoreEntity):
 
         spec = EFFECTS[look["effect"]]
         palette = PALETTE_NAMES[look["palette"]]
-        colorful = "color1" in controls(spec.meta) or palette.startswith("* Color")
+        shown = controls(spec.meta).keys() - spec.idle
+        colorful = "color1" in shown or palette.startswith("* Color")
         red, green, blue = look["color1"]
 
         self._attr_available = any(fixture.ready for fixture in runtime.fixtures)

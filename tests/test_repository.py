@@ -61,6 +61,7 @@ DOCUMENTS = {
         "Flow Stripe",
         "second batch",
         "third batch",
+        "fourth batch",
     ),
     "docs/architecture.md": (EFFECT_COUNT, "custom_components/fauxled", "monotonic", "R2"),
     "docs/guide.md": (EFFECT_COUNT, "Lights that work", "Calibrat", "recorder", "flash", "Remove"),
@@ -221,6 +222,16 @@ def test_the_guide_describes_every_service() -> None:
 
     for service in load_yaml("custom_components/fauxled/services.yaml"):
         assert f"`fauxled.{service}`" in guide, service
+
+
+@pytest.mark.parametrize(
+    "service", ["set_effect", "next_effect", "set_speed", "set_palette", "self_test"]
+)
+def test_a_service_that_can_make_a_strip_flash_says_so(service: str) -> None:
+    strings = ROOT / "custom_components/fauxled/strings.json"
+    services = json.loads(strings.read_text(encoding="utf-8"))["services"]
+
+    assert "flash" in services[service]["description"]
 
 
 @pytest.mark.parametrize("name", DOCUMENTS)

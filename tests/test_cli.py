@@ -70,7 +70,7 @@ def test_list_shows_the_strip_effects_and_marks_the_ones_that_work(
     assert sum(line.startswith("* ") for line in lines) == len(EFFECTS)
     assert sum(line.startswith("- ") for line in lines) == 28 + 11 + 1  # sound, particles, a copy
     assert any(line.startswith("* Blink ") and "Duty cycle" in line for line in lines)
-    assert any(line.startswith("  Aurora ") for line in lines)
+    assert any(line.startswith("  Lake ") for line in lines)
     assert any(line.startswith("- Gravimeter ") for line in lines)
     assert any(line.split() == ["11", "Rainbow"] for line in lines)
 
@@ -189,7 +189,7 @@ def test_only_the_seed_changes_a_picture(tmp_path: Path, suffix: str) -> None:
     ("options", "message"),
     [
         ("--effect Rainbwo --out a.png", 'did you mean "Rainbow"'),
-        ("--effect Aurora --out a.png", "Aurora is not implemented yet"),
+        ("--effect Lake --out a.png", "Lake is not implemented yet"),
         ("--effect Rainbow --out a.jpg", ".png or .gif"),
         ("--effect Rainbow --out nowhere/a.png", "nowhere"),
         ("--effect Rainbow --out a.png --fixtures 0", "from 1 to 256"),

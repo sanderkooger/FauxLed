@@ -27,7 +27,7 @@ def between(x: int, start: float, end: float) -> float:
     return max(min(x + 1, end) - max(x, start), 0.0)
 
 
-@effect("FX_MODE_SCAN")
+@effect("FX_MODE_SCAN", idle=("color3",))
 def scan(ctx: Context) -> RGB:
     """Let the block show the palette where it is."""
     background = BLACK if ctx.check2 else ctx.color2

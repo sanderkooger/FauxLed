@@ -1,9 +1,10 @@
 """Wipe: the palette replaces the second colour pixel by pixel, then the other way round.
 
-Both passes run from the start to the end. WLED does not document what the intensity does. Here it
-softens the moving edge: sharp at 0, one pixel wide at 128 and two at 255.
+Both passes run from the start to the end. The intensity is how soft the moving edge is: sharp at 0,
+one pixel wide at 128 and two at 255.
 
-Source: WLED's effect list, https://kno.wled.ge/features/effects/, and the timing of its preview
+Source: WLED's effect list, https://kno.wled.ge/features/effects/, the "List of effects and
+palettes" in WLED's old wiki, and the timing of the preview
 """
 
 from fauxled.color import RGB, crossfade

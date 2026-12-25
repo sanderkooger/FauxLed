@@ -1,10 +1,11 @@
 """Dynamic: every pixel has a random colour of the palette, and at each step some get another one.
 
-WLED does not document the intensity. Here it is how many pixels change at a step: one at 0, half of
-them at 128, as in WLED's preview, and all at 255. With "Smooth" they fade over instead of changing
-at once.
+The intensity is how many pixels change at a step: one at 0, half of them at 128, as in WLED's
+preview, and all at 255. WLED's old wiki has only two cases: one pixel below 128, and all of them
+from there on. With "Smooth" they fade over instead of changing at once.
 
-Source: WLED's effect list, https://kno.wled.ge/features/effects/, and the timing of its previews
+Source: WLED's effect list, https://kno.wled.ge/features/effects/, the "List of effects and
+palettes" in WLED's old wiki, and the timing of the previews
 """
 
 from math import floor

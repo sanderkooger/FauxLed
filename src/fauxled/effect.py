@@ -122,22 +122,27 @@ class EffectSpec:
     meta: Effect
     function: Callable[[Context], RGB]
     default_palette: int  # the ID of the palette that "Default" stands for
+    idle: frozenset[str] = frozenset()  # the controls that WLED shows but that change nothing here
 
     def pace(self, settings: Settings) -> float:
         """Return how fast effect time runs compared with strip time."""
-        return scale(settings.speed) if has_speed(self.meta) else 1.0
+        return scale(settings.speed) if has_speed(self.meta, settings) else 1.0
 
 
 _registry: dict[str, EffectSpec] = {}
 
 
 def effect[RenderT: Callable[[Context], RGB]](
-    code: str, *, default_palette: str = "* Color 1"
+    code: str, *, default_palette: str = "* Color 1", idle: tuple[str, ...] = ()
 ) -> Callable[[RenderT], RenderT]:
     """Register a function as the WLED effect with this ``FX_MODE_*`` code.
 
     ``default_palette`` is what WLED's palette "Default" means for the effect. WLED's documentation
     says it depends on the effect and is the primary colour for most.
+
+    ``idle`` names the controls that WLED shows for the effect but that change nothing here, because
+    nothing tells what they are for. The first colour is also idle if it only shows once the user
+    has chosen a palette that is made of it.
     """
     meta = next((entry for entry in load_effects() if entry.code == code), None)
     palette = next((entry for entry in load_palettes() if entry.name == default_palette), None)
@@ -147,9 +152,12 @@ def effect[RenderT: Callable[[Context], RGB]](
         raise ValueError(f"WLED has no palette {default_palette!r}")
     if code in _registry:
         raise ValueError(f"{code} is already registered")
+    for name in idle:
+        if name not in controls(meta):
+            raise ValueError(f"{meta.name} has no control {name!r}")
 
     def register(function: RenderT) -> RenderT:
-        _registry[code] = EffectSpec(meta, function, palette.index)
+        _registry[code] = EffectSpec(meta, function, palette.index, frozenset(idle))
         return function
 
     return register
@@ -252,10 +260,15 @@ def controls(entry: Effect) -> dict[str, str]:
     return {name: usual if label == "!" else label for (name, usual), label in shown if label}
 
 
-def has_speed(entry: Effect) -> bool:
+def has_speed(entry: Effect, settings: Settings) -> bool:
     """Return whether the effect's first slider is a speed.
 
-    That is "Effect speed" for most, and "Repeat speed" for Dissolve. Some effects use the slider
-    for something else, such as the "Gravity" of Bouncing Balls, or hide it.
+    That is "Effect speed" for most, "Repeat speed" for Dissolve and "Frequency" for Blink Rainbow.
+    Some effects use the slider for something else, such as the "Gravity" of Bouncing Balls, or hide
+    it. The "Shift" of Palette is a speed as long as its option "Animate Shift" is on.
     """
-    return "speed" in controls(entry).get("speed", "").lower()
+    shown = controls(entry)
+    label = shown.get("speed", "")
+    if shown.get("check1") == f"Animate {label}":
+        return settings.check1
+    return "speed" in label.lower() or label == "Frequency"

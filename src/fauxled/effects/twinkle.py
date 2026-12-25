@@ -1,9 +1,10 @@
 """Twinkle: random pixels light up one after another and stay lit, until it starts over.
 
-WLED does not document the intensity, and its preview ends before the effect starts over. Here the
-intensity is how many pixels light up: one at 0, half of the strip at 128 and all of them at 255.
+The intensity is how many pixels light up: one at 0, half of the strip at 128 and all of them at
+255. Then it starts over. WLED's preview ends too early to show when it does.
 
-Source: WLED's effect list, https://kno.wled.ge/features/effects/, and the timing of its preview
+Source: WLED's effect list, https://kno.wled.ge/features/effects/, the "List of effects and
+palettes" in WLED's old wiki, and the timing of the preview
 """
 
 from fauxled.color import RGB

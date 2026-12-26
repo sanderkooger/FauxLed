@@ -14,7 +14,8 @@ CONF_TRANSITION = "transition"
 CONF_FRAME_RATE = "frame_rate"  # in frames per second
 CONF_DELIVERY_MODE = "delivery_mode"
 
-MIN_FRAME_RATE, MAX_FRAME_RATE = 1, 10  # the highest is also the usual one (docs/adr/0008)
+MIN_FRAME_RATE, MAX_FRAME_RATE = 1, 60  # the slider's ends; 60 is for tests (docs/adr/0012)
+DEFAULT_FRAME_RATE = 10  # what a strip starts at (docs/adr/0008)
 
 # What a light has to do before it gets its next command (docs/adr/0011): to answer the last one,
 # or nothing, once Home Assistant has accepted that. The first is the usual one.

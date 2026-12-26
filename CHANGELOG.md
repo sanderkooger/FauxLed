@@ -22,6 +22,12 @@ break something that worked before, and this file says so.
 - `tools/bench_lights.py` can measure in either mode, with `--delivery-mode`.
   [Benchmarks.md](Benchmarks.md) says which one a row is about.
 
+### Changed
+
+- **The slider Frame rate goes up to 60 frames a second** (it went to ten), for tests. Ten is still
+  what a strip starts at and what the guide recommends; above ten, far more is asked of a light
+  than it usually answers, and the work grows with it. A frame is one command per light.
+
 ### Fixed
 
 - The self-test no longer takes a late report for an answer. If a light reports its state late, as

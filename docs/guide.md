@@ -384,8 +384,15 @@ names of the strip and its lights.
 ## Frame rate
 
 A strip shows ten frames a second, and its lights fade from one to the next. The slider **Frame
-rate** on the page of the strip lowers that, down to one. It works at once and without a jump, and
-stays as it is after a restart.
+rate** on the page of the strip sets how many frames a second it draws, from one up to sixty. A
+frame is one command to every light, so at sixty frames a second each light is sent sixty commands
+a second. The slider works at once and without a jump, and stays as it is after a restart.
+
+Ten is the usual setting, and the one the figures below are for. The part above ten is for tests:
+the bench sets the slider to its highest for its run. Few lights answer that fast. In Readback a
+light that answers slowly simply gets fewer frames, so asking for more costs nothing at the
+lights; the work of drawing grows with the frame rate, about six times as much at sixty as at ten,
+which has not been measured.
 
 Fewer frames mean less work. This is how much of one processor core eight lights took on
 [our computer](adr/0008-frame-rate-and-load.md#how-it-was-measured), with all of Home Assistant:
@@ -422,7 +429,7 @@ In both, a frame that comes in between is dropped, and never kept for later. In 
 has answered when Home Assistant's call returns. If that is at once, Home Assistant has only handed
 the command over. Then the light has answered when it reports a state, and gets a second for that.
 
-- **In Send only, nobody notices if a light falls behind.** It gets up to ten commands a second,
+- **In Send only, nobody notices if a light falls behind.** It gets up to a command per frame,
   whether it can carry them out or not. It may then do so much later, or lose some, and all numbers
   still look perfect. To find out, switch the strip off: a light that goes on changing has fallen
   behind. A lower [frame rate](#frame-rate) helps, and so does Readback.

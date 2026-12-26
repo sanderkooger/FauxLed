@@ -8,7 +8,8 @@ Date: 25 December 2026 · Status: accepted · Scope: Phase 4, the integration
    the work of Home Assistant included. The budget is less than 5 % (K5). So it is met, but with
    little to spare.
 2. **Every strip has a slider for its frame rate**, from 1 to 10. Half the frames cost half as much.
-   A change applies from the next frame on, makes nothing jump, and outlives a restart.
+   A change applies from the next frame on, makes nothing jump, and outlives a restart. *(The upper
+   end is 60 since [ADR 0012](0012-frame-rate-slider-up-to-sixty.md); the default stays ten.)*
 3. **The lights and their commands belong out of the recorder.** With both in it, a strip costs
    nearly twice as much, and the database grows by 2 GB a day. The guide says how to leave them out.
 

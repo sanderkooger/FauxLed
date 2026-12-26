@@ -117,6 +117,7 @@ A `.gif` plays in real time. A `.png` shows the whole run at once, as above.
 - [ADR 0009](docs/adr/0009-releases-from-commit-messages.md): how commit messages lead to a release
 - [ADR 0010](docs/adr/0010-colour-temperature.md): colour temperature, and why Solid comes first
 - [ADR 0011](docs/adr/0011-readback-or-send-only.md): waiting for the lights to answer, or not
+- [ADR 0012](docs/adr/0012-frame-rate-slider-up-to-sixty.md): the frame rate slider goes up to sixty
 - [tools/PARSE_NOTES.md](tools/PARSE_NOTES.md): how the lists of effects and palettes in
   [`data/`](src/fauxled/data) were derived from WLED
 

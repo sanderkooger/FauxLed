@@ -42,8 +42,8 @@ from .const import (
     CONF_DELIVERY_MODE,
     CONF_FIXTURES,
     CONF_FRAME_RATE,
+    DEFAULT_FRAME_RATE,
     DOMAIN,
-    MAX_FRAME_RATE,
     READBACK,
     SEND_ONLY,
 )
@@ -243,7 +243,7 @@ class Runtime:
     @property
     def frame_rate(self) -> int:
         """How many frames per second the user wants (K5)."""
-        rate: int = self._entry.options.get(CONF_FRAME_RATE, MAX_FRAME_RATE)
+        rate: int = self._entry.options.get(CONF_FRAME_RATE, DEFAULT_FRAME_RATE)
         return rate
 
     @callback

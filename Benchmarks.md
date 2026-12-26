@@ -33,8 +33,9 @@ framerate = commands that all bulbs answered ÷ seconds ÷ number of bulbs
   longer. FauxLed counts this itself, in its [self-test](docs/guide.md#self-test).
 - **Why Rainbow.** Every bulb needs another colour in every frame, so it gets its next command as
   soon as it is free. In a calmer effect a bulb gets fewer frames because it needs fewer.
-- **The most there can be** is 10 fps, since a strip draws ten frames a second. The script sets the
-  slider **Frame rate** to that for the test, and back afterwards.
+- **The most there can be** is 60 fps, the highest the slider Frame rate goes (see
+  [ADR 0012](docs/adr/0012-frame-rate-slider-up-to-sixty.md)). The script sets the slider to that for
+  the test, and back afterwards.
 
 It says how fast the bulbs take commands, not how smooth the light looks. A bulb that can fade does
 so from one frame to the next, so 2 fps are no steps. And an answer only says that a bulb has the
@@ -54,7 +55,7 @@ columns mean something else:
 | Latency | how long a bulb took to answer | how long Home Assistant took to accept a command |
 
 - **A row in Send only does not say how fast the bulbs are.** They may carry out a command later, or
-  never, and no number here shows that. So 10 fps in Send only are not better than 2 fps in
+  never, and no number here shows that. So 60 fps in Send only are not better than 2 fps in
   Readback.
 - **Two rows for the same bulbs say where the time goes.** If Send only has more frames, Home
   Assistant only hands the commands over, and Readback waits for what the bulbs report. If both are

@@ -119,11 +119,13 @@ async def test_a_run_measures_the_lights_and_leaves_them_as_they_were(
 
     (row,) = table()
     assert (row["Bulb type"], row["Connected by"], row["Bulbs"]) == ("Signify LCA001", "hue", "3")
-    # Ten frames a second for one light, and every fifth of them for the two others.
-    assert float(row["Framerate"].removesuffix(" fps")) == pytest.approx((10 + 2 + 2) / 3, abs=0.2)
-    assert float(row["Slowest bulb"].removesuffix(" fps")) == pytest.approx(2, abs=0.1)
+    # Sixty frames a second are asked for; each light answers as fast as it can: one in 50 ms,
+    # the others in 450 ms.
+    framerate = float(row["Framerate"].removesuffix(" fps"))
+    assert framerate == pytest.approx((20 + 20 / 9 + 20 / 9) / 3, abs=0.2)
+    assert float(row["Slowest bulb"].removesuffix(" fps")) == pytest.approx(20 / 9, abs=0.15)
     assert (row["Latency"], row["Effect"], row["Duration"]) == ("450 ms", "Rainbow", "60 s")
-    assert float(row["Tick rate"].removesuffix(" fps")) == pytest.approx(10, abs=0.2)
+    assert float(row["Tick rate"].removesuffix(" fps")) == pytest.approx(60, abs=0.5)
     assert row["Delivery mode"] == "Readback"
     assert row["Home Assistant"] == hass.config.as_dict()["version"]
 
@@ -167,8 +169,8 @@ async def test_both_delivery_modes_can_be_compared(
 
     readback, send_only = table()
     assert (readback["Delivery mode"], send_only["Delivery mode"]) == ("Readback", "Send only")
-    assert float(readback["Framerate"].removesuffix(" fps")) == pytest.approx(2, abs=0.1)
-    assert float(send_only["Framerate"].removesuffix(" fps")) == pytest.approx(10, abs=0.1)
+    assert float(readback["Framerate"].removesuffix(" fps")) == pytest.approx(2.1, abs=0.15)
+    assert float(send_only["Framerate"].removesuffix(" fps")) == pytest.approx(60, abs=0.5)
     assert (readback["Latency"], send_only["Latency"]) == ("450 ms", "0 ms")
     # Nobody waited for the light, so nothing says that it has answered.
     assert re.search(r"\d+ sent, \d+ answered,", printed[READBACK])

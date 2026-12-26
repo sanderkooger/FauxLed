@@ -155,6 +155,13 @@ DOCUMENTS = {
         "fall behind",
         "Left open",
     ),
+    "docs/adr/0012-frame-rate-slider-up-to-sixty.md": (
+        "Frame rate",
+        "60",
+        "commands a second",
+        "ADR 0008",
+        "been measured",
+    ),
     "tools/PARSE_NOTES.md": ("219", "Flow Stripe", "Undetermined"),
 }
 

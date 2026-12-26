@@ -1,6 +1,6 @@
 # Architecture
 
-How FauxLed is built. The reasons and the measurements are in eleven decision records:
+How FauxLed is built. The reasons and the measurements are in twelve decision records:
 [ADR 0001](adr/0001-engine-design-and-language.md) about the engine,
 [ADR 0002](adr/0002-shipping-the-core.md) about packaging,
 [ADR 0003](adr/0003-driving-real-lights.md) about driving lights,
@@ -11,7 +11,9 @@ How FauxLed is built. The reasons and the measurements are in eleven decision re
 [ADR 0008](adr/0008-frame-rate-and-load.md) about the frame rate and what a strip costs,
 [ADR 0009](adr/0009-releases-from-commit-messages.md) about releases,
 [ADR 0010](adr/0010-colour-temperature.md) about colour temperature and the order of the effects,
-and [ADR 0011](adr/0011-readback-or-send-only.md) about waiting for the lights, or not.
+and [ADR 0011](adr/0011-readback-or-send-only.md) about waiting for the lights, or not,
+and [ADR 0012](adr/0012-frame-rate-slider-up-to-sixty.md) about the frame rate slider going up to
+sixty.
 Codes such as R2 refer to [requirements.md](requirements.md), the specification.
 
 ## Two packages, one direction

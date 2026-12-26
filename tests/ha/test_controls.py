@@ -50,7 +50,7 @@ async def test_the_controls_belong_to_the_strip(hass: HomeAssistant) -> None:
         (SPEED, (0, 255, 1)),
         (INTENSITY, (0, 255, 1)),
         (MASTER_SPEED, (0.1, 5, 0.1)),
-        (FRAME_RATE, (1, 10, 1)),
+        (FRAME_RATE, (1, 60, 1)),
     ],
 )
 async def test_a_slider_has_the_scale_of_its_control(

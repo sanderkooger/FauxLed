@@ -125,7 +125,9 @@ In all other cases, ten is right.
 - **No commands on a straight line.** While a colour changes evenly, one command with a long
   transition could take the place of many. That would save the most, above all in calm effects. But
   a light would then be on its own for seconds, and what it does when a new command comes in the
-  middle of a transition is up to its maker. That needs real bulbs to try (Q4).
+  middle of a transition is up to its maker. That needs real bulbs to try (Q4). *Added on 26
+  December 2026:* [native effects](0013-fades-next-to-frames.md) consist of such lines. WLED's still
+  get every frame.
 
 ## How it was measured
 

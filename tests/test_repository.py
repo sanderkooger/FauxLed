@@ -40,6 +40,7 @@ DOCUMENTS = {
         *GATES,
         "build_manifest.py",
         "tests/test_golden.py",
+        "tests/test_golden_traces.py",
         "tools/bench_frame.py",
         "tools/bench_lights.py",
         "tools/bench_load.py",
@@ -48,6 +49,7 @@ DOCUMENTS = {
         "tests/ha",
         "Adding an effect",
         "An effect with particles",
+        "Adding a native effect",
         "Adding a service or an entity",
         "Definition of done",
         "source-available",
@@ -99,6 +101,7 @@ DOCUMENTS = {
         "read in Phase 2",
         "read in Phase 3",
         "read in Phase 4",
+        "FauxLed's own effects",
         "Undetermined",
     ),
     "docs/parity.md": (
@@ -123,6 +126,10 @@ DOCUMENTS = {
         "Frame rate",
         "Delivery mode",
         "nobody notices if a light falls behind",
+        "Native effects",
+        "Seconds per spot",
+        "Fades on time",
+        "only been tried on simulated lights",
         "recorder",
         "flash",
         "tools/bench_lights.py",
@@ -162,6 +169,15 @@ DOCUMENTS = {
         "ADR 0008",
         "been measured",
     ),
+    "docs/adr/0013-fades-next-to-frames.md": ("K5", "S4", "unavailable", "Left open"),
+    "docs/adr/0014-knots-and-seconds-per-spot.md": ("P2a", "five commands a second", "Left open"),
+    "docs/adr/0015-when-a-light-gets-its-next-fade.md": (
+        "This amends S6",
+        "one busy time ahead",
+        "0.2 seconds longer",
+        "Left open",
+    ),
+    "docs/adr/0016-which-way-a-colour-takes.md": ("S3", "S4", "Oklab", "xy", "Left open"),
     "tools/PARSE_NOTES.md": ("219", "Flow Stripe", "Undetermined"),
 }
 
@@ -212,6 +228,14 @@ def test_an_effect_has_no_way_to_do_more_than_compute() -> None:
     allowed = re.compile(r"math|collections\.abc|fauxled\.(color|effect|effects\.\w+|particles)")
 
     for path in (PACKAGE / "effects").glob("[!_]*.py"):
+        assert all(allowed.fullmatch(name) for name in imports(path)), path
+        assert not re.search(r"\b(open|print|input|global)\b[ (]", path.read_text("utf-8")), path
+
+
+def test_a_native_effect_can_only_compute_either() -> None:
+    allowed = re.compile(r"math|collections\.abc|fauxled\.(color|native)")
+
+    for path in (PACKAGE / "natives").glob("[!_]*.py"):
         assert all(allowed.fullmatch(name) for name in imports(path)), path
         assert not re.search(r"\b(open|print|input|global)\b[ (]", path.read_text("utf-8")), path
 

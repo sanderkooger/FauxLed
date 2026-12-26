@@ -154,6 +154,29 @@ async def test_a_strip_that_is_on_goes_on(hass: HomeAssistant, clock: FakeTime, 
     assert len(light.calls) == 10
 
 
+async def test_a_strip_with_a_native_effect_is_measured_and_goes_on_too(
+    hass: HomeAssistant, clock: FakeTime, run: Run
+) -> None:
+    entry = await add_bulbs(hass, FakeLight("a", clock, latency=0.05))
+    await control(hass, RATE, 4)
+    await control(hass, MODE, SEND_ONLY)
+    await call(hass, "light.turn_on", effect="Runner", brightness=77)
+    await clock.passes(2)
+    # Nobody can change these two now, and an action for them would do nothing and not say so.
+    assert [hass.states.get(name).state for name in (RATE, MODE)] == ["unavailable"] * 2
+
+    assert await run("--effects", "Blink") == 0
+
+    (row,) = table()
+    assert float(row["Tick rate"].removesuffix(" fps")) == pytest.approx(60, abs=0.5)
+    assert (row["Delivery mode"], row["Latency"]) == ("Readback", "50 ms")
+    strip = hass.states.get("light.shelf")
+    assert (strip.state, strip.attributes["effect"]) == ("on", "Runner")
+    assert strip.attributes["brightness"] == 77
+    runtime = entry.runtime_data
+    assert (runtime.frame_rate, runtime.delivery_mode) == (4, SEND_ONLY)
+
+
 async def test_both_delivery_modes_can_be_compared(
     hass: HomeAssistant, clock: FakeTime, run: Run, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -192,17 +215,17 @@ async def test_readback_is_measured_unless_something_else_is_asked_for(
     assert hass.states.get(MODE).state == SEND_ONLY
 
 
-@pytest.mark.parametrize("on", [True, False])
+@pytest.mark.parametrize("effect", ["Colorloop", "Runner", None])
 async def test_the_mode_is_as_it_was_after_an_error_too(
     hass: HomeAssistant,
     clock: FakeTime,
     run: Run,
     monkeypatch: pytest.MonkeyPatch,
-    on: bool,
+    effect: str | None,
 ) -> None:
-    await add_bulbs(hass, FakeLight("a", clock))
-    if on:
-        await call(hass, "light.turn_on", effect="Colorloop")
+    entry = await add_bulbs(hass, FakeLight("a", clock))
+    if effect is not None:
+        await call(hass, "light.turn_on", effect=effect)
     modes, tests = [], []
 
     def interrupted(*_arguments: Any) -> None:
@@ -219,8 +242,9 @@ async def test_the_mode_is_as_it_was_after_an_error_too(
     (test,) = tests
     assert "stopped before it was finished" in str(test.exception(timeout=0))
     assert modes == [SEND_ONLY]
-    assert hass.states.get(MODE).state == READBACK
-    assert hass.states.get("light.shelf").state == ("on" if on else "off")
+    assert entry.runtime_data.delivery_mode == READBACK
+    strip = hass.states.get("light.shelf")
+    assert (strip.state, strip.attributes["effect"]) == ("on" if effect else "off", effect)
     assert table() == []
 
 

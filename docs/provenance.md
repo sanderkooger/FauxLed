@@ -241,6 +241,14 @@ For the 11 particle systems, at the same commits:
   consists of and for the scales of the custom sliders, and the page about presets.
 - No effect implementation, and nothing else of WLED's code.
 
+## FauxLed's own effects
+
+The native effects, Spread, Runner and Handover, do not come from WLED: neither their names nor
+their controls, and not what they look like or how they work. For them, nothing of WLED was read. A
+test compares their names with those of WLED's 219 effects, and none is the same. They use WLED's
+palettes, which are listed [above](#what-was-taken). [ADR 0013](adr/0013-fades-next-to-frames.md)
+says why they exist.
+
 ## Other sources
 
 - The conversion to and from Oklab uses the numbers published by its author,

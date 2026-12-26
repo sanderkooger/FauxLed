@@ -17,6 +17,8 @@ from fauxled.cli import main
 from fauxled.effects import EFFECTS
 from fauxled.engine import Strip
 from fauxled.manifest import load_effects
+from fauxled.native import Motion
+from fauxled.natives import NATIVES
 
 type Pixels = list[tuple[int, int, int]]
 
@@ -118,6 +120,27 @@ def test_list_as_json_has_the_whole_manifest(capsys: pytest.CaptureFixture[str])
     }
 
 
+def test_the_native_effects_are_listed_by_themselves(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["list"]) == 0
+    title, *lines = capsys.readouterr().out.split("\n\n")[2].splitlines()
+
+    assert title == "Native effects, made of fades instead of frames"
+    assert [line.split()[0] for line in lines] == ["Handover", "Runner", "Spread"]
+    assert "seconds_per_spot, direction" in lines[1]
+
+    assert main(["list", "--json"]) == 0
+    listed = json.loads(capsys.readouterr().out)["native"]
+    assert [effect["code"] for effect in listed] == [*NATIVES]
+    assert listed[2] == {
+        "code": "FAUXLED_SPREAD",
+        "name": "Spread",
+        "controls": {"palette": "What lies along the strip"},
+        "directions": [],
+        "channels": ["brightness", "color"],
+        "least_lamps": 1,
+    }
+
+
 def test_the_reader_of_a_list_may_stop_early() -> None:
     reader, writer = os.pipe()
     os.close(reader)
@@ -192,6 +215,17 @@ def test_the_options_reach_the_engine(tmp_path: Path) -> None:
         assert pixels(image) == flat(film(strip, 20, 50))
 
 
+def test_a_native_effect_can_be_drawn_too(tmp_path: Path) -> None:
+    strip = Strip([str(i) for i in range(5)])
+    strip.select("FAUXLED_RUNNER")
+    strip.motion = Motion(0.5, "backward")
+
+    options = "--seconds 3 --scale 1 --seconds-per-spot 0.5 --direction backward"
+    out = preview(tmp_path / "a.png", *options.split(), effect="runner")
+    with Image.open(out) as image:
+        assert pixels(image) == flat(film(strip, 30, 100))
+
+
 @pytest.mark.parametrize("suffix", [".png", ".gif"])
 def test_only_the_seed_changes_a_picture(tmp_path: Path, suffix: str) -> None:
     one, same, other = (
@@ -213,6 +247,8 @@ def test_only_the_seed_changes_a_picture(tmp_path: Path, suffix: str) -> None:
         ("--effect Rainbow --out a.png --fps 51", "from 1 to 50"),
         ("--effect Rainbow --out a.png --palette 73", "from 0 to 72"),
         ("--effect Rainbow --out a.png --speed 9", "from 0.1 to 5"),
+        ("--effect Runner --out a.png --seconds-per-spot 0", "from 0.1 to 60"),
+        ("--effect Runner --out a.png --direction up", "back_and_forth"),
         ("--effect Rainbow --out a.png --seconds nan", "from 0.1 to 600"),
     ],
 )

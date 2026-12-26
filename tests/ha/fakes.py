@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 
 from custom_components.fauxled.adapters import COLOR_MODES
-from fauxled.effects import EFFECTS
+from fauxled.catalogue import CATALOGUE
 from harness import MockConfigEntry
 
 # What a light is told, and the colour mode that it is in from then on.
@@ -22,7 +22,7 @@ MODES = {f"{mode}_color": mode for mode in COLOR_MODES}
 MODES["color_temp_kelvin"] = ColorMode.COLOR_TEMP
 
 # Seconds in which a self-test ends: it plays each effect for two, and then waits for slow lights.
-SELF_TEST = 3 * len(EFFECTS)
+SELF_TEST = 3 * len(CATALOGUE)
 
 
 class FakeTime:

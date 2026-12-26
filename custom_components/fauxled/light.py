@@ -20,9 +20,9 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoredExtraData, RestoreEntity
 
+from fauxled.catalogue import CATALOGUE
 from fauxled.color import RGB, ColorTemperature, rgb_to_temperature, temperature_to_rgb
-from fauxled.effect import SOLID, controls, from_json, plain_white
-from fauxled.effects import EFFECTS
+from fauxled.effect import SOLID, from_json, plain_white
 from fauxled.engine import Strip
 from fauxled.playlist import Entry, Playlist
 
@@ -107,11 +107,9 @@ class StripLight(LightEntity, RestoreEntity):
             self._attr_min_color_temp_kelvin = min(c.min_kelvin for c in whites)
             self._attr_max_color_temp_kelvin = max(c.max_kelvin for c in whites)
 
-        spec = EFFECTS[look["effect"]]
+        spec = CATALOGUE[look["effect"]]
         palette = PALETTE_NAMES[look["palette"]]
-        shown = {
-            name: label for name, label in controls(spec.meta).items() if name not in spec.idle
-        }
+        shown = dict(spec.controls)
         first: RGB | ColorTemperature = from_json(look["color1"])
         if isinstance(first, ColorTemperature):
             color, kelvin = temperature_to_rgb(first).color, first.kelvin
@@ -133,7 +131,7 @@ class StripLight(LightEntity, RestoreEntity):
         self._attr_brightness = runtime.brightness
         self._attr_rgb_color = color
         self._attr_color_temp_kelvin = self._in_range(kelvin) if whites else None
-        self._attr_effect = spec.meta.name
+        self._attr_effect = spec.name
         self._attr_extra_state_attributes = {
             "speed": look["speed"],
             "master_speed": look["master_speed"],
@@ -142,10 +140,11 @@ class StripLight(LightEntity, RestoreEntity):
             "colors": [list(color), look["color2"], look["color3"]],
             **{name: look[name] for name in ("custom1", "custom2", "custom3")},
             **{name: look[name] for name in ("check1", "check2", "check3")},
+            **{name: look[name] for name in ("seconds_per_spot", "direction")},
             "controls": shown,
             "playlist": playlist and list(map(_as_asked_for, playlist["entries"])),
             "playlist_entry": playlist and playlist["entry"] % len(playlist["entries"]) + 1,
-            "delivery_mode": runtime.delivery_mode,
+            "delivery_mode": runtime.delivery_mode_now,
             "palette_list": PALETTE_NAMES,
         }
 
@@ -238,7 +237,7 @@ class StripLight(LightEntity, RestoreEntity):
         self, duration: timedelta, effects: Iterable[str] | None = None
     ) -> dict[str, Any]:
         """Play every effect, or only some, for a while and return how the lights coped (H8)."""
-        codes = EFFECTS if effects is None else dict.fromkeys(map(_effect_code, effects))
+        codes = CATALOGUE if effects is None else dict.fromkeys(map(_effect_code, effects))
         return await self._runtime.async_self_test(codes, duration.total_seconds())
 
     async def _set(self, names: Sequence[str], given: Mapping[str, Any]) -> None:
@@ -282,7 +281,7 @@ def _step(step: Literal[1, -1]) -> Callable[[Strip], None]:
         if strip.playlist is not None:
             strip.skip(step)
             return
-        place = EFFECT_NAMES.index(EFFECTS[strip.effect].meta.name)
+        place = EFFECT_NAMES.index(CATALOGUE[strip.effect].name)
         strip.select(EFFECT_CODES[EFFECT_NAMES[(place + step) % len(EFFECT_NAMES)]])
 
     return go
@@ -310,14 +309,14 @@ def _playlist_entry(asked_for: Mapping[str, Any]) -> Entry:
 def _as_asked_for(saved: Mapping[str, Any]) -> dict[str, Any]:
     """Return an entry of a playlist the way the user wrote it, from the state of the strip."""
     controls = dict(saved)
-    effect, ms = EFFECTS[controls.pop("effect")].meta.name, controls.pop("ms")
+    effect, ms = CATALOGUE[controls.pop("effect")].name, controls.pop("ms")
     if "palette" in controls:
         controls["palette"] = PALETTE_NAMES[controls["palette"]]
     return {"effect": effect, "duration": ms / 1000, **controls}
 
 
 def _effect_code(name: str) -> str:
-    """Return WLED's code for an effect, whatever the case of its name."""
+    """Return the code of an effect, whatever the case of its name."""
     for known, code in EFFECT_CODES.items():
         if known.casefold() == name.casefold():
             return code

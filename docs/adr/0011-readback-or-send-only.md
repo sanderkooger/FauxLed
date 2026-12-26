@@ -14,6 +14,10 @@ Date: 25 December 2026 · Status: accepted · Scope: Phase 4, the integration an
 5. **Nothing is called an answer that nobody waited for.** There are two counters: what Home
    Assistant `accepted`, and what the light `answered`.
 
+*Added on 26 December 2026:* native effects always wait, because the answer of a light tells them
+when to go on. While one is on, the list is unavailable
+([ADR 0013](0013-fades-next-to-frames.md)).
+
 Codes such as S6 refer to [requirements.md](../requirements.md).
 
 ## The question

@@ -1,16 +1,20 @@
-"""The frame loop of a strip.
+"""The loop of a strip.
 
 The event loop only keeps time and sends commands. All computing, which is the engine and the
 adapters, happens in one worker thread for each strip (K7). Everything here belongs to the event
 loop, except the methods that say so.
+
+WLED's effects get a frame at every tick. A native effect has no ticks: the loop sleeps until a
+light needs a fade, has answered or was given something else to show (ADR 0013).
 """
 
 import logging
-from asyncio import Task, gather, sleep, wait
+from asyncio import Event as Signal
+from asyncio import Task, create_task, gather, sleep, wait
 from collections import deque
-from collections.abc import Callable, Collection, Coroutine, Mapping
+from collections.abc import Callable, Collection, Coroutine, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from math import inf
 from time import monotonic
 from typing import Any
@@ -33,10 +37,13 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.helpers.start import async_at_started
 
-from fauxled.effects import EFFECTS
-from fauxled.engine import Strip, Target
+from fauxled.catalogue import CATALOGUE
+from fauxled.engine import Plan, Strip, Target
+from fauxled.native import Motion
+from fauxled.natives import NATIVES
+from fauxled.planner import Lamp
 
-from .adapters import Calibration
+from .adapters import Adapter, Calibration, Command
 from .const import (
     CONF_CALIBRATION,
     CONF_DELIVERY_MODE,
@@ -54,6 +61,8 @@ _LOGGER = logging.getLogger(__name__)
 
 type FauxLedConfigEntry = ConfigEntry[Runtime]
 
+_MOTION = {field.name for field in fields(Motion)}
+
 
 @dataclass(frozen=True, slots=True)
 class _Fade:
@@ -68,6 +77,10 @@ class _Fade:
         """Return the level at a moment."""
         passed = (now - self.begins) / self.seconds if self.seconds else 1
         return self.start + (self.end - self.start) * min(max(passed, 0), 1)
+
+    def left(self, now: float) -> float:
+        """Return how many seconds it is still on its way."""
+        return max(self.begins + self.seconds - now, 0)
 
 
 class Runtime:
@@ -84,6 +97,7 @@ class Runtime:
         ids: list[str] = entry.options[CONF_FIXTURES]
         calibration: dict[str, Any] = entry.options.get(CONF_CALIBRATION, {})
         send_only = self.delivery_mode == SEND_ONLY
+        self._news = Signal()  # that a native effect waits for
         self.fixtures = [
             Fixture(
                 hass,
@@ -91,6 +105,7 @@ class Runtime:
                 entity_id,
                 Calibration(**calibration.get(entity_id, {})),
                 send_only=send_only,
+                news=self._news.set,
             )
             for entity_id in ids
         ]
@@ -103,8 +118,14 @@ class Runtime:
         self._testing = False
         self._listeners: list[Callable[[], None]] = []
         self._level = _Fade(0, 0, 0, 0)
-        self._drawn_level = 0.0
         self._ticks: deque[float] = deque(maxlen=50)
+        self.plan: Plan | None = None  # of the native effect that is being played
+        self._on_time: deque[bool] = deque(maxlen=100)  # whether each of its last fades was
+
+        # These belong to the worker: the level that it knows of, and until when time has passed.
+        self._drawn_level = 0.0
+        self._known_level = self._level
+        self._played_until = 0.0
 
     @callback
     def async_start(self) -> None:
@@ -116,6 +137,7 @@ class Runtime:
         @callback
         def changed(event: Event[EventStateChangedData]) -> None:
             if by_id[event.data["entity_id"]].observe(event.data["new_state"]):
+                self._news.set()
                 self.async_tell()
 
         @callback
@@ -169,6 +191,7 @@ class Runtime:
                 seconds = SOFT if fade is None else fade
                 self._level = _Fade(self._level.at(now), brightness / 255, now, seconds)
                 self.brightness = brightness
+                self._news.set()
             return
         self.on = True
         self.brightness = brightness or self.brightness
@@ -193,13 +216,19 @@ class Runtime:
         seconds = 0 if not self.on else SOFT if fade is None else fade
         known = (fixture.capabilities for fixture in self.fixtures)
         apart = any(light is not None and light.white_apart for light in known)
-        self.look = await self._in_worker(self._changed, change, seconds * 1000, apart)
+        playing = self.on and self._work is not None and not self._testing
+        now = monotonic() if playing else None
+        self.look = await self._in_worker(self._changed, change, seconds * 1000, apart, now)
+        self._news.set()
 
-    async def async_set(self, *, master_speed: float | None = None, **settings: Any) -> None:
-        """Change controls of the strip; their names are those of ``Settings``."""
+    async def async_set(self, *, master_speed: float | None = None, **controls: Any) -> None:
+        """Change controls of the strip; their names are those of ``Settings`` and ``Motion``."""
+        motion = {name: value for name, value in controls.items() if name in _MOTION}
+        settings = {name: value for name, value in controls.items() if name not in _MOTION}
 
         def change(strip: Strip) -> None:
             strip.settings = replace(strip.settings, **settings)
+            strip.motion = replace(strip.motion, **motion)
             if master_speed is not None:
                 strip.master_speed = master_speed
 
@@ -209,7 +238,7 @@ class Runtime:
     def _animate_from_here(self, transition: float) -> None:
         for fixture in self.fixtures:
             fixture.join(transition)
-        self._do(self._animate(self._strip))
+        self._do(self._animate(self._strip, native=self.look["native"] is not None))
 
     async def _switch_off(self, transition: float) -> None:
         async def all_lights() -> None:
@@ -224,6 +253,7 @@ class Runtime:
         if self._work is not None:
             self._work.cancel()
         self._ticks.clear()
+        self.plan = None
         self._work = self._entry.async_create_background_task(
             self._hass, self._guarded(work), f"{self._entry.title}: animation"
         )
@@ -235,10 +265,16 @@ class Runtime:
         except Exception:
             _LOGGER.exception("The strip %s stopped because of an error", self._entry.title)
             self._ticks.clear()
+            self.plan = None
             self.on = False
             self.async_tell()
 
-    # --- frames -----------------------------------------------------------------------------------
+    # --- pace -------------------------------------------------------------------------------------
+
+    @property
+    def fading(self) -> bool:
+        """Whether a native effect is on. It has no frames, and always waits for its lights."""
+        return self.on and self.look["native"] is not None
 
     @property
     def frame_rate(self) -> int:
@@ -259,9 +295,14 @@ class Runtime:
 
     @property
     def delivery_mode(self) -> str:
-        """Whether a light is waited for before it gets its next command (S6)."""
+        """Whether the user wants a light to answer before it gets its next command (S6)."""
         mode: str = self._entry.options.get(CONF_DELIVERY_MODE, READBACK)
         return mode
+
+    @property
+    def delivery_mode_now(self) -> str:
+        """The mode that is in use. A native effect cannot do without the answers."""
+        return READBACK if self.fading else self.delivery_mode
 
     @callback
     def async_set_delivery_mode(self, mode: str) -> None:
@@ -275,9 +316,12 @@ class Runtime:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="test_running")
         options = {**self._entry.options, CONF_DELIVERY_MODE: mode}
         self._hass.config_entries.async_update_entry(self._entry, options=options)
-        for fixture in self.fixtures:
-            fixture.change_mode(send_only=mode == SEND_ONLY)
+        self._use_mode(native=self.fading)
         self.async_tell()
+
+    def _use_mode(self, *, native: bool) -> None:
+        for fixture in self.fixtures:
+            fixture.change_mode(send_only=self.delivery_mode == SEND_ONLY and not native)
 
     @property
     def _tick(self) -> float:
@@ -291,25 +335,99 @@ class Runtime:
             return 0
         return (len(self._ticks) - 1) / (self._ticks[-1] - self._ticks[0])
 
-    async def _animate(self, strip: Strip, seconds: float = inf) -> None:
-        """Send a frame at every tick of a monotonic clock (S2)."""
-        begin = due = last = monotonic()
+    @property
+    def fades_on_time(self) -> float | None:
+        """The part of the last 100 fades that began on time, 0-1; None if there were none."""
+        return sum(self._on_time) / len(self._on_time) if self._on_time else None
+
+    # --- playing ----------------------------------------------------------------------------------
+
+    async def _animate(self, strip: Strip, native: bool, seconds: float = inf) -> None:
+        """Play what a strip shows, frames or fades, for so many seconds."""
+        begin = monotonic()
+        await self._in_worker(self._start_clock, begin)
+        self._use_mode(native=native)
+        while not await (self._fades if native else self._frames)(strip, begin, seconds):
+            native = not native  # because of a playlist, or of what the user has chosen
+            self._use_mode(native=native)
+            for fixture in self.fixtures:
+                if not native:
+                    fixture.join(self._tick)  # nobody knows how far its last fade has come
+
+    async def _frames(self, strip: Strip, begin: float, seconds: float) -> bool:
+        """Send a frame at every tick of a monotonic clock (S2).
+
+        Return true when the time is up, and false if there is something to play that has fades.
+        """
+        due = last = monotonic()
         while last - begin < seconds:
             now, tick = monotonic(), self._tick
             self._ticks.append(now)
             orders = [fixture.order(tick) for fixture in self.fixtures]
-            outcomes, look = await self._in_worker(
-                self._draw, strip, (now - last) * 1000, self._level.at(now), orders
-            )
+            drawn = await self._in_worker(self._draw, strip, now, self._level, orders)
+            if drawn is None:
+                return False
+            outcomes, look = drawn
             for fixture, order, outcome in zip(self.fixtures, orders, outcomes, strict=True):
                 fixture.take(order, outcome)
-            if strip is self._strip:
-                before, self.look = self.look, look
-                if _entry_on(before) != _entry_on(look):
-                    self.async_tell()
+            self._note(strip, look)
             last = now
             due = max(due + tick, monotonic())  # a late frame is not made up for
             await sleep(due - monotonic())
+        return True
+
+    async def _fades(self, strip: Strip, begin: float, seconds: float) -> bool:
+        """Send each light its next fade when a knot is due, and as soon as it has answered.
+
+        Return true when the time is up, and false if there is something to play that has frames.
+        """
+        self._ticks.clear()
+        end = begin + seconds
+        while (now := monotonic()) < end:
+            self._news.clear()
+            lamps = [fixture.lamp() for fixture in self.fixtures]
+            adapters = [fixture.adapter for fixture in self.fixtures]
+            times = [latency for fixture in self.fixtures for latency in fixture.latencies]
+            planned = await self._in_worker(
+                self._planned, strip, now, self._level, lamps, adapters, times
+            )
+            if planned is None:
+                self.plan = None
+                return False
+            before, (self.plan, commands, look) = self.plan, planned
+            for fixture, fade, command in zip(
+                self.fixtures, self.plan.fades, commands, strict=True
+            ):
+                if fade is not None:
+                    self._on_time.append(fixture.begin(fade, command))
+            self._note(strip, look)
+            if before is None or before.course != self.plan.course:
+                self.async_tell()  # it goes at another pace now, or its lights need longer fades
+            looks = (fixture.next_look for fixture in self.fixtures)
+            await self._until(min(now + self.plan.wake, end, *looks))
+        return True
+
+    async def _until(self, moment: float) -> None:
+        """Wait for a moment, but no longer than until there is news."""
+
+        async def ring() -> None:
+            await sleep(moment - monotonic())
+            self._news.set()
+
+        alarm = create_task(ring()) if moment < inf else None
+        try:
+            await self._news.wait()
+        finally:
+            if alarm is not None:
+                alarm.cancel()
+
+    @callback
+    def _note(self, strip: Strip, look: dict[str, Any]) -> None:
+        """Remember what the strip shows now, unless it is only one for a test."""
+        if strip is self._strip:
+            before, self.look = self.look, look
+            if _entry_on(before) != _entry_on(look):
+                self.async_tell()
 
     # --- self-test (H8) ---------------------------------------------------------------------------
 
@@ -349,8 +467,8 @@ class Runtime:
             await self._in_worker(strip.select, code)
             for fixture in self.fixtures:
                 fixture.join(self._tick)
-            with test.effect(EFFECTS[code].meta.name):
-                await self._animate(strip, seconds)
+            with test.effect(CATALOGUE[code].name):
+                await self._animate(strip, code in NATIVES, seconds)
                 await gather(*(fixture.finish() for fixture in self.fixtures))
 
     # --- in the worker thread ---------------------------------------------------------------------
@@ -358,26 +476,83 @@ class Runtime:
     async def _in_worker[*Ts, T](self, function: Callable[[*Ts], T], *args: *Ts) -> T:
         return await self._hass.loop.run_in_executor(self._worker, function, *args)
 
+    def _start_clock(self, now: float) -> None:
+        """Let time begin for what is played from now on; runs in the worker."""
+        self._played_until = now
+
+    def _elapsed_ms(self, now: float) -> float:
+        """Return how much time has passed since this was asked last; runs in the worker."""
+        elapsed, self._played_until = now - self._played_until, now
+        return max(elapsed, 0) * 1000
+
     def _changed(
-        self, change: Callable[[Strip], None], fade_ms: float, white_apart: bool = False
+        self,
+        change: Callable[[Strip], None],
+        fade_ms: float,
+        white_apart: bool = False,
+        now: float | None = None,
     ) -> dict[str, Any]:
-        """Change the strip; runs in the worker."""
-        self._strip.crossfade_ms, self._strip.white_apart = fade_ms, white_apart
-        change(self._strip)
-        return self._strip.snapshot()
+        """Change the strip; runs in the worker. While it is played, ``now`` is the time."""
+        strip = self._strip
+        strip.crossfade_ms, strip.white_apart = fade_ms, white_apart
+        if now is not None and strip.native:
+            # It was asked last when a light needed something. That can be a while ago, and what
+            # has passed since belongs to the old look.
+            strip.let_pass(self._elapsed_ms(now))
+        change(strip)
+        return strip.snapshot()
+
+    def _planned(
+        self,
+        strip: Strip,
+        now: float,
+        level: _Fade,
+        lamps: Sequence[Lamp | None],
+        adapters: Sequence[Adapter | None],
+        times: Collection[float],
+    ) -> tuple[Plan, list[Command | None], dict[str, Any]] | None:
+        """Decide which fades the lights need now; runs in the worker.
+
+        Return None if the strip shows something that has frames.
+        """
+        if strip.native:
+            strip.let_pass(self._elapsed_ms(now))
+        if not strip.native:
+            return None
+        if level is not self._known_level:
+            self._known_level = level
+            strip.aim_again(level.left(now))
+        plan = strip.plan(lamps, lambda ahead: level.at(now + ahead), times=times)
+        commands: list[Command | None] = []
+        for fade, adapter in zip(plan.fades, adapters, strict=True):
+            command = None
+            if fade is not None and adapter is not None:
+                if fade.anew:
+                    adapter.forget()
+                command = adapter.command(fade.target, fade.level, fade.transition)
+            commands.append(command)
+        return plan, commands, strip.snapshot()
 
     def _draw(
-        self, strip: Strip, elapsed_ms: float, level: float, orders: list[Order | None]
-    ) -> tuple[list[Outcome], dict[str, Any]]:
-        """Draw a frame and decide what each fixture has to be told; runs in the worker."""
+        self, strip: Strip, now: float, fade: _Fade, orders: list[Order | None]
+    ) -> tuple[list[Outcome], dict[str, Any]] | None:
+        """Draw a frame and decide what each fixture has to be told; runs in the worker.
+
+        Return None if the strip shows something that has fades.
+        """
+        if strip.native:
+            return None
         for entity_id, order in zip(strip.fixtures, orders, strict=True):
             if order is not None and (order.join or order.again):
                 strip.resend(entity_id)
                 if order.join:
                     order.adapter.forget()
-        frame = strip.advance(elapsed_ms)
+        frame = strip.advance(self._elapsed_ms(now))
+        if strip.native:
+            return None  # a playlist has gone on to it
+        level = fade.at(now)
         new_level = level != self._drawn_level
-        self._drawn_level = level
+        self._drawn_level, self._known_level = level, fade
 
         def outcome(target: Target, order: Order | None) -> Outcome:
             if order is None:

@@ -13,12 +13,13 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 
 from fakes import FakeLight, FakeTime, add_lights, add_strip, call
+from fauxled.catalogue import CATALOGUE
 from fauxled.color import RGB
 from fauxled.effect import Settings, defaults, render
 from fauxled.effects import EFFECTS
 from harness import async_capture_events, mock_restore_cache_with_extra_data
 
-NAMES = {spec.meta.name for spec in EFFECTS.values()}
+NAMES = {spec.name for spec in CATALOGUE.values()}
 
 
 def shelf(hass: HomeAssistant) -> State:
@@ -55,13 +56,11 @@ async def test_the_effects_are_those_that_are_built(hass: HomeAssistant) -> None
     )
 
 
-async def test_the_list_of_effects_begins_with_solid(hass: HomeAssistant) -> None:
+async def test_the_list_begins_with_solid_and_the_native_effects(hass: HomeAssistant) -> None:
     await add_strip(hass, FakeLight("a"))
 
-    first, *others = attribute(hass, "effect_list")
-
-    assert first == "Solid"
-    assert others == sorted(NAMES - {"Solid"})
+    first = ["Solid", "Handover", "Runner", "Spread"]
+    assert attribute(hass, "effect_list") == [*first, *sorted(NAMES - set(first))]
 
 
 @pytest.mark.parametrize(

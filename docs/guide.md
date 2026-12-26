@@ -33,7 +33,7 @@ Choose **Configure** at the strip, in **Settings → Devices & services → Faux
 | Option | Default | Meaning |
 |---|---|---|
 | Brightness | 100 % | How bright this light gets compared with the rest of the strip |
-| Fade between frames | on | Turn it off if the light flickers or lags behind. It then jumps from frame to frame. |
+| Fade between frames | on | Turn it off if the light flickers or lags behind. It then jumps from frame to frame, and in a [native effect](#native-effects) from colour to colour. |
 
 The [frame rate](#frame-rate) and the [delivery mode](#delivery-mode) are on the page of the strip.
 
@@ -51,8 +51,8 @@ can do:
 | Several kinds | yes | if one light has it | if one light has it |
 
 - **Brightness** is the level of the whole strip. Effects never change it.
-- **Effect:** the list begins with **Solid**, which is plain light in one colour. The others follow
-  by name.
+- **Effect:** the list begins with **Solid**, which is plain light in one colour. Then come the
+  three [native effects](#native-effects), and then the others by name.
 - **Colour** is the first colour of the effect. It matters if the effect uses its first colour and
   the palette does not replace it, as in Solid or Breathe with the palette `Default`.
 - **Colour temperature** is [plain white light](#white-light).
@@ -64,7 +64,7 @@ change one of them by hand, it stays that way until the strip has something new 
 
 | Attribute | Meaning |
 |---|---|
-| `effect`, `effect_list` | The effect, and those to choose from: Solid, and then the others by name |
+| `effect`, `effect_list` | The effect, and those to choose from: Solid, the [native effects](#native-effects), and then the others by name |
 | `color_temp_kelvin` | The temperature of [white light](#white-light), and nothing while the strip shows colours |
 | `speed` | The speed slider of the effect, 0–255 |
 | `master_speed` | How fast time runs for the strip, 0.1–5 |
@@ -73,9 +73,10 @@ change one of them by hand, it stays that way until the strip has something new 
 | `colors` | The three colours of WLED. The first is that of the light. |
 | `custom1`, `custom2`, `custom3` | The custom sliders, 0–255, but 0–31 for the third |
 | `check1`, `check2`, `check3` | The checkboxes, `true` or `false` |
+| `seconds_per_spot`, `direction` | How fast and where a [native effect](#native-effects) runs |
 | `controls` | [The controls that the effect has](#the-controls-of-an-effect), and what WLED calls them |
 | `playlist`, `playlist_entry` | [The playlist](#playlists) that plays, and the number of the entry that is on |
-| `delivery_mode` | Whether the strip waits until its lights have answered: [`readback` or `send_only`](#delivery-mode) |
+| `delivery_mode` | Whether the strip waits until its lights have answered: [`readback` or `send_only`](#delivery-mode). While a native effect is on, it is always `readback`. |
 
 ### White light
 
@@ -127,6 +128,8 @@ entity:
 | Effect intensity | `intensity` |
 | Master speed | `master_speed` |
 | Palette | `palette` |
+| Seconds per spot | `seconds_per_spot`, for [native effects](#native-effects) only |
+| Direction | `direction`, for native effects only |
 
 All others have a service. The page of the strip also has the [frame rate](#frame-rate) and the
 [delivery mode](#delivery-mode).
@@ -134,6 +137,113 @@ All others have a service. The page of the strip also has the [frame rate](#fram
 An effect may bring its own settings when it is chosen, as in WLED. So set its controls after it. A
 control that WLED shows but that does nothing here is not in the list.
 [provenance.md](provenance.md#undetermined) says which and why.
+
+## Native effects
+
+WLED's effects are made of frames: ten times a second, there is a new colour for every light. A
+smart bulb often needs half a second to answer, so it misses most of them. **A native effect is made
+of fades instead.** FauxLed tells a light a colour and how long to take, and the light does the rest
+by itself. So it can move smoothly, and only gets its next command seconds later. There are three,
+and they are FauxLed's own, not WLED's:
+
+| Effect | What you see | Its controls |
+|---|---|---|
+| **Handover** | One light is handed on along the strip. While the next one comes up, the one before goes down. | the first colour for the light, the second for the ground, palette, seconds per spot, direction |
+| **Runner** | A wave of colours runs along the strip. When a colour reaches a light, the one before it goes on to the next colour. | palette, seconds per spot, direction |
+| **Spread** | The palette lies along the strip, and stands still. | palette |
+
+With the palette `Default`, Runner and Spread show a rainbow, and Handover the first colour. With
+any other palette, every pass of Handover has another one of eight colours from it.
+
+They are in the list of effects, right after Solid, and can be used like all others. **So far, they
+have only been tried on simulated lights.** How smoothly a bulb fades, and which colours it shows on
+the way, is up to its maker.
+
+A calm wave from the middle to both ends, for a script or an automation:
+
+```yaml
+- action: light.turn_on
+  target:
+    entity_id: light.shelf
+  data:
+    effect: Runner
+    brightness_pct: 60
+- action: fauxled.set_palette
+  target:
+    entity_id: light.shelf
+  data:
+    palette: Sunset
+- action: number.set_value
+  target:
+    entity_id: number.shelf_seconds_per_spot
+  data:
+    value: 10
+- action: select.select_option
+  target:
+    entity_id: select.shelf_direction
+  data:
+    option: center_out
+```
+
+### Seconds per spot
+
+The number **Seconds per spot**, on the page of the strip, is how long a colour takes from one light
+to the next. It goes from 0.1 to 60, and starts at 4: along five lights, a wave then takes 20
+seconds. Change it whenever you like. Everything stays where it is, and goes on at the new pace.
+WLED's speed slider does nothing here, but the master speed counts.
+
+A light needs time to answer before its next command, and a network of bulbs cannot carry any number
+of them. So a fade lasts at least one and a half times as long as your lights take to answer, and a
+strip sends five commands a second at most, besides those for a change. If your pace is too fast for
+that,
+
+- **Runner shows fewer colours.** The wave still runs as fast as you want, but every fade lasts over
+  several spots. On more than 20 lights, that is so at four seconds already.
+- **Handover gets slower.** It never takes less than 0.4 seconds per spot, and from the centre or
+  from the ends not less than 0.8.
+
+### Direction
+
+| Direction | In actions | Where the effect runs |
+|---|---|---|
+| Forward | `forward` | From the first light to the last. It starts with this one. |
+| Backward | `backward` | From the last light to the first |
+| From the center outward | `center_out` | From the middle to both ends |
+| From the ends inward | `edges_in` | From both ends to the middle |
+| Back and forth | `back_and_forth` | To one end and back again |
+
+### Do the lights keep up?
+
+The sensor **Fades on time** says how many of the last hundred fades began when they should, or no
+more than a tenth of a second later. It also has these attributes:
+
+| Attribute | Meaning |
+|---|---|
+| `seconds_per_spot` | How long a colour really takes from one light to the next. That is your number divided by the master speed, or more if that is too fast. |
+| `spots_per_fade` | How many spots a fade lasts. With 1, every light shows every colour. |
+| `knots_skipped` | How many changes of colour the lights have missed, because they were busy for longer than a fade |
+
+A light that takes longer than usual to answer skips what it has missed, and is back in step with
+its next fade. The others do not wait for it. If the sensor stays below 100 %, a higher number of
+seconds per spot gives the lights more time.
+
+### What else is different
+
+- **A new colour, palette or direction takes a few seconds.** All lights set out for it at once, and
+  are there with the next step of the effect, whatever transition was asked for. Only Spread has no
+  steps, and takes the transition. The brightness and switching off do not wait for a step either.
+- **The [frame rate](#frame-rate), the [delivery mode](#delivery-mode) and the sensor "Tick rate"
+  are unavailable** while a native effect is on. It has no frames, and always waits until a light
+  has answered. An action that sets one of them does nothing then. Afterwards, they are as they
+  were.
+- **The dark lights of Handover glow a little.** One that is told to go dark would switch off, so
+  they go down to their lowest brightness. The second colour gives the ground a colour of its own.
+- **A light that cannot fade jumps** from one colour to the next. So does one for which you have
+  turned off [**Fade between frames**](#options).
+- **With the palette `* Random Cycle`**, every wave of Runner and every pass of Handover has new
+  colours. Spread keeps those that it began with.
+- **The speed, the intensity and the other controls of WLED do nothing.** What an effect uses is in
+  the attribute [`controls`](#the-controls-of-an-effect).
 
 ## Services
 
@@ -319,6 +429,7 @@ actions:
 | `effect` | | The name of the effect |
 | `duration` | 10 | From a second to a day: seconds, `"hh:mm:ss"`, or hours, minutes and seconds |
 | `palette`, `speed`, `intensity`, `color1` to `color3`, `custom1` to `custom3`, `check1` to `check3` | as usual for the effect | As in the services |
+| `seconds_per_spot`, `direction` | 4 and `forward` | The pace and the direction of a [native effect](#native-effects) |
 
 - After the last round, the strip stays on the last entry.
 - `fauxled.next_effect` and `fauxled.previous_effect` go through the entries.
@@ -368,14 +479,15 @@ diagnostics. In the delivery mode Send only, nobody waits for the lights, and so
 
 ## Sensors and diagnostics
 
-Each strip has five diagnostic sensors, which are updated every 30 seconds:
+Each strip has six diagnostic sensors, which are updated every 30 seconds:
 
 | Sensor | Meaning |
 |---|---|
 | Frames sent | Commands to all lights together |
 | Frames skipped | Not sent because nothing had changed |
 | Frames dropped | Not sent because the light was still busy. Normal for a slow light. |
-| Tick rate | Frames a second that there really were. While the strip is on, it should be the [frame rate](#frame-rate). |
+| Tick rate | Frames a second that there really were. While the strip is on, it should be the [frame rate](#frame-rate). A native effect has none. |
+| Fades on time | How well the lights keep up with a [native effect](#do-the-lights-keep-up). It is unavailable while none is on. |
 | Highest latency | The longest that a light took to answer lately. Its attribute `lights` has the usual latency of each light. In Send only, it is [something else](#what-the-numbers-mean), and the attribute `delivery_mode` says so. |
 
 **Download diagnostics**, in the menu of the strip, gives a file for bug reports. It leaves out the
@@ -386,7 +498,8 @@ names of the strip and its lights.
 A strip shows ten frames a second, and its lights fade from one to the next. The slider **Frame
 rate** on the page of the strip sets how many frames a second it draws, from one up to sixty. A
 frame is one command to every light, so at sixty frames a second each light is sent sixty commands
-a second. The slider works at once and without a jump, and stays as it is after a restart.
+a second. The slider works at once and without a jump, and stays as it is after a restart. It is
+unavailable while a [native effect](#native-effects) is on, because that has no frames.
 
 Ten is the usual setting, and the one the figures below are for. The part above ten is for tests:
 the bench sets the slider to its highest for its run. Few lights answer that fast. In Readback a
@@ -441,6 +554,8 @@ the command over. Then the light has answered when it reports a state, and gets 
   restart. The lights fade to where the effect is by then. Back in Readback, that begins up to a
   second later, so that late reports do not count as answers to new commands. During a self-test, it
   cannot be changed.
+- **[Native effects](#native-effects) always use Readback**, whatever is chosen here. While one is
+  on, the list is unavailable.
 
 ### What the numbers mean
 
@@ -486,7 +601,8 @@ accepts in a second:
 While an effect runs, Home Assistant stores every change of every light, and every command to it as
 well. In [our measurement](adr/0008-frame-rate-and-load.md#what-it-costs), eight lights filled the
 database with 2.3 GB a day and nearly doubled the load on the processor. Home Assistant keeps ten
-days of that. So exclude both in `configuration.yaml`, and restart Home Assistant:
+days of that. A [native effect](#native-effects) causes far less, because it sends fewer commands.
+So exclude both in `configuration.yaml`, and restart Home Assistant:
 
 ```yaml
 recorder:
@@ -555,15 +671,20 @@ A [frame rate](#frame-rate) of five or less helps against all of them. A light c
 only once in a frame, so none flashes more than three times a second then, whatever the effect and
 its speed. A playlist cannot flash by itself, since each of its entries lasts at least a second.
 
+The [native effects](#native-effects) do not come near the limit. Whatever their settings are, no
+light flashes more than twice a second.
+
 FauxLed warns, but does not stop you. In the self-test, no effect passes the limit.
 
 ## Limitations
 
 - 135 of WLED's 165 strip effects are built. [The list of all effects](parity.md) has the others.
+- The [native effects](#native-effects) have not been tried on real bulbs yet.
 - A scene brings back the effect, the brightness and the first colour, or the colour temperature.
-  Add the entities for speeds, intensity and palette to it, and it brings these back too. If the
-  effect has a speed or a palette of its own, that one may win until you choose the scene again. The
-  other controls and playlists cannot be in a scene. A script can set everything.
+  Add the entities for speeds, intensity, palette, seconds per spot and direction to it, and it
+  brings these back too. If the effect has a speed or a palette of its own, that one may win until
+  you choose the scene again. The other controls and playlists cannot be in a scene. A script can
+  set everything.
 - Two strips with a light in common both send to it. Switch one off first.
 - Lights of the Z-Wave.Me integration ignore a brightness that comes with a colour, so dark parts of
   an effect are too bright on them.
@@ -575,7 +696,8 @@ FauxLed warns, but does not stop you. In the self-test, no effect passes the lim
 | "The FauxLed core is missing" in the log | The source code was installed instead of `fauxled.zip`. [Install the zip.](../README.md#install) |
 | A light flickers or lags behind | Turn off **Fade between frames** for it. |
 | A light goes on changing after the strip was switched off | It has fallen behind in the [delivery mode](#delivery-mode) Send only. Choose Readback, or a lower frame rate. |
-| A light moves in steps | It answers slowly. The sensor "Highest latency" shows how slowly. |
+| A light moves in steps | It answers slowly. The sensor "Highest latency" shows how slowly. [Native effects](#native-effects) are made for such lights. |
+| Frame rate and Delivery mode are unavailable | A [native effect](#native-effects) is on, and has no use for them. |
 | All lights move in steps, or Home Assistant is slow while a strip is on | The server has too much to do. [Keep the lights out of the history](#keep-the-lights-out-of-the-history), and then lower the [frame rate](#frame-rate). |
 | One light is brighter than the others | Lower its brightness under **Calibrate a light**. |
 | "… cannot show all colours …" in the log | It is a white light, and shows what it can. Or you chose a [temperature](#white-light) that only other lights of the strip can show. |
@@ -619,8 +741,9 @@ What it does, one after the other:
    All of them take about six minutes, at two seconds each. Some [flash](#flashing).
 4. **It shows Rainbow for a minute** and counts the frames that the lights answer.
 5. **It puts the lights back** as they were before the restart, and tells you if one of them does
-   not look the same. The strip gets its own frame rate and delivery mode back. All that also happens
-   after an error and after Ctrl+C.
+   not look the same. The strip gets its own frame rate and delivery mode back. If a
+   [native effect](#native-effects) was on, the strip goes off for a moment for that. All of this
+   also happens after an error and after Ctrl+C.
 6. **It writes a row into Benchmarks.md**, or replaces the one for the same lights and the same
    delivery mode.
 

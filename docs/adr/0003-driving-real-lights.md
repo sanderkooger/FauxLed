@@ -73,6 +73,10 @@ it can show, so FauxLed cannot tell either.
 - **Joining in** takes 0.75 seconds, WLED's default for a transition. The light is told everything,
   since nobody knows what it shows (S1).
 
+*Added on 26 December 2026:* all this is about frames.
+[Native effects](0013-fades-next-to-frames.md) give a light fades that last for seconds, and
+[ADR 0015](0015-when-a-light-gets-its-next-fade.md) says when.
+
 ## Threads and time
 
 A `Strip` belongs to one worker thread (K7). For each frame, the event loop notes which lights are

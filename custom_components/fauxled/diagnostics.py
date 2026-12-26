@@ -14,7 +14,7 @@ from homeassistant.helpers import entity_registry as er
 import fauxled
 
 from .fixture import Fixture
-from .runtime import FauxLedConfigEntry
+from .runtime import FauxLedConfigEntry, Runtime
 from .self_test import milliseconds
 
 
@@ -31,8 +31,23 @@ async def async_get_config_entry_diagnostics(
         "delivery_mode": runtime.delivery_mode,
         "frame_rate": runtime.frame_rate,
         "tick_rate": round(runtime.tick_rate, 2),
+        "native": _native(runtime),
         "lights": [_light(hass, fixture) for fixture in runtime.fixtures],
         "self_test": None if runtime.report is None else _without_names(runtime.report),
+    }
+
+
+def _native(runtime: Runtime) -> dict[str, Any] | None:
+    """Return how a native effect is played, if one is on."""
+    if runtime.plan is None:
+        return None
+    course = runtime.plan.course
+    return {
+        "seconds_per_spot": course.seconds_per_spot,
+        "spots_per_fade": course.spots,
+        "knots": course.knots,
+        "commands_per_second": round(course.load, 2),
+        "fades_on_time": runtime.fades_on_time,
     }
 
 
@@ -50,6 +65,9 @@ def _light(hass: HomeAssistant, fixture: Fixture) -> dict[str, Any]:
         "skipped": fixture.skipped,
         "dropped": fixture.dropped,
         "failed": fixture.failed,
+        "fades": fixture.fades,
+        "late_fades": fixture.late_fades,
+        "knots_skipped": fixture.knots_skipped,
         "latency_ms": milliseconds(fixture.latency),
         "max_latency_ms": milliseconds(max(fixture.latencies, default=None)),
         "all_colors_shown": not fixture.clipped,

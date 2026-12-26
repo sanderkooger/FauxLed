@@ -10,15 +10,17 @@ from dataclasses import dataclass, field, fields
 from itertools import accumulate
 from typing import Any, Self
 
-from fauxled.effect import Settings, defaults, from_json, to_json
-from fauxled.effects import find
+from fauxled.catalogue import find
+from fauxled.effect import Settings, from_json, to_json
+from fauxled.native import Motion
 
 MAX_ENTRIES = 100
 # The shortest time keeps a playlist from flashing by itself, whatever is in it. The longest is a
 # day: what depends on the calendar is a job for an automation.
 MIN_MS, MAX_MS = 1000, 86_400_000
 
-_CONTROLS = frozenset(control.name for control in fields(Settings))
+_MOTION = frozenset(control.name for control in fields(Motion))
+_CONTROLS = _MOTION | {control.name for control in fields(Settings)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,10 +30,11 @@ class Entry:
     Raises ``ValueError`` for an effect, a time or a control that does not exist.
     """
 
-    effect: str  # its FX_MODE_* code
+    effect: str  # its code
     ms: int = 10_000  # of real time, whatever the master speed; the default is WLED's
     changes: Mapping[str, Any] = field(default_factory=dict)  # controls that are not as usual
-    settings: Settings = field(init=False)  # all controls
+    settings: Settings = field(init=False)  # all of WLED's controls
+    motion: Motion = field(init=False)  # and all that native effects have besides
 
     def __post_init__(self) -> None:
         """Check every value and work out the look.
@@ -43,8 +46,11 @@ class Entry:
             raise ValueError(f"an entry lasts a whole number of ms, from {MIN_MS} to {MAX_MS}")
         if unknown := self.changes.keys() - _CONTROLS:
             raise ValueError(f"an entry of a playlist has no control called {min(unknown)}")
-        usual = defaults(find(self.effect).meta)
-        object.__setattr__(self, "settings", Settings(**{**usual, **self.changes}))
+        motion = {name: value for name, value in self.changes.items() if name in _MOTION}
+        others = {name: value for name, value in self.changes.items() if name not in _MOTION}
+        settings = Settings(**{**find(self.effect).presets, **others})
+        object.__setattr__(self, "settings", settings)
+        object.__setattr__(self, "motion", Motion(**motion))
 
 
 @dataclass(frozen=True, slots=True)

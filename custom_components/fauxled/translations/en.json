@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "New strip",
-        "description": "A strip shows WLED effects on lights you already have. Each light is one pixel.",
+        "description": "A strip shows effects on lights you already have. Each light is one pixel.",
         "data": {
           "name": "Name",
           "fixtures": "Lights"
@@ -110,6 +110,19 @@
           "check3": {
             "name": "Checkbox 3"
           },
+          "seconds_per_spot": {
+            "name": "Seconds per spot"
+          },
+          "direction": {
+            "name": "Direction",
+            "state": {
+              "forward": "Forward",
+              "backward": "Backward",
+              "center_out": "From the center outward",
+              "edges_in": "From the ends inward",
+              "back_and_forth": "Back and forth"
+            }
+          },
           "controls": {
             "name": "Controls of this effect"
           },
@@ -142,6 +155,9 @@
       "master_speed": {
         "name": "Master speed"
       },
+      "seconds_per_spot": {
+        "name": "Seconds per spot"
+      },
       "frame_rate": {
         "name": "Frame rate"
       }
@@ -152,6 +168,16 @@
         "state": {
           "readback": "Readback",
           "send_only": "Send only"
+        }
+      },
+      "direction": {
+        "name": "Direction",
+        "state": {
+          "forward": "Forward",
+          "backward": "Backward",
+          "center_out": "From the center outward",
+          "edges_in": "From the ends inward",
+          "back_and_forth": "Back and forth"
         }
       },
       "palette": {
@@ -170,6 +196,20 @@
       },
       "tick_rate": {
         "name": "Tick rate"
+      },
+      "fades_on_time": {
+        "name": "Fades on time",
+        "state_attributes": {
+          "seconds_per_spot": {
+            "name": "Actual seconds per spot"
+          },
+          "spots_per_fade": {
+            "name": "Spots per fade"
+          },
+          "knots_skipped": {
+            "name": "Knots skipped"
+          }
+        }
       },
       "max_latency": {
         "name": "Highest latency",
@@ -246,7 +286,24 @@
         "check3": {
           "name": "Checkbox 3",
           "description": "Whether option 3 of the effect is on."
+        },
+        "seconds_per_spot": {
+          "name": "Seconds per spot",
+          "description": "How long a color of a native effect takes from one light to the next, from 0.1 to 60. The default is 4."
+        },
+        "direction": {
+          "name": "Direction",
+          "description": "Where a native effect runs. The default is forward."
         }
+      }
+    },
+    "direction": {
+      "options": {
+        "forward": "Forward",
+        "backward": "Backward",
+        "center_out": "From the center outward",
+        "edges_in": "From the ends inward",
+        "back_and_forth": "Back and forth"
       }
     }
   },

@@ -9,11 +9,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from fakes import SELF_TEST, FakeLight, FakeTime, add_strip, call, control, settle
+from fauxled.catalogue import CATALOGUE
 from fauxled.effect import controls
 from fauxled.effects import EFFECTS
 
 # In the order of the list that the light offers.
-NAMES = ["Solid", *sorted({spec.meta.name for spec in EFFECTS.values()} - {"Solid"})]
+NAMES = [spec.name for spec in CATALOGUE.values()]
 
 
 def attribute(hass: HomeAssistant, name: str) -> Any:
@@ -479,7 +480,7 @@ async def test_only_one_self_test_runs_at_a_time(hass: HomeAssistant, clock: Fak
 
 async def test_unloading_ends_the_self_test(hass: HomeAssistant, clock: FakeTime) -> None:
     entry = await add_strip(hass, FakeLight("a", clock))
-    testing = asyncio.ensure_future(entry.runtime_data.async_self_test(EFFECTS, 2))
+    testing = asyncio.ensure_future(entry.runtime_data.async_self_test(CATALOGUE, 2))
     await clock.passes(5)
 
     assert await hass.config_entries.async_unload(entry.entry_id)

@@ -28,6 +28,8 @@ from fauxled.effect import Memory, Settings, controls, defaults, recall, render,
 from fauxled.effects import EFFECTS
 from fauxled.engine import Strip
 from fauxled.manifest import load_palettes
+from fauxled.native import DIRECTIONS, Course, Motion, NativeSpec, shortest_fade
+from fauxled.natives import NATIVES
 from fauxled.particles import STEP_MS, Particle
 
 BY_NAME = {spec.meta.name: spec for spec in EFFECTS.values()}
@@ -404,6 +406,24 @@ def test_as_many_lights_as_possible_do_not_flash_too_often_at_other_lengths(
     look = {"length": length, "intensity": 255, "palette": PALETTES["* Color 1"], "color1": WHITE}
 
     assert most_flashes(film(name, 30, step=50, **look)) <= 3
+
+
+@pytest.mark.parametrize("spec", NATIVES.values(), ids=lambda spec: spec.name)
+def test_no_setting_makes_a_native_effect_flash_too_often(spec: NativeSpec) -> None:
+    # As fast as it goes, on lights that answer at once.
+    looks = [("forward", 5, palette) for palette in PALETTES.values()]
+    looks += product(DIRECTIONS, [1, 2, 12], [PALETTES["* Color 1"], PALETTES["Rainbow Bands"]])
+
+    for direction, length, palette in looks:
+        look = Settings(palette=palette, color1=WHITE)
+        motion, shortest = Motion(0.1, direction), shortest_fade([0.01] * 10)
+        on = Course(spec, look, motion, length=length, speed=5, shortest=shortest)
+        phases = [tick * 0.05 / on.seconds_per_spot for tick in range(100)]
+        frames = [
+            tuple(spec.edge(on, lamp, phase).at(phase) for lamp in range(length))
+            for phase in phases
+        ]
+        assert most_flashes(frames) <= 2
 
 
 def most_flashes(frames: list[Frame]) -> int:

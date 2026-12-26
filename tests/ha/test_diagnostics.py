@@ -14,14 +14,15 @@ from homeassistant.util import dt as dt_util
 from fakes import SELF_TEST, FakeLight, FakeTime, add_strip, call, settle
 from harness import async_fire_time_changed, get_diagnostics_for_config_entry
 
-SENSORS = {"frames_sent", "frames_skipped", "frames_dropped", "tick_rate", "highest_latency"}
+FRAMES = {"frames_sent", "frames_skipped", "frames_dropped", "tick_rate", "highest_latency"}
+SENSORS = {*FRAMES, "fades_on_time"}
 
 
 async def values(hass: HomeAssistant) -> dict[str, str]:
     """Return the sensors after their next update."""
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
     await settle()
-    return {name: hass.states.get(f"sensor.shelf_{name}").state for name in SENSORS}
+    return {name: hass.states.get(f"sensor.shelf_{name}").state for name in FRAMES}
 
 
 async def test_the_sensors_are_diagnostic_and_belong_to_the_strip(hass: HomeAssistant) -> None:

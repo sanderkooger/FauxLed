@@ -10,6 +10,29 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+### Added
+
+- **Native effects: Handover, Runner and Spread**, for bulbs that answer slowly. They are FauxLed's
+  own, and made of fades instead of frames: a light is told a colour and how long to take, and does
+  the rest by itself. In Runner, a wave of colours runs along the strip. In Handover, one light is
+  handed on from lamp to lamp. Spread lays the palette along the strip and stands still. Eight
+  lights get two commands a second in Runner, and 80 in Rainbow. So far, native effects have only
+  been tried on simulated lights. They come right after Solid in the list.
+  [How they work](docs/guide.md#native-effects)
+- **Seconds per spot and Direction** on the page of the strip, for native effects. The first is how
+  long a colour takes from one light to the next, and the second whether it runs forward, backward,
+  from the center, from the ends, or back and forth. Entries of a playlist can have both.
+- **The sensor "Fades on time"** says how well the lights keep up with a native effect. It also has
+  its actual pace. The diagnostics have the same numbers for each light.
+- `fauxled list` has the native effects, and `fauxled preview` draws them, with
+  `--seconds-per-spot` and `--direction`.
+
+### Changed
+
+- While a native effect is on, the frame rate, the delivery mode and the sensor "Tick rate" are
+  unavailable: such an effect has no frames, and always waits for its lights. With all other
+  effects, everything stays as it was.
+
 ## 0.3.0 — 26 December 2026
 
 ### Added

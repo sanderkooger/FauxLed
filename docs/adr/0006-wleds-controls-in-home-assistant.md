@@ -44,6 +44,12 @@ stay as they are, as in `set_speed`. The fields are called `color1` to `color3`,
 The strip also has a slider for the [frame rate](0008-frame-rate-and-load.md), which is a setting
 and not part of the look.
 
+*Added on 26 December 2026:* native effects have two controls that WLED does not know,
+`number.…_seconds_per_spot` and `select.…_direction`
+([ADR 0014](0014-knots-and-seconds-per-spot.md)). They follow the rules below. The frame rate and
+the delivery mode do not: they are unavailable while a native effect is on
+([ADR 0013](0013-fades-next-to-frames.md#entities-that-come-and-go)).
+
 - **They change nothing about the light.** Effect, brightness and first colour stay where Home
   Assistant expects them.
 - **An effect without a speed leaves the slider as it is.** If the entity became unavailable then,

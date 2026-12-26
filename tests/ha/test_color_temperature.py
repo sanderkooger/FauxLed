@@ -292,7 +292,7 @@ async def test_the_next_effect_ends_plain_white_light(hass: HomeAssistant, clock
 
     await call(hass, "fauxled.next_effect")
 
-    assert look(hass) == ("Android", "rgb", None)
+    assert look(hass) == ("Handover", "rgb", None)
 
 
 # --- an effect in a white -------------------------------------------------------------------------

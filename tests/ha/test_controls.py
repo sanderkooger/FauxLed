@@ -16,7 +16,8 @@ from harness import async_capture_events, mock_restore_cache_with_extra_data
 SPEED, INTENSITY = "number.shelf_effect_speed", "number.shelf_effect_intensity"
 MASTER_SPEED, FRAME_RATE = "number.shelf_master_speed", "number.shelf_frame_rate"
 PALETTE, DELIVERY_MODE = "select.shelf_palette", "select.shelf_delivery_mode"
-CONTROLS = (SPEED, INTENSITY, MASTER_SPEED, PALETTE)
+SECONDS_PER_SPOT, DIRECTION = "number.shelf_seconds_per_spot", "select.shelf_direction"
+CONTROLS = (SPEED, INTENSITY, MASTER_SPEED, PALETTE, SECONDS_PER_SPOT, DIRECTION)
 SETTINGS = {FRAME_RATE, DELIVERY_MODE}  # which are not a part of the look
 
 
@@ -40,7 +41,7 @@ async def test_the_controls_belong_to_the_strip(hass: HomeAssistant) -> None:
     assert {entity.device_id for entity in controls.values()} == {strip.device_id}
     assert {name for name, e in controls.items() if e.entity_category} == SETTINGS
     assert {controls[name].entity_category for name in SETTINGS} == {"config"}
-    assert values(hass) == ["128", "128", "1.0", "Default"]
+    assert values(hass) == ["128", "128", "1.0", "Default", "4.0", "forward"]
     assert hass.states.get(FRAME_RATE).state == "10"
 
 
@@ -50,6 +51,7 @@ async def test_the_controls_belong_to_the_strip(hass: HomeAssistant) -> None:
         (SPEED, (0, 255, 1)),
         (INTENSITY, (0, 255, 1)),
         (MASTER_SPEED, (0.1, 5, 0.1)),
+        (SECONDS_PER_SPOT, (0.1, 60, 0.1)),
         (FRAME_RATE, (1, 60, 1)),
     ],
 )
@@ -82,10 +84,17 @@ async def test_a_control_changes_the_strip(hass: HomeAssistant, clock: FakeTime)
     await control(hass, INTENSITY, 3)
     await control(hass, MASTER_SPEED, 2.5)
     await control(hass, PALETTE, "Lava")
+    await control(hass, SECONDS_PER_SPOT, 0.7)
+    await control(hass, DIRECTION, "backward")
 
     names = ("effect", "speed", "intensity", "master_speed", "palette")
     assert [attribute(hass, name) for name in names] == ["Breathe", 200, 3, 2.5, "Lava"]
-    assert values(hass) == ["200", "3", "2.5", "Lava"]
+    # These two wait for a native effect, and this one is of WLED.
+    assert [attribute(hass, name) for name in ("seconds_per_spot", "direction")] == [
+        0.7,
+        "backward",
+    ]
+    assert values(hass) == ["200", "3", "2.5", "Lava", "0.7", "backward"]
 
 
 async def test_the_controls_follow_what_the_services_and_the_effect_set(
@@ -96,7 +105,7 @@ async def test_the_controls_follow_what_the_services_and_the_effect_set(
     await call(hass, "fauxled.set_speed", speed=7, master_speed=0.5)
     await call(hass, "fauxled.set_intensity", intensity=9)
     await call(hass, "fauxled.set_palette", palette="Ocean")
-    assert values(hass) == ["7", "9", "0.5", "Ocean"]
+    assert values(hass)[:4] == ["7", "9", "0.5", "Ocean"]
 
     # What WLED presets with this effect, from the manifest.
     presets = EFFECTS["FX_MODE_COLORCLOUDS"].meta.defaults_raw
@@ -123,19 +132,20 @@ async def test_the_controls_come_back_after_a_restart_without_a_detour(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     strip = {"effect": "FX_MODE_BREATH", "speed": 1, "intensity": 2, "master_speed": 0.3}
-    saved = {"on": True, "brightness": 9, "strip": {**strip, "palette": 11}}
+    motion = {"seconds_per_spot": 1.5, "direction": "edges_in"}
+    saved = {"on": True, "brightness": 9, "strip": {**strip, **motion, "palette": 11}}
     mock_restore_cache_with_extra_data(hass, [(State("light.shelf", "on"), saved)])
     changes = async_capture_events(hass, "state_changed")
 
     await add_strip(hass, FakeLight("a", clock))
 
-    assert values(hass) == ["1", "2", "0.3", "Rainbow"]
+    assert values(hass) == ["1", "2", "0.3", "Rainbow", "1.5", "edges_in"]
     seen = {
         name: {e.data["new_state"].state for e in changes if e.data["entity_id"] == name}
         for name in CONTROLS
     }
     # The value of a new strip would be a lie in the history, and could start an automation.
-    assert [seen[name] for name in CONTROLS] == [{"1"}, {"2"}, {"0.3"}, {"Rainbow"}]
+    assert [seen[name] for name in CONTROLS] == [{value} for value in values(hass)]
 
 
 async def test_a_scene_brings_back_the_controls_that_are_in_it(
@@ -147,12 +157,17 @@ async def test_a_scene_brings_back_the_controls_that_are_in_it(
     await call(hass, "light.turn_on", effect="Breathe", brightness=77)
     await call(hass, "fauxled.set_speed", speed=60, master_speed=0.7)
     await call(hass, "fauxled.set_palette", palette="Lava")
+    await control(hass, SECONDS_PER_SPOT, 20)
+    await control(hass, DIRECTION, "center_out")
     calm = {"scene_id": "calm", "snapshot_entities": ["light.shelf", *CONTROLS]}
     await hass.services.async_call("scene", "create", calm, blocking=True)
     before = [attribute(hass, "effect"), *values(hass)]
     await call(hass, "light.turn_on", effect="Color Clouds", brightness=200)
     await call(hass, "fauxled.set_speed", master_speed=3)
-    assert before != [attribute(hass, "effect"), *values(hass)]
+    await control(hass, SECONDS_PER_SPOT, 1)
+    await control(hass, DIRECTION, "forward")
+    after = [attribute(hass, "effect"), *values(hass)]
+    assert not any(was == now for was, now in zip(before, after, strict=True))
 
     scene = {"entity_id": "scene.calm"}
     await hass.services.async_call("scene", "turn_on", scene, blocking=True)

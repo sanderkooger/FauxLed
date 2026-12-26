@@ -18,11 +18,14 @@ from math import ceil
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from fauxled.catalogue import CATALOGUE
 from fauxled.color import RGB
 from fauxled.effect import controls, defaults, listed
 from fauxled.effects import EFFECTS
 from fauxled.engine import MAX_SPEED, MIN_SPEED, Strip
 from fauxled.manifest import load_effects, load_palettes, load_parity
+from fauxled.native import DIRECTIONS, MAX_SECONDS, MIN_SECONDS, Motion
+from fauxled.natives import NATIVES
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -40,15 +43,26 @@ def main(arguments: Sequence[str] | None = None) -> int:
     listing.set_defaults(run=_list)
 
     preview = commands.add_parser("preview", help="draw one effect as .png or .gif")
-    preview.add_argument("--effect", type=_code, required=True, metavar="NAME", help="WLED's name")
+    preview.add_argument("--effect", type=_code, required=True, metavar="NAME", help="its name")
     palette = _number(int, 0, len(load_palettes()) - 1)
     preview.add_argument("--palette", type=palette, metavar="ID", help="its number in the list")
     speed = _number(float, MIN_SPEED, MAX_SPEED)
     preview.add_argument("--speed", type=speed, default=1, metavar="M", help="master speed, 0.1-5")
+    usual, pace = Motion(), _number(float, MIN_SECONDS, MAX_SECONDS)
+    preview.add_argument(
+        "--seconds-per-spot",
+        type=pace,
+        default=usual.seconds_per_spot,
+        metavar="N",
+        help=f"the pace of a native effect (default: {usual.seconds_per_spot:g})",
+    )
+    preview.add_argument(
+        "--direction", choices=DIRECTIONS, default=usual.direction, help="where a native one runs"
+    )
     _add_drawing_options(preview, (".png", ".gif"), fixtures=5, seconds=5, scale=24)
     preview.set_defaults(run=_preview)
 
-    gallery = commands.add_parser("gallery", help="draw every effect on one sheet, a .png")
+    gallery = commands.add_parser("gallery", help="draw every effect of WLED on one sheet, a .png")
     _add_drawing_options(gallery, (".png",), fixtures=8, seconds=20, scale=12)
     gallery.set_defaults(run=_gallery)
 
@@ -107,15 +121,15 @@ def _number[NumberT: (int, float)](
 
 
 def _code(name: str) -> str:
-    """Find an effect by its WLED name, in any case."""
-    codes = {spec.meta.name.lower(): code for code, spec in EFFECTS.items()}
+    """Find an effect by its name, in any case."""
+    codes = {spec.name.lower(): code for code, spec in CATALOGUE.items()}
     if code := codes.get(name.lower()):
         return code
     if any(entry.name.lower() == name.lower() for entry in load_effects()):
         raise argparse.ArgumentTypeError(f"{name} is not implemented yet")
     close = get_close_matches(name.lower(), codes, n=1)
-    hint = f'; did you mean "{EFFECTS[codes[close[0]]].meta.name}"?' if close else ""
-    raise argparse.ArgumentTypeError(f"WLED has no effect {name!r}{hint}")
+    hint = f'; did you mean "{CATALOGUE[codes[close[0]]].name}"?' if close else ""
+    raise argparse.ArgumentTypeError(f"there is no effect {name!r}{hint}")
 
 
 # --- commands -------------------------------------------------------------------------------------
@@ -139,6 +153,17 @@ def _list(options: argparse.Namespace) -> None:
                 }
                 for entry in effects
             ],
+            "native": [
+                {
+                    "code": spec.code,
+                    "name": spec.name,
+                    "controls": spec.controls,
+                    "directions": spec.directions,
+                    "channels": sorted(spec.channels),
+                    "least_lamps": spec.least,
+                }
+                for spec in NATIVES.values()
+            ],
             "palettes": [{"id": palette.index, "name": palette.name} for palette in palettes],
         }
         print(json.dumps(details, indent=2, ensure_ascii=False))
@@ -157,13 +182,17 @@ def _list(options: argparse.Namespace) -> None:
     for entry in strip:
         mark = marks.get(parity[entry.code].status, "-")
         print(f"{mark} {entry.name:24} {', '.join(controls(entry).values())}")
+    print("\nNative effects, made of fades instead of frames")
+    for spec in NATIVES.values():
+        print(f"  {spec.name:24} {', '.join(spec.controls)}")
     print("\nPalettes\n")
     for palette in palettes:
         print(f"{palette.index:4} {palette.name}")
 
 
 def _preview(options: argparse.Namespace) -> None:
-    film = _film(options.effect, options, options.palette, options.speed)
+    motion = Motion(options.seconds_per_spot, options.direction)
+    film = _film(options.effect, options, options.palette, options.speed, motion)
     if options.out.suffix.lower() == ".gif":
         _save_animation(film, options)
     else:
@@ -196,11 +225,17 @@ def _gallery(options: argparse.Namespace) -> None:
 
 
 def _film(
-    code: str, options: argparse.Namespace, palette: int | None = None, speed: float = 1
+    code: str,
+    options: argparse.Namespace,
+    palette: int | None = None,
+    speed: float = 1,
+    motion: Motion | None = None,
 ) -> Film:
     strip = Strip([str(i) for i in range(options.fixtures)], seed=options.seed)
     strip.select(code)
     strip.master_speed = speed
+    if motion is not None:
+        strip.motion = motion
     if palette is not None:
         strip.settings = replace(strip.settings, palette=palette)
     count = max(round(options.seconds * options.fps), 1)

@@ -7,12 +7,22 @@
       "speed": { "default": "mdi:speedometer" },
       "intensity": { "default": "mdi:tune-variant" },
       "master_speed": { "default": "mdi:clock-fast" },
+      "seconds_per_spot": { "default": "mdi:timer-outline" },
       "frame_rate": { "default": "mdi:filmstrip" }
     },
     "select": {
       "delivery_mode": {
         "default": "mdi:check-all",
         "state": { "send_only": "mdi:send" }
+      },
+      "direction": {
+        "default": "mdi:arrow-right",
+        "state": {
+          "backward": "mdi:arrow-left",
+          "center_out": "mdi:arrow-expand-horizontal",
+          "edges_in": "mdi:arrow-collapse-horizontal",
+          "back_and_forth": "mdi:arrow-left-right"
+        }
       },
       "palette": { "default": "mdi:palette" }
     },
@@ -21,6 +31,7 @@
       "frames_skipped": { "default": "mdi:debug-step-over" },
       "frames_dropped": { "default": "mdi:close" },
       "tick_rate": { "default": "mdi:metronome" },
+      "fades_on_time": { "default": "mdi:timer-check-outline" },
       "max_latency": { "default": "mdi:timer-sand" }
     }
   },

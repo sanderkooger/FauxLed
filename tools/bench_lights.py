@@ -338,8 +338,16 @@ def left_as_found(
     since, or Home Assistant may not know what it shows.
     """
     known = {name: state for name, state in found.items() if state["state"] not in (GONE, UNKNOWN)}
-    before = {**hass.states(), **known}
-    rate, usual = before[strip.frame_rate], before[strip.delivery_mode]["state"]
+    now = hass.states()
+    before = {**now, **known}
+    on: bool = before[strip.light]["state"] == "on"
+    native = now[strip.frame_rate]["state"] == GONE
+    if native:
+        # A native effect has no use for the rate and the mode. Nobody can change them, or see what
+        # they are, while it is on.
+        hass.call("light.turn_off", entity_id=strip.light)
+        now = hass.states()
+    rate, usual = now[strip.frame_rate], now[strip.delivery_mode]["state"]
     try:
         hass.call("number.set_value", entity_id=strip.frame_rate, value=rate["attributes"]["max"])
         hass.call("select.select_option", entity_id=strip.delivery_mode, option=mode)
@@ -349,9 +357,11 @@ def left_as_found(
         try:
             hass.call("number.set_value", entity_id=strip.frame_rate, value=float(rate["state"]))
             # A self-test that is still running keeps its mode. Switching the strip ends it.
-            on: bool = before[strip.light]["state"] == "on"
-            hass.call(f"light.turn_{'on' if on else 'off'}", entity_id=strip.light)
+            turn = "on" if on and not native else "off"
+            hass.call(f"light.turn_{turn}", entity_id=strip.light)
             hass.call("select.select_option", entity_id=strip.delivery_mode, option=usual)
+            if native:
+                hass.call("light.turn_on", entity_id=strip.light)
             wrong = []
             if not on:
                 hass.call("scene.apply", entities=looks)

@@ -11,7 +11,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import EntityCategory, UnitOfFrequency, UnitOfTime
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfFrequency, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -28,6 +28,9 @@ class FauxLedSensorDescription(SensorEntityDescription):
     """A sensor, and where it gets its value from."""
 
     value: Callable[[Runtime], float | None]
+    more: Callable[[Runtime], dict[str, Any] | None] = lambda _: None  # its attributes
+    available: Callable[[Runtime], bool] = lambda _: True
+    follows: bool = False  # a change of the strip can give it another meaning at once
 
 
 def _count(name: str) -> FauxLedSensorDescription:
@@ -44,6 +47,32 @@ def _max_latency(runtime: Runtime) -> int | None:
     return milliseconds(max(latencies, default=None))
 
 
+def _latencies(runtime: Runtime) -> dict[str, Any]:
+    """Return the latency of each light. The mode says whether that is until it answers."""
+    return {
+        "delivery_mode": runtime.delivery_mode_now,
+        "lights": {f.entity_id: milliseconds(f.latency) for f in runtime.fixtures},
+    }
+
+
+def _fades_on_time(runtime: Runtime) -> int | None:
+    part = runtime.fades_on_time
+    return None if part is None else round(100 * part)
+
+
+def _pace(runtime: Runtime) -> dict[str, Any] | None:
+    """Return how fast a native effect really goes, and what its lights have missed so far."""
+    if runtime.plan is None:
+        return None
+    course = runtime.plan.course
+    still = course.spec.still
+    return {
+        "seconds_per_spot": None if still else round(course.seconds_per_spot, 2),
+        "spots_per_fade": None if still else course.spots,
+        "knots_skipped": sum(fixture.knots_skipped for fixture in runtime.fixtures),
+    }
+
+
 SENSORS = (
     _count("sent"),
     _count("skipped"),
@@ -56,6 +85,18 @@ SENSORS = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1,
         value=lambda runtime: round(runtime.tick_rate, 2),
+        available=lambda runtime: not runtime.fading,
+        follows=True,
+    ),
+    FauxLedSensorDescription(
+        key="fades_on_time",
+        translation_key="fades_on_time",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        value=_fades_on_time,
+        more=_pace,
+        available=lambda runtime: runtime.fading,
+        follows=True,
     ),
     FauxLedSensorDescription(
         key="max_latency",
@@ -64,6 +105,8 @@ SENSORS = (
         native_unit_of_measurement=UnitOfTime.MILLISECONDS,
         state_class=SensorStateClass.MEASUREMENT,
         value=_max_latency,
+        more=_latencies,
+        follows=True,
     ),
 )
 
@@ -90,10 +133,15 @@ class StripSensor(StripEntity, SensorEntity):
         self.entity_description = description
 
     async def async_added_to_hass(self) -> None:
-        """Have the latency say at once if something else is measured now."""
+        """Have some sensors say at once if something else is measured now, or nothing at all."""
         await super().async_added_to_hass()
-        if self.entity_description.key == "max_latency":
+        if self.entity_description.follows:
             self.async_on_remove(self._runtime.async_listen(self.async_write_ha_state))
+
+    @property
+    def available(self) -> bool:
+        """Return whether what is on has such a number."""
+        return self.entity_description.available(self._runtime)
 
     @property
     def native_value(self) -> float | None:
@@ -102,13 +150,5 @@ class StripSensor(StripEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        """Return the latency of each light, for the sensor that shows the highest.
-
-        The mode says what that is: how long a light takes to answer, or a call to return.
-        """
-        if self.entity_description.key != "max_latency":
-            return None
-        return {
-            "delivery_mode": self._runtime.delivery_mode,
-            "lights": {f.entity_id: milliseconds(f.latency) for f in self._runtime.fixtures},
-        }
+        """Return what explains the number."""
+        return self.entity_description.more(self._runtime)

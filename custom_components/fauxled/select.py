@@ -1,9 +1,11 @@
-"""The palette and the delivery mode of a strip as lists to choose from (H2, S6)."""
+"""The palette, the direction and the delivery mode as lists to choose from (H2, S6)."""
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from fauxled.native import DIRECTIONS
 
 from .const import DELIVERY_MODES, PALETTE_NAMES
 from .entity import StripControl
@@ -18,7 +20,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the lists of a strip."""
-    async_add_entities([StripPalette(entry), StripDeliveryMode(entry)])
+    async_add_entities([StripPalette(entry), StripDirection(entry), StripDeliveryMode(entry)])
 
 
 class StripPalette(StripControl, SelectEntity):
@@ -42,6 +44,27 @@ class StripPalette(StripControl, SelectEntity):
         await self._runtime.async_set(palette=PALETTE_NAMES.index(option))
 
 
+class StripDirection(StripControl, SelectEntity):
+    """Where a native effect runs. The effects of WLED do not look at it."""
+
+    _attr_translation_key = "direction"
+
+    def __init__(self, entry: FauxLedConfigEntry) -> None:
+        """Describe the list."""
+        super().__init__(entry, "direction")
+        self._attr_options = list(DIRECTIONS)
+
+    @property
+    def current_option(self) -> str:
+        """Return the direction that the strip has now."""
+        direction: str = self._runtime.look["direction"]
+        return direction
+
+    async def async_select_option(self, option: str) -> None:
+        """Give the strip another direction."""
+        await self._runtime.async_set(direction=option)
+
+
 class StripDeliveryMode(StripControl, SelectEntity):
     """Whether the strip waits until a light has answered (docs/adr/0011)."""
 
@@ -52,6 +75,11 @@ class StripDeliveryMode(StripControl, SelectEntity):
     def __init__(self, entry: FauxLedConfigEntry) -> None:
         """Describe the list."""
         super().__init__(entry, "delivery_mode")
+
+    @property
+    def available(self) -> bool:
+        """Return whether there is a choice: a native effect always waits for its lights."""
+        return not self._runtime.fading
 
     @property
     def current_option(self) -> str:

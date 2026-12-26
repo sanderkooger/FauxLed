@@ -2,21 +2,26 @@
 
 A ``Strip`` does no I/O and starts no tasks; whoever owns it asks for a frame and sends it. It is
 not thread-safe: use it from one thread at a time.
+
+An effect of WLED is made of frames, for which there is ``advance``. A native one is made of fades:
+for them, ``let_pass`` and ``plan`` are asked each time when a light needs something. ``advance``
+works for these too, and shows what lights would do that are always in time.
 """
 
 import sys
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
+from math import inf
 from typing import Any, Literal
 
+from fauxled.catalogue import Spec, find
 from fauxled.color import BLACK, RGB, ColorTemperature, crossfade, temperature_to_rgb
 from fauxled.effect import (
     SOLID,
     EffectSpec,
     Memory,
     Settings,
-    defaults,
     from_json,
     is_color,
     plain_white,
@@ -24,14 +29,16 @@ from fauxled.effect import (
     render,
     to_json,
 )
-from fauxled.effects import EFFECTS, find
+from fauxled.native import Course, Motion, NativeSpec, shortest_fade
 from fauxled.palette import Wrap
 from fauxled.particles import Particle
+from fauxled.planner import Fade, Lamp, Planner
 from fauxled.playlist import Playlist
 
 MIN_SPEED, MAX_SPEED = 0.1, 5.0  # the limits of the master speed (P2a)
 MAX_FLOAT = sys.float_info.max  # leaves out infinity
 MAX_PARTICLE = 1e12  # the most for each of the numbers that a particle is made of
+_SHORTEST = 0.1, 3600  # what can be true of the shortest fade, in seconds
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +66,15 @@ class Frame:
     def changed(self) -> tuple[Target, ...]:
         """The targets that have to be sent (S7)."""
         return tuple(target for target in self.targets if target.changed)
+
+
+@dataclass(frozen=True, slots=True)
+class Plan:
+    """What a native effect needs at one moment."""
+
+    fades: tuple[Fade | None, ...]  # for each fixture, in the order of the strip
+    wake: float  # after so many seconds, a light needs something else; an answer can be sooner
+    course: Course  # what is being played, and how fast that really is
 
 
 class Strip:
@@ -93,8 +109,10 @@ class Strip:
         self._tolerance = tolerance
         self._clock = clock
 
-        self._spec = EFFECTS[SOLID]
+        self._spec: Spec = find(SOLID)
         self._settings = Settings()
+        self._motion = Motion()
+        self._planner: Planner | None = None  # for a native effect
         self._master_speed = 1.0
         # Time is added up tick by tick, already scaled, so a change of speed never makes it jump.
         self._effect_ms = 0.0
@@ -120,8 +138,13 @@ class Strip:
 
     @property
     def effect(self) -> str:
-        """The ``FX_MODE_*`` code of the active effect."""
-        return self._spec.meta.code
+        """The code of the active effect; those of WLED begin with ``FX_MODE_``."""
+        return self._spec.code
+
+    @property
+    def native(self) -> bool:
+        """Whether the active effect is made of fades, so that ``plan`` can be asked for them."""
+        return self._planner is not None
 
     def select(self, code: str) -> None:
         """Start an effect from its beginning.
@@ -131,12 +154,12 @@ class Strip:
         """
         spec = find(code)
         self._playlist = None
-        self._change(spec, replace(self._settings, **defaults(spec.meta)), afresh=True)
+        self._change(spec, replace(self._settings, **spec.presets), self._motion, afresh=True)
 
     def restart(self) -> None:
         """Start the active effect from its beginning again, with its settings; a playlist ends."""
         self._playlist = None
-        self._change(self._spec, self._settings, afresh=True)
+        self._change(self._spec, self._settings, self._motion, afresh=True)
 
     @property
     def settings(self) -> Settings:
@@ -146,7 +169,21 @@ class Strip:
     @settings.setter
     def settings(self, settings: Settings) -> None:
         if settings != self._settings:
-            self._change(self._spec, settings)
+            self._change(self._spec, settings, self._motion)
+
+    @property
+    def motion(self) -> Motion:
+        """How native effects move; assign a changed copy to change it. Others do not notice."""
+        return self._motion
+
+    @motion.setter
+    def motion(self, motion: Motion) -> None:
+        if motion == self._motion:
+            return
+        if self._planner is None:
+            self._motion = motion
+        else:
+            self._change(self._spec, self._settings, motion)
 
     @property
     def master_speed(self) -> float:
@@ -156,25 +193,65 @@ class Strip:
     @master_speed.setter
     def master_speed(self, speed: float) -> None:
         self._master_speed = _number("master_speed", speed, MIN_SPEED, MAX_SPEED)
+        if self._planner is not None:
+            self._planner.follow(replace(self._planner.course, speed=speed))
 
     def _change(
         self,
-        spec: EffectSpec,
+        spec: Spec,
         settings: Settings,
+        motion: Motion,
         *,
         afresh: bool = False,
         fade_ms: float | None = None,
     ) -> None:
         """Take over a new look, and fade over to it if it differs from the old one right now."""
         old = self._draw()
+        fade_ms = self.crossfade_ms if fade_ms is None else fade_ms
+        planner = self._led(spec, settings, motion, afresh, fade_ms)
         if self._shown or self._strip_ms:  # else the strip is new, and all its lights are dark
+            if self.native and not self._fade_left_ms:
+                self._shown = old  # there may have been no frame for a long time
             self._before = self._shown or old
         self._changed_ms = self._strip_ms
-        self._spec, self._settings = spec, settings
+        if planner is not self._planner:
+            self._sent.clear()  # nobody knows how far the lights have come
+            if planner is not None:
+                # Neither can lights fade from plain white to a colour if they make it with others.
+                cut = not fade_ms or (self.white_apart and self._mired is not None)
+                planner.disturb(fade_ms / 1000, cut=cut)
+        self._spec, self._settings, self._motion, self._planner = spec, settings, motion, planner
         if afresh:
-            self._effect_ms, self._memory = 0.0, Memory(0, ()) if spec.step else None
+            self._effect_ms = 0.0
+            self._memory = Memory(0, ()) if isinstance(spec, EffectSpec) and spec.step else None
         if self._draw() != old:
-            self._fade_left_ms = self.crossfade_ms if fade_ms is None else fade_ms
+            self._fade_left_ms = fade_ms
+
+    def _led(
+        self, spec: Spec, settings: Settings, motion: Motion, afresh: bool, fade_ms: float
+    ) -> Planner | None:
+        """Return who leads the lights from now on: nobody if the effect is made of frames."""
+        if not isinstance(spec, NativeSpec):
+            return None
+        if self._planner is None or afresh:
+            return Planner(self._course(spec, settings, motion, self._master_speed, self._seed))
+        course = replace(self._planner.course, settings=settings, motion=motion)
+        self._planner.follow(course, fade_ms / 1000)
+        return self._planner
+
+    def _course(
+        self,
+        spec: NativeSpec,
+        settings: Settings,
+        motion: Motion,
+        speed: float,
+        seed: int,
+        **others: float,
+    ) -> Course:
+        length, wrap = len(self.fixtures), self._wrap
+        return Course(
+            spec, settings, motion, length=length, speed=speed, seed=seed, wrap=wrap, **others
+        )
 
     # --- playlists (ADR 0007) ---------------------------------------------------------------------
 
@@ -217,7 +294,8 @@ class Strip:
         entry = playlist.entry(number)
         spec = find(entry.effect)
         afresh = afresh or spec is not self._spec
-        self._change(spec, entry.settings, afresh=afresh, fade_ms=min(fade_ms, entry.ms))
+        fade_ms = min(fade_ms, entry.ms)
+        self._change(spec, entry.settings, entry.motion, afresh=afresh, fade_ms=fade_ms)
 
     def _play_on(self, playlist: Playlist, elapsed_ms: float) -> float:
         """Let a playlist go on; return for how much of this time the present look has been on.
@@ -283,6 +361,10 @@ class Strip:
         """Let time pass for the effect and its particles."""
         passed = elapsed_ms * self._master_speed
         self._strip_ms += passed
+        if self._planner is not None:
+            self._planner.let_pass(elapsed_ms / 1000)  # it knows of the master speed
+            return
+        assert isinstance(self._spec, EffectSpec)
         self._effect_ms += passed * self._spec.pace(self._settings)
         self._memory = recall(
             self._spec,
@@ -294,6 +376,9 @@ class Strip:
         )
 
     def _draw(self) -> tuple[RGB, ...]:
+        if self._planner is not None:
+            return self._planner.colors
+        assert isinstance(self._spec, EffectSpec)
         return render(
             self._spec,
             self._settings,
@@ -328,15 +413,59 @@ class Strip:
             raise ValueError(f"{fixture} is not a fixture of this strip")
         self._sent.pop(fixture, None)
 
+    # --- fades (ADR 0013) -------------------------------------------------------------------------
+
+    def let_pass(self, elapsed_ms: float) -> None:
+        """Let time pass without a frame. Afterwards, a playlist may have another effect on."""
+        _number("elapsed_ms", elapsed_ms, 0)
+        if self._playlist is not None:
+            elapsed_ms = self._play_on(self._playlist, elapsed_ms)
+        self._pass(elapsed_ms)
+        self._fade_left_ms = max(self._fade_left_ms - elapsed_ms, 0.0)
+
+    def plan(
+        self,
+        lamps: Sequence[Lamp | None],
+        level: Callable[[float], float] = lambda _: 1.0,
+        *,
+        times: Collection[float] = (),
+    ) -> Plan:
+        """Return which fades a native effect needs now, and when it needs the next ones.
+
+        ``lamps`` has what is known of each fixture, or None for one that cannot be reached.
+        ``level`` returns the master level in so many seconds, and ``times`` is how many seconds the
+        lights took to answer lately. Ask again when a light has answered.
+        """
+        if self._planner is None:
+            raise ValueError(f"{self._spec.name} is made of frames")
+        self._planner.measure(shortest_fade(times))
+        fades = self._planner.plan(lamps, level)
+        self._mired = self._sent_white = None
+        left = inf
+        if self._playlist is not None:
+            left = (self._playlist.entry(self._entry).ms - self._entry_ms) / 1000
+        return Plan(fades, min(self._planner.wake, left), self._planner.course)
+
+    def aim_again(self, seconds: float) -> None:
+        """Give all lights of a native effect a new aim, because the master level changes.
+
+        So many seconds from now, they have to be on the path again, in their new light.
+        """
+        if self._planner is not None:
+            self._planner.disturb(seconds)
+
     # --- saved state ------------------------------------------------------------------------------
 
     def snapshot(self) -> dict[str, Any]:
         """Return everything that is needed to go on from here, as plain JSON values (S9, H5)."""
         names = (field.name for field in fields(Settings))
-        memory, playlist = self._memory, self._playlist
+        memory, playlist, planner = self._memory, self._playlist, self._planner
         return {
             "effect": self.effect,
             **{name: to_json(getattr(self._settings, name)) for name in names},
+            "seconds_per_spot": self._motion.seconds_per_spot,
+            "direction": self._motion.direction,
+            "native": planner and {"phase": planner.phase, "shortest": planner.course.shortest},
             "master_speed": self._master_speed,
             "seed": self._seed,
             "effect_ms": self._effect_ms,
@@ -357,6 +486,8 @@ class Strip:
         spec = find(state.get("effect", SOLID))
         names = [field.name for field in fields(Settings) if field.name in state]
         settings = Settings(**{name: from_json(state[name]) for name in names})
+        moves = [field.name for field in fields(Motion) if field.name in state]
+        motion = Motion(**{name: state[name] for name in moves})
         master_speed = _number("master_speed", state.get("master_speed", 1.0), MIN_SPEED, MAX_SPEED)
         effect_ms = _number("effect_ms", state.get("effect_ms", 0.0), 0)
         strip_ms = _number("strip_ms", state.get("strip_ms", 0.0), 0)
@@ -367,8 +498,14 @@ class Strip:
         seed = state.get("seed", 0)
         if not isinstance(seed, int):
             raise ValueError("seed must be a whole number")
+        planner = None
+        if isinstance(spec, NativeSpec):
+            phase, shortest = _native("native", state.get("native"))
+            course = self._course(spec, settings, motion, master_speed, seed, shortest=shortest)
+            planner = Planner(course, phase)
 
-        self._spec, self._settings, self._master_speed = spec, settings, master_speed
+        self._spec, self._settings, self._motion = spec, settings, motion
+        self._planner, self._master_speed = planner, master_speed
         self._effect_ms, self._strip_ms, self._seed = effect_ms, strip_ms, seed
         self._before, self._changed_ms, self._memory = before, changed_ms, memory
         self._playlist, self._entry, self._entry_ms = playlist, entry, entry_ms
@@ -410,6 +547,16 @@ def _particle(name: str, value: object) -> Particle:
             )
             return place, speed, end, old, color, int(_number(name, kind, *limits))
     raise ValueError(f"{name} must have six numbers for every particle, the last a whole one")
+
+
+def _native(name: str, value: object) -> tuple[float, float]:
+    """Return how far a native effect had come, and the shortest fade that its lights needed."""
+    match value:
+        case None:
+            return 0.0, shortest_fade(())
+        case {"phase": phase, "shortest": shortest}:
+            return _number("phase", phase, 0), _number("shortest", shortest, *_SHORTEST)
+    raise ValueError(f"{name} must have a phase and the shortest fade")
 
 
 def _playlist(name: str, value: Any) -> tuple[Playlist | None, int, float]:

@@ -9,7 +9,7 @@ that follow from others. Whoever draws the effect keeps them (ADR 0005).
 """
 
 import math
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, NamedTuple
 
@@ -209,6 +209,26 @@ class EffectSpec:
     default_palette: int  # the ID of the palette that "Default" stands for
     idle: frozenset[str] = frozenset()  # the controls that WLED shows but that change nothing here
     step: Callable[[Step, Particles], Iterable[Particle]] | None = None  # for one with particles
+
+    @property
+    def code(self) -> str:
+        """WLED's ``FX_MODE_*`` code."""
+        return self.meta.code
+
+    @property
+    def name(self) -> str:
+        """WLED's name for it."""
+        return self.meta.name
+
+    @property
+    def controls(self) -> Mapping[str, str]:
+        """The controls that change something, each with WLED's label."""
+        return {name: label for name, label in controls(self.meta).items() if name not in self.idle}
+
+    @property
+    def presets(self) -> Mapping[str, Any]:
+        """The settings that WLED presets with it."""
+        return defaults(self.meta)
 
     def pace(self, settings: Settings) -> float:
         """Return how fast effect time runs compared with strip time."""

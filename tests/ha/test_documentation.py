@@ -15,6 +15,7 @@ from harness import async_capture_events
 
 ROOT = Path(__file__).parents[2]
 ATTRIBUTES = {"effect", "color_temp_kelvin", "palette", "speed", "master_speed", "intensity"}
+ATTRIBUTES |= {"seconds_per_spot", "direction"}
 ATTRIBUTES |= {f"{kind}{number}" for kind in ("custom", "check") for number in (1, 2, 3)}
 
 
@@ -63,6 +64,9 @@ async def test_the_example_works(
             chosen = (action["target"]["entity_id"], action["data"]["option"])
             states = [(e.data["entity_id"], e.data["new_state"].state) for e in changes]
             assert chosen in states
+        if action["action"] == "number.set_value":
+            number = hass.states.get(action["target"]["entity_id"])
+            assert float(number.state) == action["data"]["value"]
     shown = hass.states.get("light.shelf").attributes
     checked = asked.keys() & ATTRIBUTES
     assert {key: shown[key] for key in checked} == {key: asked[key] for key in checked}

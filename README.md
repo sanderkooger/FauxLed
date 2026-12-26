@@ -37,6 +37,9 @@ whiten, that works in scenes, scripts, automations and voice, like any other lig
 - **135 of WLED's 165 strip effects and all 73 palettes**, with WLED's defaults; 11 particle
   systems among them. Every control of an effect can be changed: speed, intensity, palette, three
   colours, custom sliders and checkboxes. Playlists play effects one after another.
+- **Effects of its own for bulbs that answer slowly.** Runner, Handover and Spread tell a bulb where
+  to fade and how long to take, once every few seconds instead of ten times in one. So far, they
+  have only been tried on simulated lights. [Native effects](docs/guide.md#native-effects)
 - **A self-test** that plays every effect and reports how many commands each light answered — so
   you know whether your bulbs keep up.
 - **It tells the truth.** Where a light is slow, the strip slows with it; numbers mean what they
@@ -124,6 +127,10 @@ The decisions behind it, each with its reasons and measurements:
 - [ADR 0010](docs/adr/0010-colour-temperature.md): colour temperature, and why Solid comes first
 - [ADR 0011](docs/adr/0011-readback-or-send-only.md): waiting for the lights to answer, or not
 - [ADR 0012](docs/adr/0012-frame-rate-slider-up-to-sixty.md): the frame rate slider goes up to sixty
+- [ADR 0013](docs/adr/0013-fades-next-to-frames.md): native effects, which are fades and not frames
+- [ADR 0014](docs/adr/0014-knots-and-seconds-per-spot.md): what they are made of, and their pace
+- [ADR 0015](docs/adr/0015-when-a-light-gets-its-next-fade.md): when a light gets its next fade
+- [ADR 0016](docs/adr/0016-which-way-a-colour-takes.md): which way a colour takes in between
 
 ## Contributing
 

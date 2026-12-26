@@ -5,12 +5,16 @@ tell it in the meantime is dropped, never queued (S6). docs/adr/0003 explains th
 
 In the mode Send only, nobody waits for the light: it is busy until Home Assistant has accepted the
 command. Such a command never counts as answered. docs/adr/0011 says what that is good for.
+
+A native effect gives the light fades instead of frames. Then it says by itself when it can be told
+something again, because the next frame that would ask it can be a minute away (docs/adr/0015).
 """
 
 import asyncio
 import logging
 from collections import deque
-from math import ceil
+from collections.abc import Callable
+from math import ceil, inf
 from statistics import median
 from time import monotonic
 from typing import Any, Literal, NamedTuple
@@ -20,6 +24,9 @@ from homeassistant.components.light.const import DOMAIN as LIGHT_DOMAIN
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ENTITY_ID, SERVICE_TURN_OFF, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, State, callback
+
+from fauxled.native import USUAL_BUSY
+from fauxled.planner import Fade, Lamp
 
 from .adapters import ABILITIES, Adapter, Calibration, Capabilities, Command
 
@@ -34,6 +41,7 @@ _AT_ONCE = 0.01
 _PATIENCE = 1.0
 _LONGEST_PAUSE = 30  # between two attempts to reach a light that keeps failing
 _WORTH_A_WARNING = 3  # failures in a row
+_A_MOMENT = 0.001  # after which a time limit has passed for certain
 
 
 class Order(NamedTuple):
@@ -60,14 +68,19 @@ class Fixture:
         calibration: Calibration,
         *,
         send_only: bool,
+        news: Callable[[], None],
     ) -> None:
-        """Start without knowing anything about the light."""
+        """Start without knowing anything about the light.
+
+        ``news`` is called when the light has taken a command, has answered or has failed.
+        """
         self.entity_id = entity_id
         self.calibration = calibration
         self.capabilities: Capabilities | None = None
         self.sent = self.skipped = self.dropped = self.failed = 0
         self.accepted = 0  # by Home Assistant, which did not report an error
         self.answered = 0  # by the light, if somebody waited for that
+        self.fades = self.late_fades = self.knots_skipped = 0  # of native effects
         self.last_error: str | None = None
         # The usual time that a command takes, which is the median of the last ones: until the light
         # answers or, in Send only, until Home Assistant has accepted it.
@@ -77,7 +90,8 @@ class Fixture:
         self._hass = hass
         self._entry = entry
         self._send_only = send_only
-        self._adapter: Adapter | None = None
+        self._news = news
+        self.adapter: Adapter | None = None  # none if nobody knows yet how to drive the light
         self._available = False
         self._abilities: tuple[Any, ...] | None = None  # the attributes that say what it can do
         self._clipping_logged = False
@@ -98,12 +112,12 @@ class Fixture:
     @property
     def ready(self) -> bool:
         """Whether the light can be reached and driven."""
-        return self._available and self._adapter is not None
+        return self._available and self.adapter is not None
 
     @property
     def clipped(self) -> bool:
         """Whether the light was asked for a colour it cannot show (C3)."""
-        return self._adapter is not None and self._adapter.clipped
+        return self.adapter is not None and self.adapter.clipped
 
     @property
     def quiet_at(self) -> float:
@@ -132,7 +146,7 @@ class Fixture:
         if capabilities != self.capabilities:
             self.capabilities = capabilities
             drivable = capabilities.mode is not None
-            self._adapter = Adapter(capabilities, self.calibration) if drivable else None
+            self.adapter = Adapter(capabilities, self.calibration) if drivable else None
 
     @callback
     def confirm(self) -> None:
@@ -140,6 +154,7 @@ class Fixture:
         self._confirmed = True
         if self._waiting:
             self._answered()
+            self._news()
 
     @callback
     def change_mode(self, *, send_only: bool) -> None:
@@ -148,6 +163,8 @@ class Fixture:
         The light joins in again: its pace is unknown, and so is what became of commands that nobody
         has waited for.
         """
+        if send_only == self._send_only:
+            return
         self._send_only = send_only
         self.latencies.clear()  # they say something else now
         self.latency = None
@@ -171,18 +188,18 @@ class Fixture:
         ``tick`` is the time from one frame to the next.
         """
         busy = self._busy()
-        if self._adapter is None or not self._available:
+        if self.adapter is None or not self._available:
             return None
         if busy:
-            return Order(self._adapter, busy=True)
+            return Order(self.adapter, busy=True)
         joining, self._joining = self._joining, None
         again, self._again = self._again, False
         if joining is not None:
-            return Order(self._adapter, join=True, transition=joining)
+            return Order(self.adapter, join=True, transition=joining)
         # The light can only be told something at a tick, so its next command follows after this
         # many. The transition lasts until then (S2).
         ticks = max(ceil((self.latency or 0) / tick - 1e-6), 1)
-        return Order(self._adapter, again=again, transition=round(ticks * tick, 3))
+        return Order(self.adapter, again=again, transition=round(ticks * tick, 3))
 
     @callback
     def take(self, order: Order | None, outcome: Outcome) -> None:
@@ -198,19 +215,62 @@ class Fixture:
             self._again = True
         else:
             self._send(outcome, rest=order.transition if order.join and order.adapter.fades else 0)
-            if order.adapter.clipped and not self._clipping_logged:
-                self._clipping_logged = True
-                _LOGGER.warning(
-                    "%s cannot show all colours of the strip %s; it shows the nearest white",
-                    self.entity_id,
-                    self._entry.title,
-                )
+            self._warn_if_clipped()
+
+    def _warn_if_clipped(self) -> None:
+        if self.clipped and not self._clipping_logged:
+            self._clipping_logged = True
+            _LOGGER.warning(
+                "%s cannot show all colours of the strip %s; it shows the nearest white",
+                self.entity_id,
+                self._entry.title,
+            )
+
+    # --- fades ------------------------------------------------------------------------------------
+
+    @callback
+    def lamp(self) -> Lamp | None:
+        """Say what the planner of a native effect has to know; None leaves the fixture out."""
+        busy = self._busy()
+        if self.adapter is None or not self._available:
+            return None
+        joining = self._joining
+        if not busy:
+            self._joining = None  # because now it will be told
+        return Lamp(not busy, self.latency or USUAL_BUSY, self.adapter.fades, joining)
+
+    @callback
+    def begin(self, fade: Fade, command: Command | None) -> bool:
+        """Let the light begin a fade, and count it; return whether that is on time.
+
+        The command is None if the light needs none, because the difference is too small for it. A
+        fade that has to be told again is late, because the light did not take the last command.
+        """
+        late = fade.late or self._failures > 0
+        self.fades += 1
+        self.late_fades += late
+        self.knots_skipped += fade.skipped
+        if command is None:
+            self.skipped += 1
+        else:
+            self._send(command)
+            self._warn_if_clipped()
+        return not late
+
+    @property
+    def next_look(self) -> float:
+        """When to look after the light again, even if there is no news of it by then."""
+        if self._command is not None and not self._command.done():
+            when = inf if self._late else self._sent_at + CALL_TIMEOUT
+        else:
+            when = self._sent_at + _PATIENCE if self._waiting else self._rests_until
+        return when + _A_MOMENT if when > monotonic() else inf
 
     async def switch_off(self, transition: float) -> None:
         """Switch the light off as soon as it has finished what it is doing."""
         await self.finish()
-        if self._adapter is not None and self._available:
-            data = {ATTR_TRANSITION: transition} if self._adapter.fades else {}
+        if self.adapter is not None and self._available:
+            data = {ATTR_TRANSITION: transition} if self.adapter.fades else {}
             self._send(Command(SERVICE_TURN_OFF, data))
             await self.finish()
 
@@ -253,6 +313,12 @@ class Fixture:
         )
 
     async def _perform(self, command: Command, send_only: bool) -> None:
+        try:
+            await self._carry_out(command, send_only)
+        finally:
+            self._news()
+
+    async def _carry_out(self, command: Command, send_only: bool) -> None:
         try:
             await self._hass.services.async_call(
                 LIGHT_DOMAIN,

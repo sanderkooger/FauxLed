@@ -1,7 +1,6 @@
 """Names that several modules of the integration share."""
 
-from fauxled.effect import listed
-from fauxled.effects import EFFECTS
+from fauxled.catalogue import CATALOGUE
 from fauxled.manifest import load_palettes
 
 DOMAIN = "fauxled"
@@ -22,7 +21,6 @@ DEFAULT_FRAME_RATE = 10  # what a strip starts at (docs/adr/0008)
 READBACK, SEND_ONLY = "readback", "send_only"
 DELIVERY_MODES = [READBACK, SEND_ONLY]
 
-# WLED's names, from the manifest and the registry of effects, and in the order of every list.
-EFFECT_CODES = {meta.name: meta.code for meta in listed(spec.meta for spec in EFFECTS.values())}
+EFFECT_CODES = {spec.name: spec.code for spec in CATALOGUE.values()}
 EFFECT_NAMES = list(EFFECT_CODES)
 PALETTE_NAMES = [palette.name for palette in load_palettes()]  # the position is WLED's ID

@@ -655,5 +655,5 @@ strip](../README.md#add-a-strip), and run it again. Your code stays installed. T
 ## Remove FauxLed
 
 Delete the strips in **Settings → Devices & services → FauxLed**. Their lights stay as they are.
-Then remove FauxLed in HACS, or delete the directory `custom_components/fauxled`, and restart Home
-Assistant.
+Then remove FauxLed in the Marketplace or in HACS, or delete the directory `custom_components/fauxled`,
+and restart Home Assistant.

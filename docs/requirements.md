@@ -118,7 +118,9 @@ custom1–3 controls. (An earlier provisional count of 220 included a commented-
   (Sander's "testing on Home Assistant itself").
 
 ## 7. Documentation, contributor and agent friendliness (D)
-- **D1** README: what it is, install (HACS + manual), three-step quickstart, YAML examples.
+- **D1** README: the problem and the answer in a few lines, what you get, install (Marketplace, HACS
+  + manual), three-step quickstart, and the links to the deeper documents. Examples live in the
+  guide, not the README.
 - **D2** `AGENTS.md` at the repo root — the machine-facing manual: repo map, setup/build/test
   commands, coding conventions, how to add an effect, how to add a palette, what not to touch,
   definition of done.

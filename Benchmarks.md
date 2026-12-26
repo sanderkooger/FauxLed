@@ -8,7 +8,8 @@ How many frames a second FauxLed reaches on real bulbs, measured by the people w
 
 | Bulb type | Connected by | Bulbs | Delivery mode | Framerate | Slowest bulb | Latency | Tick rate | Effect | Duration | FauxLed | Home Assistant | Date |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| IKEA of Sweden KAJPLATS GU10 CWS 470lm | matter | 5 | Readback | 1.6 fps | 1.4 fps | 531 ms | 10.0 fps | Rainbow | 60 s | 0.0.1+90ccfb8 | 2026.12.3 | 2026-12-25 |
+| IKEA of Sweden KAJPLATS GU10 CWS 470lm | matter | 5 | Readback | 1.5 fps | 1.5 fps | 602 ms | 58.9 fps | Rainbow | 60 s | 0.3.0+20269b0 | 2026.12.3 | 2026-12-26 |
+| IKEA of Sweden KAJPLATS GU10 CWS 470lm | matter | 5 | Send only | 1.4 fps | 1.1 fps | 620 ms | 59.2 fps | Rainbow | 60 s | 0.3.0+20269b0 | 2026.12.3 | 2026-12-26 |
 
 <!-- to here -->
 

@@ -10,6 +10,8 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+## 0.3.0 — 26 December 2026
+
 ### Added
 
 - **A delivery mode for each strip: Readback or Send only.** In Readback, a light gets its next

@@ -10,6 +10,8 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+## 0.4.0 — 27 December 2026
+
 ### Added
 
 - **Native effects: Handover, Runner and Spread**, for bulbs that answer slowly. They are FauxLed's

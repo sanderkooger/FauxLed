@@ -10,6 +10,17 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+### Added
+
+- **The popup of the FauxLed card has a slider for the pace of the effect**, right below the effect.
+  For a native effect, it is **Seconds per spot**, and a higher number is slower. For one of WLED's,
+  it is **Speed**. It is not there if the effect has neither.
+  [What is in the popup](docs/guide.md#the-fauxled-card)
+- **The card finds the palette and the direction of a strip whatever they are called.** Before, one
+  of them was missing in the popup if you had renamed it, or if Home Assistant had put the name of a
+  room in front, as in `select.living_room_shelf_direction`. Should it ever miss one of the numbers
+  for the pace, there are two new options for them, `seconds_entity` and `speed_entity`.
+
 ## 0.5.1 — 27 December 2026
 
 ### Changed

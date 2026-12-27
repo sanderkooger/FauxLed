@@ -10,8 +10,9 @@ and what the integration tells it. This amends H7, which left a card out of v1.
    [ADR 0022](0022-a-card-like-home-assistants-own.md) says how they look, and what a finger does on them.
 2. **It is one file of plain JavaScript**, `www/fauxled-card.js` in the integration. It has no
    dependencies, and nothing builds it: a browser loads the file that is in the repository.
-3. **It uses what Home Assistant documents for cards**, and the variables of its themes. There is
-   one exception, [for older versions](#home-assistant-before-202611).
+3. **It uses what Home Assistant documents for cards**, and the variables of its themes. There are
+   two exceptions: one [for older versions](#home-assistant-before-202611), and since 27 December
+   2026 [the list of entities](#which-entities-belong-to-a-strip).
 4. **The integration serves the file and has every page load it.** Nobody has to add a resource.
 5. **The strip says what the card cannot know**: what each palette looks like, in the attribute
    `gradients` of the list of palettes, and why an effect is refused, in `unsuitable_reasons` of the
@@ -31,7 +32,7 @@ page. None of them says which colours it has.
 | Elements of Home Assistant, such as `ha-card` and `ha-icon` | A card is not promised any of them. They change with a release, and some are only there once Home Assistant itself has used them. So the card draws its icons, and does not know names like `mdi:lightbulb`. |
 | The palettes in the card | That would be a second copy of `palettes.json`, which somebody has to keep up to date. And what `* Colors Only` looks like depends on the strip. |
 | A dot for each light | A long strip has more lights than a tile has room for. A gradient fits any number. |
-| Speed, seconds per spot, softness and the others in the popup | They stay on the page of the strip for now. The popup has what one changes together with the effect. |
+| Intensity, softness, the master speed and the others in the popup | They stay on the page of the strip for now. The popup has what one changes together with the effect. *(Amended on 27 December 2026: speed and seconds per spot were in this row too. They are [in the popup](0022-a-card-like-home-assistants-own.md#the-pace-of-the-effect) now.)* |
 
 ## What the card uses of Home Assistant
 
@@ -39,14 +40,39 @@ page. None of them says which colours it has.
 |---|---|
 | `setConfig()`, `hass.states` and `hass.callService()` | everything it shows and does |
 | `hass.formatEntityState()` and `hass.formatEntityAttributeValue()` | states and numbers as the user has set them. Without these, it shows them as they are. |
+| `hass.entities` | [which entities belong to a strip](#which-entities-belong-to-a-strip) |
 | `getCardSize()` and `getGridOptions()` | its place on a dashboard |
 | `window.customCards`, `getStubConfig()` and `getConfigForm()` | the list of cards and the visual editor |
 | variables such as `--ha-card-background`, `--primary-color` and `--ha-font-family-body` | its looks. Behind each of them is what it is without a theme. |
 
-It finds the palette and the direction by their names: `select.shelf_palette` belongs to
-`light.shelf`. Whoever has renamed an entity can name it in the configuration. What an entity does
-not say is left out, and nothing is an error: a part without an entity is hidden, and so are the
-wheel and the temperature on lights that have no such thing.
+What an entity does not say is left out, and nothing is an error: a part without an entity is
+hidden, and so are the wheel and the temperature on lights that have no such thing.
+
+### Which entities belong to a strip
+
+*Amended on 27 December 2026.* Besides the light, the popup changes up to four entities: the
+palette, the direction, the seconds per spot and the speed. At first, the card only knew their usual
+IDs, such as `select.shelf_palette` for `light.shelf`. But from 2026.8 on, Home Assistant puts the
+name of the room in front of the ID of a new entity, and leaves those alone that are there already.
+So a strip that has got a new entity with an update may have `select.living_spots_palette` and
+`select.living_room_living_spots_direction`, and then its popup had no direction.
+
+For each of the four, the card takes the first of these that there is:
+
+| | The entity | For the speed of `light.shelf` |
+|---|---|---|
+| 1 | that the configuration names | whatever is in `speed_entity` |
+| 2 | with the usual ID, unless it is on another device than the light | `number.shelf_effect_speed` |
+| 3 | on the device of the light, with the `translation_key` that the integration gives to this kind, or else with an ID that ends like the usual one | `number.living_room_shelf_effect_speed`, or `number.tempo` |
+| 4 | if nobody knows the device: whose ID ends with the whole of the usual one | `number.living_room_shelf_effect_speed` |
+
+If several fit, it is the first one by the alphabet, so it is always the same one. Step 4 is a guess
+by the name. So it leaves out what also fits a light with a longer name: next to `light.room_shelf`,
+the entity in the table belongs to that one.
+
+The device and the `translation_key` come from `hass.entities`. The documentation for cards does not
+have that, but both 2026.2.3 and 2026.12.3 do. If it ever goes away, steps 1, 2 and 4 are still
+there.
 
 ## What the strip tells the card
 

@@ -12,6 +12,8 @@ const STRIP = readFileSync(new URL("strip.json", import.meta.url), "utf8");
 const LIGHT = "light.shelf";
 const PALETTE = "select.shelf_palette";
 const DIRECTION = "select.shelf_direction";
+const SECONDS = "number.shelf_seconds_per_spot";
+const SPEED = "number.shelf_effect_speed";
 const DIRECTIONS = { forward: "Forward", center_out: "From the center outward" };
 
 let page;
@@ -24,11 +26,13 @@ class Home {
     this.calls = [];
     this.open = []; // the calls that Home Assistant has not answered yet
     this.waits = false;
+    this.entities = undefined; // the registry
   }
 
   hass() {
     return {
       states: { ...this.states },
+      entities: this.entities,
       formatEntityState: (state, value = state.state) =>
         ({ on: "On", off: "Off", unavailable: "Unavailable", ...DIRECTIONS })[value] ?? value,
       callService: (domain, service, data) => {
@@ -126,6 +130,8 @@ test("a card without a light says what is missing", () => {
   assert.throws(() => card.setConfig({ entity: LIGHT, icon: "mdi:lightbulb" }), /icon.*bulb, spot, strip/);
   assert.throws(() => card.setConfig({ entity: LIGHT, palette_entity: "light.x" }), /palette_entity.*select/);
   assert.throws(() => card.setConfig({ entity: LIGHT, direction_entity: 7 }), /direction_entity.*select/);
+  assert.throws(() => card.setConfig({ entity: LIGHT, seconds_entity: "select.x" }), /seconds_entity.*number/);
+  assert.throws(() => card.setConfig({ entity: LIGHT, speed_entity: "sensor.x" }), /speed_entity.*number/);
 });
 
 test("Home Assistant may give the states before the configuration, or none at all", () => {
@@ -165,17 +171,21 @@ test("another configuration makes it a card for another strip", () => {
 });
 
 test("a change of something else in the house is not looked at", () => {
-  const card = add();
-  const hass = home.hass();
-  card.hass = hass;
-  card.style.setProperty("--tint", "as it was");
+  const { [LIGHT]: light } = home.states;
+  for (const states of [home.states, { [LIGHT]: light }]) { // also if the strip has no other entities
+    home.states = states;
+    const card = add();
+    const hass = home.hass();
+    card.hass = hass;
+    card.style.setProperty("--tint", "as it was");
 
-  card.hass = { ...hass, states: { ...hass.states, "sun.sun": { state: "above_horizon", attributes: {} } } };
-  assert.equal(card.style.getPropertyValue("--tint"), "as it was");
+    card.hass = { ...hass, states: { ...hass.states, "sun.sun": { state: "above_horizon", attributes: {} } } };
+    assert.equal(card.style.getPropertyValue("--tint"), "as it was");
 
-  card.hass = { ...hass, formatEntityState: () => "Aan" }; // the user has chosen another language
-  assert.match(read(card), /Aan/);
-  assert.equal(card.style.getPropertyValue("--tint"), "");
+    card.hass = { ...hass, formatEntityState: () => "Aan" }; // the user has chosen another language
+    assert.match(read(card), /Aan/);
+    assert.equal(card.style.getPropertyValue("--tint"), "");
+  }
 });
 
 // --- the tile ------------------------------------------------------------------------------------
@@ -709,7 +719,7 @@ test("the brightness is in the popup too", () => {
 test("one control is there at a time, and the dots choose which", () => {
   const popup = opened(add());
   const dots = get(popup, "group", "What to change");
-  const controls = () => labels(every(popup, "slider"));
+  const controls = () => labels(every(popup, "slider")).filter((name) => name !== "Seconds per spot");
 
   assert.deepEqual(labels(every(dots, "button")), ["Toggle", "Brightness", "Color", "Color temperature"]);
   assert.deepEqual([controls(), pressed(dots)], [["Brightness"], ["Brightness"]]);
@@ -1161,6 +1171,343 @@ test("lights without effects have no list of them", () => {
   assert.equal(look(popup, "button", "Effect"), undefined);
 });
 
+// --- the pace ------------------------------------------------------------------------------------
+
+// What a strip says of these effects. The numbers of the strip are there all the time.
+const RAINBOW = { effect: "L-Rainbow", controls: { speed: "Speed", palette: "Color palette" } };
+const RUNNER = { effect: "Runner", controls: { palette: "Colors", seconds_per_spot: "How long", direction: "Where" } };
+const SPREAD = { effect: "Spread", controls: { palette: "What lies along the strip" } };
+const FIREWORKS = { effect: "L-Fireworks", controls: { intensity: "Frequency", palette: "Color palette" } };
+const PLAIN = { effect: "Solid", controls: { color1: "Fx" } };
+
+/** Returns the sliders for the pace that are in the popup. There should never be two. */
+const paces = (popup) => labels(every(popup, "slider")).filter((name) => /^S/.test(name));
+
+test("the pace of a native effect is right below the effect, in seconds per spot", () => {
+  const popup = opened(add());
+  const slider = get(popup, "slider", "Seconds per spot");
+
+  assert.deepEqual(values(slider), [0.1, 4, 60]);
+  assert.equal(says(slider), "4 s");
+  assert.equal(slider.getAttribute("tabindex"), "0");
+  assert.match(read(popup), /Effect\nAurora \(native\)\nSeconds per spot\n4 s\nPalette\nDefault\nDirection\nForward$/);
+  assert.equal(slider.style.getPropertyValue("--at").slice(0, 5), "0.576"); // and not 0.065, as on an even scale
+});
+
+test("one of WLED's effects has a speed there", () => {
+  const card = add();
+  change(card, LIGHT, "on", RAINBOW);
+  const popup = opened(card);
+  const slider = get(popup, "slider", "Speed");
+
+  assert.deepEqual(values(slider), [0, 128, 255]);
+  assert.equal(says(slider), "128");
+  assert.match(read(popup), /Effect\nL-Rainbow\nSpeed\n128\nPalette\n/);
+});
+
+test("another effect changes what the row is for, while the popup is open", () => {
+  const card = add();
+  const popup = opened(card);
+  home.change(SECONDS, "7.5");
+  home.change(SPEED, "20");
+  const shows = (effect, state = "on") => {
+    change(card, LIGHT, state, effect);
+    return paces(popup).map((name) => [name, says(get(popup, "slider", name))]);
+  };
+
+  assert.deepEqual(shows(RAINBOW), [["Speed", "20"]]);
+  assert.deepEqual(shows(RUNNER), [["Seconds per spot", "7.5 s"]]);
+  // These have no pace, or one that nobody can choose.
+  for (const effect of [SPREAD, FIREWORKS, PLAIN]) assert.deepEqual(shows(effect), [], effect.effect);
+  assert.deepEqual(shows({ ...RAINBOW, controls: undefined }), [["Speed", "20"]]); // then the name decides
+  // A strip that is off goes on with the same look, and its numbers can be changed before that.
+  assert.deepEqual(shows({ ...RUNNER, effect: null }, "off"), [["Seconds per spot", "7.5 s"]]);
+  assert.deepEqual(home.calls, []);
+});
+
+test("there is no row without the number that it changes", () => {
+  const card = add();
+  const popup = opened(card);
+
+  for (const [effect, entity, name] of [[RUNNER, SECONDS, "Seconds per spot"], [RAINBOW, SPEED, "Speed"]]) {
+    change(card, LIGHT, "on", effect);
+    const usual = home.states[entity];
+    for (const state of ["unavailable", "unknown"]) {
+      change(card, entity, state);
+      assert.deepEqual(paces(popup), [], `${name} ${state}`);
+    }
+    delete home.states[entity];
+    card.hass = home.hass();
+    assert.deepEqual(paces(popup), [], `no ${name}`);
+    home.states[entity] = usual;
+    card.hass = home.hass();
+    assert.deepEqual(paces(popup), [name]);
+  }
+  change(card, LIGHT, "unavailable", { controls: undefined, effect: undefined });
+  assert.deepEqual(paces(popup), []); // its numbers are still there
+});
+
+test("a finger on the pace is one call, when it lifts", () => {
+  const popup = opened(add());
+  const slider = get(popup, "slider", "Seconds per spot"); // 200 pixels wide
+
+  drag(slider, [115], [100], [20], [150]);
+  mock.timers.tick(5000);
+  assert.equal(says(slider), "12.1 s");
+  assert.equal(read(slider.parentNode), "Seconds per spot\n12.1 s");
+  assert.deepEqual(home.calls, []);
+
+  lift(slider, [150]);
+  mock.timers.tick(5000);
+  assert.deepEqual(home.calls, [["number.set_value", { entity_id: SECONDS, value: 12.1 }]]);
+});
+
+test("both ends of the pace can be reached", async () => {
+  const card = add();
+  const popup = opened(card);
+  const ends = async (name) => {
+    for (const x of [-30, 230]) {
+      drag(get(popup, "slider", name), [100], [x]);
+      lift(get(popup, "slider", name), [x]);
+      await settled();
+    }
+    return home.calls.splice(0).map(([action, { entity_id: entity, value }]) => [action, entity, value]);
+  };
+
+  const set = (entity, ...numbers) => numbers.map((number) => ["number.set_value", entity, number]);
+  assert.deepEqual(await ends("Seconds per spot"), set(SECONDS, 0.1, 60));
+  change(card, LIGHT, "on", RAINBOW);
+  assert.deepEqual(await ends("Speed"), set(SPEED, 0, 255));
+});
+
+test("a speed of 0 still has its handle", () => {
+  const card = add();
+  const popup = opened(card);
+  change(card, SPEED, "0");
+  change(card, LIGHT, "on", RAINBOW);
+  const slider = get(popup, "slider", "Speed");
+
+  assert.equal(says(slider), "0"); // it is the slowest speed, and does not mean off
+  assert.equal(slider.getAttribute("data-empty"), null);
+  assert.equal(slider.style.getPropertyValue("--at"), "0");
+  change(card, LIGHT, "off");
+  assert.equal(get(popup, "slider", "Brightness").getAttribute("data-empty"), ""); // as this does
+});
+
+test("a number that does not say its limits goes from 0 to 100, as in Home Assistant", () => {
+  const card = add();
+  const slider = get(opened(card), "slider", "Seconds per spot");
+  change(card, SECONDS, "40", { min: undefined, max: undefined, step: undefined, unit_of_measurement: undefined });
+
+  assert.deepEqual(values(slider), [0, 40, 100]);
+  drag(slider, [80], [105]);
+  assert.equal(says(slider), "53"); // 52.5 of 100, in whole numbers
+  lift(slider, [105]);
+  assert.deepEqual(home.calls, [["number.set_value", { entity_id: SECONDS, value: 53 }]]);
+});
+
+test("the pace works with the keyboard, in the steps of its number", async () => {
+  const card = add();
+  const popup = opened(card);
+  const keys = async (name, steps) => {
+    const slider = get(popup, "slider", name);
+    for (const [key, value] of Object.entries(steps)) {
+      press(slider, key);
+      const [[action, data], ...more] = home.calls.splice(0);
+      assert.deepEqual([action, data.value, more], ["number.set_value", value, []], key);
+      await settled();
+    }
+    assert.ok(!fire(slider, "keydown", { key: "Tab" }).prevented);
+  };
+
+  const tenths = { ArrowRight: 4.1, ArrowUp: 4.1, ArrowLeft: 3.9, ArrowDown: 3.9, PageUp: 5, PageDown: 3 };
+  await keys("Seconds per spot", { ...tenths, Home: 0.1, End: 60 });
+  change(card, LIGHT, "on", RAINBOW);
+  const ones = { ArrowRight: 129, ArrowUp: 129, ArrowLeft: 127, ArrowDown: 127, PageUp: 138, PageDown: 118 };
+  await keys("Speed", { ...ones, Home: 0, End: 255 });
+});
+
+test("a key that is held down is one call, when it is let go", () => {
+  const card = add();
+  change(card, SECONDS, "0.1");
+  const slider = get(opened(card), "slider", "Seconds per spot");
+
+  // Each number is what a person would write, and not what a computer makes of adding up tenths.
+  const seen = [];
+  for (let i = 0; i < 9; i += 1) {
+    assert.ok(fire(slider, "keydown", { key: "ArrowRight" }).prevented);
+    seen.push(says(slider));
+  }
+  assert.deepEqual(seen, ["0.2 s", "0.3 s", "0.4 s", "0.5 s", "0.6 s", "0.7 s", "0.8 s", "0.9 s", "1 s"]);
+  assert.deepEqual(home.calls, []);
+  fire(slider, "keyup", { key: "ArrowRight" });
+  assert.deepEqual(home.calls, [["number.set_value", { entity_id: SECONDS, value: 1 }]]);
+});
+
+test("the pace stays where it was put until Home Assistant has answered", async () => {
+  home.waits = true;
+  const card = add();
+  const slider = get(opened(card), "slider", "Seconds per spot");
+
+  drag(slider, [100]);
+  lift(slider, [100]);
+  card.hass = home.hass();
+  assert.equal(says(slider), "2.4 s");
+  change(card, SECONDS, "2.4");
+  home.open.pop().resolve();
+  await settled();
+  assert.equal(says(slider), "2.4 s");
+
+  drag(slider, [200]);
+  lift(slider, [200]);
+  home.open.pop().reject(new Error("no such luck"));
+  await settled();
+  assert.equal(says(slider), "2.4 s");
+});
+
+test("a finger on a row that goes away changes nothing", () => {
+  const card = add();
+  const popup = opened(card);
+  const slider = get(popup, "slider", "Seconds per spot");
+
+  drag(slider, [100], [150]);
+  change(card, LIGHT, "on", RAINBOW); // the next entry of a playlist, for example
+  lift(slider, [150]);
+  assert.equal(says(get(popup, "slider", "Speed")), "128");
+  change(card, LIGHT, "on", RUNNER);
+  assert.equal(says(get(popup, "slider", "Seconds per spot")), "4 s");
+
+  drag(slider, [100], [150]);
+  click(get(popup, "button", "Close"));
+  lift(slider, [150]);
+  opened(card);
+  assert.equal(says(slider), "4 s");
+  assert.deepEqual(home.calls, []);
+});
+
+test("a finger on the pace does not mind what happens above it", () => {
+  const popup = opened(add());
+  const slider = get(popup, "slider", "Seconds per spot");
+
+  drag(slider, [100], [150]);
+  click(get(popup, "button", "Color temperature")); // with another finger
+  assert.equal(says(slider), "12.1 s");
+  lift(slider, [150]);
+  assert.deepEqual(home.calls, [["number.set_value", { entity_id: SECONDS, value: 12.1 }]]);
+});
+
+test("the pace is in the numbers of the user, and in the unit of its entity", () => {
+  const card = add();
+  const formatEntityAttributeValue = ({ attributes }, name, value = attributes[name]) => {
+    assert.ok(["seconds_per_spot", "speed"].includes(name) && "controls" in attributes, name);
+    return String(value).replace(".", ",");
+  };
+  const slider = get(opened(card), "slider", "Seconds per spot");
+  card.hass = { ...home.hass(), formatEntityAttributeValue };
+
+  drag(slider, [100], [150]);
+  assert.equal(says(slider), "12,1 s");
+  fire(slider, "pointercancel", { pointerId: 1 });
+  home.change(LIGHT, "on", RAINBOW);
+  home.change(SPEED, "7", { unit_of_measurement: undefined });
+  card.hass = { ...home.hass(), formatEntityAttributeValue };
+  assert.equal(says(get(card, "slider", "Speed")), "7");
+});
+
+test("the numbers can be those of entities with other names", () => {
+  const names = { [SECONDS]: "number.pace", [SPEED]: "number.tempo" };
+  for (const [usual, name] of Object.entries(names)) {
+    home.states[name] = home.states[usual];
+    delete home.states[usual];
+  }
+  assert.deepEqual(paces(opened(add())), []);
+
+  const card = add({ seconds_entity: "number.pace", speed_entity: "number.tempo" });
+  const popup = opened(card);
+  press(get(popup, "slider", "Seconds per spot"), "End");
+  change(card, LIGHT, "on", RAINBOW);
+  press(get(popup, "slider", "Speed"), "End");
+  assert.deepEqual(home.calls, [
+    ["number.set_value", { entity_id: "number.pace", value: 60 }],
+    ["number.set_value", { entity_id: "number.tempo", value: 255 }],
+  ]);
+});
+
+test("a strip in a room has everything in its popup, whichever of its entities have the room in their IDs", () => {
+  const ids = {
+    [LIGHT]: "light.living_spots",
+    [PALETTE]: "select.living_spots_palette",
+    [DIRECTION]: "select.living_room_living_spots_direction",
+    [SECONDS]: "number.living_room_living_spots_seconds_per_spot",
+    [SPEED]: "number.living_spots_effect_speed",
+  };
+  home.states = Object.fromEntries(Object.entries(ids).map(([usual, id]) => [id, home.states[usual]]));
+  home.entities = Object.fromEntries(Object.values(ids).map((id) => [id, { device_id: "a strip" }]));
+  const card = add({ entity: ids[LIGHT] });
+  const popup = opened(card);
+
+  assert.match(read(popup), /\nEffect\n.*\nSeconds per spot\n4 s\nPalette\nDefault\nDirection\nForward$/);
+  press(get(popup, "slider", "Seconds per spot"), "End");
+  click(option(list(popup, "Direction"), "From the center outward"));
+  change(card, ids[LIGHT], "on", RAINBOW);
+  press(get(popup, "slider", "Speed"), "End");
+  assert.deepEqual(home.calls, [
+    ["number.set_value", { entity_id: ids[SECONDS], value: 60 }],
+    ["select.select_option", { entity_id: ids[DIRECTION], option: "center_out" }],
+    ["number.set_value", { entity_id: ids[SPEED], value: 255 }],
+  ]);
+});
+
+test("the card looks again when one of its entities changes, or the registry", () => {
+  const card = add();
+  const popup = opened(card);
+  const hass = home.hass(); // and nothing else in it changes, or the card would look again for that
+  const { [SECONDS]: pace, ...others } = hass.states;
+  const shows = (states, entities) => {
+    card.hass = { ...hass, states, entities };
+    return paces(popup).map((name) => [name, says(get(popup, "slider", name))]);
+  };
+
+  assert.deepEqual(shows(hass.states), [["Seconds per spot", "4 s"]]);
+  assert.deepEqual(shows({ ...others, [SECONDS]: { ...pace, state: "7.5" } }), [["Seconds per spot", "7.5 s"]]);
+  assert.deepEqual(shows(others), []);
+  assert.deepEqual(shows(hass.states), [["Seconds per spot", "4 s"]]); // it has come back
+
+  const renamed = { ...others, "number.pace": pace };
+  const strip = { device_id: "a strip" };
+  assert.deepEqual(shows(renamed), []);
+  const entities = { [LIGHT]: strip, "number.pace": { ...strip, translation_key: "seconds_per_spot" } };
+  assert.deepEqual(shows(renamed, entities), [["Seconds per spot", "4 s"]]);
+});
+
+test("the pace has the measures of Home Assistant's own thin slider", () => {
+  const css = add().shadowRoot.childNodes[0].textContent;
+  const size = (...what) => measure(css)(...what);
+  const rules = rulesOf(css);
+
+  // The numbers are in docs/adr/0022.
+  const high = size(".thin", "height")[0];
+  for (const line of [".thin::before", ".thin .bar"]) {
+    const [above, , below] = size(line, "inset");
+    assert.deepEqual([high - above - below, size(line, "border-radius")[0]], [4, 2], line);
+  }
+  // In a thin line, a fifth of a yellow light could not be seen on white. So the empty part is grey.
+  assert.equal(rules[".thin::before"].background, "var(--text)");
+  const handle = rules[".thin .bar::after"];
+  assert.deepEqual([size(".thin .bar::after", "width")[0], size(".thin .bar::after", "height")[0]], [16, 16]);
+  assert.deepEqual([handle["border-radius"], handle.background], ["50%", "currentColor"]);
+  assert.match(rules[".thin:focus-visible .bar::after"].outline, /solid/); // and not round 40 pixels of nothing
+  // Its middle is at the end of the line, so that it is where the finger is.
+  assert.equal(handle.inset, "-6px -8px auto auto");
+  for (const [at, wide] of [["0", 0], ["0.5", 150], ["1", 300]]) {
+    assert.equal(measure(css, { "--at": at })(".thin .bar", "width", 300)[0], wide);
+  }
+  // At both ends, it is as far from the rim of the box as the texts are, and nothing cuts it off.
+  assert.deepEqual([size(".thin", "margin")[1], size(".thin", "margin")[3]], [8, 8]);
+  assert.equal(rules[".thin"].overflow, "visible");
+  assert.equal(size(".pace", "padding")[1], size(".choose", "padding")[1]);
+});
+
 // --- palettes ------------------------------------------------------------------------------------
 
 /** Returns the gradients that can be seen somewhere. */
@@ -1352,9 +1699,13 @@ test("the guide says what every preset does", () => {
 test("everything that can be configured is in the visual editor", () => {
   const { schema, computeLabel } = FauxledCard.getConfigForm();
 
-  assert.deepEqual(schema.map((field) => field.name), ["entity", "name", "icon", "palette_entity", "direction_entity"]);
+  const others = ["palette_entity", "direction_entity", "seconds_entity", "speed_entity"];
+  assert.deepEqual(schema.map((field) => field.name), ["entity", "name", "icon", ...others]);
   assert.deepEqual(schema[0], { name: "entity", required: true, selector: { entity: { domain: "light", integration: "fauxled" } } });
   assert.deepEqual(schema[2].selector.select.options.map((icon) => icon.value), ["bulb", "spot", "strip"]);
+  const domains = schema.slice(3).map(({ selector: { entity } }) => `${entity.integration} ${entity.domain}`);
+  assert.deepEqual(domains, ["fauxled select", "fauxled select", "fauxled number", "fauxled number"]);
   assert.equal(computeLabel({ name: "palette_entity" }), "Palette, if it is not found by itself");
+  assert.equal(computeLabel({ name: "seconds_entity" }), "Seconds per spot, if it is not found by itself");
   assert.equal(computeLabel({ name: "entity" }), undefined); // Home Assistant has a label for it
 });

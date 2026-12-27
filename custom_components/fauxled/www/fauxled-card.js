@@ -3,12 +3,14 @@
 // Dependencies: none. A browser loads this file as it is; there is nothing to build.
 //
 // The tile and the popup look and behave like Home Assistant's own tile and dialog for a light. The
-// popup adds what those lack: the palettes, the direction, and why an effect does not suit a strip.
+// popup adds what those lack: the pace of an effect, the palettes, the direction, and why an effect
+// does not suit a strip.
 // All of it is drawn here, with sizes that were measured on Home Assistant's (docs/adr/0022).
 //
 // docs/guide.md#the-fauxled-card says how to use it, and docs/adr/0021 why it is made like this. It
-// knows Home Assistant only by what a card is given: setConfig(), and `hass` with the states and
-// callService(). Everything above the class Control is a plain function, for the tests in tests/js.
+// knows Home Assistant only by what a card is given: setConfig(), and `hass` with the states, the list
+// of entities and callService(). Everything above the class Control is a plain function, for the tests
+// in tests/js.
 
 const TYPE = "fauxled-card";
 const PAUSE = 500; // ms from one service call to the next while a finger is moving
@@ -23,9 +25,53 @@ const rounded = (number) => Math.round(number * 10) / 10;
 
 // --- the strip and its states ----------------------------------------------------------------------
 
-/** Returns the list that belongs to a strip, such as select.shelf_palette to light.shelf. */
-export function companion(light, kind) {
-  return `select.${light.slice("light.".length)}_${kind}`;
+// The entities of a strip that the popup changes besides its light, by the name of the control that
+// each is for. An ID ends like `ending`, and `option` names one that is not found by itself.
+const COMPANIONS = {
+  palette: { label: "Palette", option: "palette_entity", domain: "select", ending: "palette" },
+  direction: { label: "Direction", option: "direction_entity", domain: "select", ending: "direction" },
+  seconds_per_spot: {
+    label: "Seconds per spot",
+    option: "seconds_entity",
+    domain: "number",
+    ending: "seconds_per_spot",
+  },
+  speed: { label: "Speed", option: "speed_entity", domain: "number", ending: "effect_speed" },
+};
+
+const nameIn = (id) => id.slice(id.indexOf(".") + 1); // "shelf" in light.shelf
+
+/** Returns the usual ID of the entity for a control of a strip, as select.shelf_palette for light.shelf. */
+export function companion(light, control) {
+  const { domain, ending } = COMPANIONS[control];
+  return `${domain}.${nameIn(light)}_${ending}`;
+}
+
+/**
+ * Returns the ID of the entity for a control of a strip, or undefined if there is none.
+ *
+ * Home Assistant may have put the name of a room in front of the usual ID. Then it is the entity of
+ * this kind on the same device. If nobody knows the device, it is the first one whose ID ends like the
+ * usual one, unless that fits a light with a longer name too.
+ */
+export function entityOf({ states, entities }, light, control) {
+  const { domain, ending } = COMPANIONS[control];
+  const usual = companion(light, control);
+  const deviceOf = (id) => entities?.[id]?.device_id;
+  const device = deviceOf(light);
+  if (states[usual] && (!device || (deviceOf(usual) ?? device) === device)) return usual;
+
+  const ids = Object.keys(device ? entities : states)
+    .filter((id) => id.startsWith(`${domain}.`))
+    .sort();
+  if (device) {
+    const own = ids.filter((id) => deviceOf(id) === device);
+    const known = own.find((id) => entities[id].translation_key === control);
+    return known ?? own.find((id) => id.endsWith(`_${ending}`));
+  }
+  const fits = (id, strip) => `_${nameIn(id)}`.endsWith(`_${nameIn(companion(strip, control))}`);
+  const longer = Object.keys(states).filter((id) => id.startsWith("light.") && id.length > light.length);
+  return ids.find((id) => fits(id, light) && !longer.some((other) => fits(id, other)));
 }
 
 const isUsable = (state) => state !== undefined && !["unavailable", "unknown"].includes(state.state);
@@ -51,6 +97,18 @@ export function statusOf(hass, light) {
     }
   }
   return parts;
+}
+
+/**
+ * Returns the control that is the pace of the effect: seconds per spot for a native one, the speed for
+ * one of WLED's, or undefined if it has none. A light that does not list its controls has only the name
+ * of its effect.
+ */
+export function paceOf(light) {
+  const { controls, effect } = light?.attributes ?? {};
+  if (controls) return ["seconds_per_spot", "speed"].find((control) => control in controls);
+  if (!effect || effect === "Solid") return undefined;
+  return effect.startsWith("L-") ? "speed" : "seconds_per_spot";
 }
 
 /** Returns the effects of the strip. `refused` is why one does not suit its lights. */
@@ -183,6 +241,33 @@ export function valueAt(fraction, low, high) {
 /** Returns which part of the way a number is. */
 export function fractionOf(value, low, high) {
   return typeof value === "number" && high > low ? clamp((value - low) / (high - low), 0, 1) : 0;
+}
+
+// The scale of a slider: what is even along it, and the way back from there. On a logarithmic one, the
+// same way always makes a number so many times larger. So there is room for the small ones too.
+export const EVEN = [(number) => number, (even) => even];
+export const LOGARITHMIC = [Math.log, Math.exp];
+
+// Nothing is so many times larger than 0, so only an even scale can begin there.
+const scaleFrom = (min, scale) => (min > 0 ? scale : EVEN);
+
+/** Returns the nearest number that an entity takes, in whole steps from its lowest one. */
+function inSteps(number, { min, max, step }) {
+  const near = min + Math.round((number - min) / step) * step;
+  return clamp(Number(near.toPrecision(12)), min, max); // 0.1 + 2 * 0.1 is 0.30000000000000004
+}
+
+/** Returns the number of an entity at a part of its slider, which is 0-1, or beyond its ends. */
+export function numberAt(part, limits, scale) {
+  const [to, from] = scaleFrom(limits.min, scale);
+  const [low, high] = [to(limits.min), to(limits.max)];
+  return inSteps(from(low + part * (high - low)), limits);
+}
+
+/** Returns at which part of its slider a number is. */
+export function partOf(number, { min, max }, scale) {
+  const [to] = scaleFrom(min, scale);
+  return typeof number === "number" ? fractionOf(to(number), to(min), to(max)) : 0;
 }
 
 /** Returns the brightest colour with a hue, 0-360, and a saturation, 0-100. */
@@ -525,12 +610,46 @@ class Slider extends Control {
     return clamp(value + STEPS[key] * this.stride, this.low, this.high);
   }
 
+  /** Returns which part of it is filled. If that is undefined, it has no handle either. */
+  part(value) {
+    return value ? fractionOf(value, this.low, this.high) : undefined;
+  }
+
   draw(value) {
-    this.element.style.setProperty("--at", fractionOf(value, this.low, this.high));
-    mark(this.element, "data-empty", !value);
+    const part = this.part(value);
+    this.element.style.setProperty("--at", part ?? 0);
+    mark(this.element, "data-empty", part === undefined);
     mark(this.element, "aria-valuenow", value ?? this.low);
     mark(this.element, "aria-valuetext", this.text(value));
     this.onsay(this.text(value));
+  }
+}
+
+/** A thin slider for the number of an entity: within its limits, and in its steps. */
+class NumberSlider extends Slider {
+  constructor(label, scale, send) {
+    super({ label, kind: "thin", text: () => "", send });
+    this.scale = scale;
+    this.limit({});
+  }
+
+  limit({ min = 0, max = 100, step = 1 }) {
+    this.limits = { min, max, step };
+    this.stride = step;
+    this.range(min, max);
+  }
+
+  at(x) {
+    return numberAt(x, this.limits, this.scale);
+  }
+
+  step(key, value) {
+    const next = super.step(key, value);
+    return next === undefined ? undefined : inSteps(next, this.limits);
+  }
+
+  part(value) {
+    return partOf(value, this.limits, this.scale);
   }
 }
 
@@ -744,6 +863,32 @@ function panel(id, label, control) {
   return { id, label, control, note, element: el("section", { class: "panel", id }, line, control.element, note) };
 }
 
+/** A row for the pace of an effect: what that is called, its number, and a slider for it. */
+class Pace {
+  constructor(control, scale, send) {
+    const { label } = COMPANIONS[control];
+    const says = el("span", { class: "value" });
+    this.slider = new NumberSlider(label, scale, (value) => send("number.set_value", { value }, this.entity));
+    this.slider.onsay = (text) => write(says, text);
+    this.element = el("section", { class: "pace" }, el("p", {}, el("span", {}, label), says), this.slider.element);
+  }
+
+  /** The row is only there for a `number`. `written` turns a value into what people read. */
+  show(number, written) {
+    this.element.hidden = !number;
+    if (!number) {
+      this.slider.drop(); // a finger may still be on it
+      return;
+    }
+    const { state, attributes } = number.state;
+    const unit = attributes.unit_of_measurement;
+    this.entity = number.id;
+    this.slider.text = (value) => (unit ? `${written(value)} ${unit}` : `${written(value)}`);
+    this.slider.limit(attributes);
+    this.slider.show(Number(state));
+  }
+}
+
 /** A round button for one of Home Assistant's preset colours. */
 class Preset {
   constructor(choose) {
@@ -817,6 +962,10 @@ class Popup {
     );
 
     this.effects = new Choice("Effect", (effect) => send("light.turn_on", { effect }));
+    this.paces = {
+      seconds_per_spot: new Pace("seconds_per_spot", LOGARITHMIC, send),
+      speed: new Pace("speed", EVEN, send),
+    };
     const select = (option, { entity }) => send("select.select_option", { option }, entity);
     this.palette = new Choice("Palette", select);
     this.direction = new Choice("Direction", select);
@@ -841,7 +990,10 @@ class Popup {
           ...Object.values(this.dots),
         ),
         this.group,
-        ...this.choices.map((choice) => choice.element),
+        this.effects.element,
+        ...Object.values(this.paces).map((pace) => pace.element),
+        this.palette.element,
+        this.direction.element,
       ),
     );
     close.addEventListener("click", () => this.close());
@@ -878,6 +1030,7 @@ class Popup {
 
   close() {
     this.#drop();
+    for (const { slider } of Object.values(this.paces)) slider.drop();
     this.element.close();
   }
 
@@ -908,7 +1061,7 @@ class Popup {
     }
   }
 
-  show({ hass, light, name, status, palette, direction }) {
+  show({ hass, light, name, status, companions: { palette, direction, ...numbers } }) {
     const { effect, controls, color_mode: mode, color_temp_kelvin: kelvin } = light?.attributes ?? {};
     const { level, color, white } = this.panels;
     const unused = (what) => `${effect} does not use ${what}`;
@@ -942,6 +1095,11 @@ class Popup {
 
     const matters = (control) => !this.on || !effect || !controls || control in controls;
     this.effects.show(this.usable ? effectsOf(light) : []);
+    const pace = paceOf(light);
+    for (const [control, row] of Object.entries(this.paces)) {
+      const number = control === pace && isUsable(numbers[control].state) ? numbers[control] : undefined;
+      row.show(number, (value) => hass.formatEntityAttributeValue?.(light, control, value) ?? value);
+    }
     this.palette.entity = palette.id;
     const palettes = isUsable(palette.state) ? palettesOf(palette.state, light) : [];
     this.palette.show(palettes, matters("palette") ? "" : unused("the palette"));
@@ -962,6 +1120,7 @@ class Popup {
 export class FauxledCard extends (globalThis.HTMLElement ?? class {}) {
   #config;
   #hass;
+  #watched = []; // the IDs of all entities that the card shows
   #popup;
   #letGo;
   #send = (service, data = {}, entity = this.#config.entity) => {
@@ -1006,21 +1165,17 @@ export class FauxledCard extends (globalThis.HTMLElement ?? class {}) {
   // --- what Home Assistant asks of a card ---
 
   setConfig(config) {
-    const { entity, icon, palette_entity: palette, direction_entity: direction } = config ?? {};
+    const { entity, icon } = config ?? {};
     if (!/^light\./.test(entity)) throw new Error("Name the strip, as in entity: light.my_strip");
     if (icon && !Object.hasOwn(ICONS, icon)) {
       throw new Error(`The icon can be one of ${Object.keys(ICONS).join(", ")}`);
     }
-    for (const [key, id] of Object.entries({ palette_entity: palette, direction_entity: direction })) {
-      if (id && !/^select\./.test(id)) throw new Error(`The ${key} has to be a select entity`);
+    for (const { option, domain } of Object.values(COMPANIONS)) {
+      const id = config[option];
+      if (id && !`${id}`.startsWith(`${domain}.`)) throw new Error(`The ${option} has to be a ${domain} entity`);
     }
     this.#popup?.close();
-    this.#config = {
-      entity,
-      name: config.name,
-      palette: palette || companion(entity, "palette"),
-      direction: direction || companion(entity, "direction"),
-    };
+    this.#config = config;
     this.icon.replaceChildren(drawing(ICONS[icon || "bulb"]));
     this.#show();
   }
@@ -1029,9 +1184,11 @@ export class FauxledCard extends (globalThis.HTMLElement ?? class {}) {
   set hass(hass) {
     const before = this.#hass;
     this.#hass = hass;
-    const { entity, palette, direction } = this.#config ?? {};
-    const same = [entity, palette, direction].every((id) => before?.states[id] === hass.states[id]);
-    if (!before || !same || before.formatEntityState !== hass.formatEntityState) this.#show();
+    const same =
+      before &&
+      ["entities", "formatEntityState"].every((part) => before[part] === hass[part]) &&
+      this.#watched.every((id) => before.states[id] === hass.states[id]);
+    if (!same) this.#show();
   }
 
   getCardSize() {
@@ -1051,20 +1208,19 @@ export class FauxledCard extends (globalThis.HTMLElement ?? class {}) {
 
   static getConfigForm() {
     const icons = Object.keys(ICONS).map((icon) => ({ value: icon, label: icon[0].toUpperCase() + icon.slice(1) }));
-    const select = { entity: { domain: "select", integration: "fauxled" } };
-    const labels = {
-      palette_entity: "Palette, if it is not found by itself",
-      direction_entity: "Direction, if it is not found by itself",
-    };
+    const one = (domain) => ({ entity: { domain, integration: "fauxled" } });
+    const others = Object.values(COMPANIONS);
     return {
       schema: [
-        { name: "entity", required: true, selector: { entity: { domain: "light", integration: "fauxled" } } },
+        { name: "entity", required: true, selector: one("light") },
         { name: "name", selector: { text: {} } },
         { name: "icon", selector: { select: { options: icons, mode: "dropdown" } } },
-        { name: "palette_entity", selector: select },
-        { name: "direction_entity", selector: select },
+        ...others.map(({ option, domain }) => ({ name: option, selector: one(domain) })),
       ],
-      computeLabel: ({ name }) => labels[name],
+      computeLabel: ({ name }) => {
+        const other = others.find(({ option }) => option === name);
+        return other && `${other.label}, if it is not found by itself`;
+      },
     };
   }
 
@@ -1091,16 +1247,22 @@ export class FauxledCard extends (globalThis.HTMLElement ?? class {}) {
 
   #show() {
     if (!this.#config || !this.#hass) return;
-    const { entity, name, palette, direction } = this.#config;
+    const { entity, name } = this.#config;
     const { states } = this.#hass;
     const light = states[entity];
+    const companions = {};
+    this.#watched = [entity];
+    for (const [control, { option }] of Object.entries(COMPANIONS)) {
+      const id = this.#config[option] || entityOf(this.#hass, entity, control);
+      companions[control] = { id, state: states[id] };
+      this.#watched.push(id ?? companion(entity, control)); // one that is not there may still come
+    }
     const seen = {
       hass: this.#hass,
       light,
       name: name || light?.attributes.friendly_name || entity,
       status: statusOf(this.#hass, light),
-      palette: { id: palette, state: states[palette] },
-      direction: { id: direction, state: states[direction] },
+      companions,
     };
     const color = isOn(light) && light.attributes.rgb_color;
     const [hue, saturation] = rgbToHs(color || [0, 0, 0]);
@@ -1248,6 +1410,20 @@ svg { display: block; width: 24px; height: 24px; flex: none; }
 .scale::before { border-radius: inherit; background: var(--track); box-shadow: inset 0 0 0 1px var(--line); opacity: 1; }
 .scale .bar { background: none; }
 .scale .bar::after { box-shadow: 0 0 3px rgb(0 0 0 / 60%); }
+/* Like Home Assistant's own slider for a number. A finger has more room than the line that one sees. */
+.thin { height: 40px; margin: 0 8px; overflow: visible; }
+.thin::before, .thin .bar { inset: 18px 0; border-radius: 2px; }
+.thin::before { background: var(--text); }
+.thin .bar { width: calc(var(--at) * 100%); }
+.thin .bar::after {
+  inset: -6px -8px auto auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.thin:focus-visible { outline: none; }
+.thin:focus-visible .bar::after { outline: 2px solid var(--accent); outline-offset: 2px; }
 [data-held] .bar { transition: none; }
 [data-empty] .bar { display: none; }
 [aria-disabled="true"] { cursor: default; opacity: 0.5; }
@@ -1327,10 +1503,14 @@ canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
 .preset { position: relative; height: 40px; border-radius: 50%; background: var(--preset); box-shadow: inset 0 0 0 1px var(--line); }
 .preset[aria-pressed="true"]:focus-visible { outline-offset: 8px; }
 
-.choice { overflow: hidden; margin-top: 12px; border-radius: var(--corner); background: var(--soft); scroll-margin: 16px; }
+.choice, .pace { margin-top: 12px; border-radius: var(--corner); background: var(--soft); }
+.choice { overflow: hidden; scroll-margin: 16px; }
 .choose { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 12px; border-radius: inherit; text-align: start; }
 .choose .value { overflow: hidden; margin-inline-start: auto; color: var(--faint); text-overflow: ellipsis; white-space: nowrap; }
 .choose .gradient { flex: 1 1 40px; min-width: 40px; }
+.pace { padding: 10px 12px 0; }
+.pace p { display: flex; justify-content: space-between; gap: 12px; }
+.pace .value { color: var(--faint); }
 .choose svg { transition: transform 180ms ease-in-out; }
 .choose[aria-expanded="true"] svg { transform: rotate(180deg); }
 .choose:focus-visible, .option:focus-visible { outline-offset: -2px; }

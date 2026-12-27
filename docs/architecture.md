@@ -210,7 +210,10 @@ It draws what the entities of a strip report, and does what somebody taps with o
 it holds no state, and nothing in the integration knows whether there is a card. Two attributes are
 there for it: `gradients` of the list of palettes says where each palette has which colour, and
 `unsuitable_reasons` of the light why an effect is refused. The first comes from `gradient()` in the
-core's `palette.py`.
+core's `palette.py`. The attribute `controls`, which is there for everybody, decides what the popup
+has for an effect: a direction or none, and seconds per spot, a speed or neither. The card finds the
+entities for these by the device of the strip
+([ADR 0021](adr/0021-a-card-without-dependencies.md#which-entities-belong-to-a-strip)).
 
 ## Effects and the manifest
 

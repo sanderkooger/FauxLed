@@ -19,6 +19,8 @@ from homeassistant.setup import async_setup_component
 import fauxled
 from custom_components.fauxled import card
 from fakes import FakeLight, FakeTime, add_strip, call
+from fauxled.catalogue import CATALOGUE
+from fauxled.natives import NATIVES
 from harness import MockConfigEntry
 
 ROOT = Path(__file__).parents[2]
@@ -133,3 +135,27 @@ async def test_the_card_is_tested_with_what_a_strip_really_reports(
         assert state.state == expected["state"]
 
     await stop(hass, clock)
+
+
+async def test_the_strip_says_which_number_is_the_pace_of_an_effect(hass: HomeAssistant) -> None:
+    await add_strip(hass, *(FakeLight(f"l{i}", modes=("color_temp", "xy")) for i in range(5)))
+    numbers = {"seconds_per_spot": "seconds_per_spot", "speed": "effect_speed"}
+
+    seen = {}
+    for spec in CATALOGUE.values():
+        await call(hass, "fauxled.set_effect", effect=spec.name)
+        strip = hass.states.get("light.shelf")
+        assert strip is not None
+        seen[spec.name] = [name for name in numbers if name in strip.attributes["controls"]]
+        for name in seen[spec.name]:
+            number = hass.states.get(f"number.shelf_{numbers[name]}")
+            assert number is not None
+            assert float(number.state) == strip.attributes[name]
+
+    # The popup of the card has a row for that number, and none for an effect without a pace.
+    paces = {
+        spec.name: ["seconds_per_spot" if code in NATIVES else "speed"]
+        for code, spec in CATALOGUE.items()
+    }
+    still = ("Solid", "Spread", "L-Fireworks", "L-Solid Glitter", "L-Solid Pattern Tri")
+    assert seen == paces | {name: [] for name in still}

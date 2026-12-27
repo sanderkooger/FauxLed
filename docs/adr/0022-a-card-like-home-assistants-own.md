@@ -13,8 +13,9 @@ what the card is made of and how a browser gets it.
 3. **The popup is Home Assistant's dialog for a light, with the slider on its side.** It shows one
    control at a time: the brightness, the colour or the colour temperature. The dots below it choose
    which. Then come eight preset colours and the effect.
-4. **Palette and direction are all that we add.** They are lists like the one of the effects, and
-   come after it.
+4. **Palette, direction and the pace of the effect are all that we add.** The first two are lists
+   like the one of the effects. The pace is [a thin slider](#the-pace-of-the-effect), right below
+   the effect. *(Amended on 27 December 2026: up to 0.5.1, the popup had no pace.)*
 5. **Nothing was copied.** We measured in a browser what Home Assistant shows, looked at the actions
    that it sends, and drew and wrote all of it ourselves.
 
@@ -132,14 +133,87 @@ only there if the effect has one.
 Home Assistant's own box for the effect is narrower, has its label above the value and no arrow. Ours
 is as wide as the popup, because the colours of a palette need room.
 
+## The pace of the effect
+
+*Added on 27 December 2026.* How fast an effect is belongs to it as much as its palette does. But
+the two families have different numbers for that. So the row right below the effect goes by what the
+light has in its attribute `controls`:
+
+| In `controls` | The effect | The row | Its slider |
+|---|---|---|---|
+| `seconds_per_spot` | is a native one | **Seconds per spot**. More is slower. | from 0.1 to 60, on [a logarithmic scale](#a-logarithmic-scale) |
+| `speed` | is one of WLED's | **Speed**. For most of them, more is faster. | from 0 to 255, evenly |
+| neither | is Solid, Spread, L-Fireworks, L-Solid Glitter or L-Solid Pattern Tri | is not there | |
+
+- **No effect has both.** A test of the integration goes through all 148, and says which have none.
+- **It is a row for one entity**, `number.shelf_seconds_per_spot` or `number.shelf_effect_speed`,
+  with the limits, the steps and the unit of that. Without the entity, or while it is unavailable,
+  there is no row. ADR 0021 says
+  [how the card finds it](0021-a-card-without-dependencies.md#which-entities-belong-to-a-strip).
+- **It stays while the strip is off.** The strip goes on with the same effect, and its pace can be
+  changed before that.
+- **If a light has no `controls`**, the name of its effect decides: `L-` means a speed.
+
+### A thin slider
+
+A second bar like the one for the brightness would look as if it was just as important. In a list of
+entities, Home Assistant has a thin slider for a number, and that is what this one is like:
+
+| In pixels | Home Assistant's slider for a number | The one for the pace |
+|---|---|---|
+| Line | 4 high, with round ends | the same |
+| Handle | a circle of 16, with its middle at the value | the same |
+| The filled part and the handle | the primary colour of the theme | the colour of the light, as in the bar for the brightness |
+| The empty part | grey | the colour of the text, at a fifth of its strength |
+| Where a finger can hit it | the line and the handle in 2026.2.3, and 32 high in 2026.12.3 | 40 high |
+
+- **The empty part is grey** because a fifth of a yellow light cannot be seen on white in a line
+  that is this thin.
+- **It is one call of `number.set_value`**, when the finger lifts or the key is let go. Home
+  Assistant's own does the same for a finger, but makes a call for every press of a key.
+- **An arrow is one step** of the entity, and Page Up and Page Down are ten, as for the brightness.
+- **The value is written as Home Assistant writes it**, with the unit of the entity. For that, the
+  card asks for the attribute of the light with the same name. The state of the number itself would
+  be "4.0 s", next to the "4 s/spot" of the tile.
+
+### A logarithmic scale
+
+60 seconds are 600 times as much as 0.1. On an even slider, all numbers up to 1 would share the
+first 5 of 328 pixels. So here, the same way along the slider always makes the number so many times
+larger. At a part `p` of the way, from 0 to 1, it is
+
+```text
+seconds = min · (max / min)^p = 0.1 · 600^p          p = ln(seconds / min) / ln(max / min)
+```
+
+and then the nearest number that the entity takes:
+
+| Seconds per spot | Place on the slider | On an even one |
+|---|---|---|
+| 0.1 | 0 % | 0 % |
+| 0.5 | 25 % | 1 % |
+| 1 | 36 % | 2 % |
+| 2.4 | 50 % | 4 % |
+| 4 | 58 % | 7 % |
+| 10 | 72 % | 17 % |
+| 60 | 100 % | 100 % |
+
+Up to 5 seconds, every tenth has a pixel of its own. At the right end, a pixel is more than a
+second, and the arrow keys reach what is in between. An entity that begins at 0 or below gets an
+even scale, because nothing is so many times larger than 0.
+
 ## How it was tried
 
 In the frontends of 2026.12.3 and 2026.2.3, with simulated lights: with a mouse, the keyboard and a
 finger in Chromium, and with a mouse and the keyboard in Firefox. The numbers above come from
-Chromium.
+Chromium. The pace was tried in the same way, on a strip whose entities have the name of the room in
+only some of their IDs, and on one without a room.
 
 ## Left open
 
+- **What the speed is.** Some of WLED's effects use that slider for something else, such as the
+  minutes that L-Sunrise takes. The attribute `controls` has WLED's word for it. But the row always
+  says Speed, like the entity.
 - **Other favourites.** Home Assistant lets people choose their own preset colours for a light. It
   does not tell a card about them, so ours always has the first eight.
 - **Another release of Home Assistant** may change its tile. Nobody has promised these numbers, so

@@ -196,8 +196,10 @@ Only the first of these options is needed:
 | `entity` | The light of the strip |
 | `name` | What to write on the tile instead of the name of the strip |
 | `icon` | `bulb`, `spot` or `strip`. The card draws them itself, so it does not know the `mdi:` icons. |
-| `palette_entity` | The list of palettes, if you have renamed it. Otherwise, the card looks for `select.shelf_palette`. |
-| `direction_entity` | The same for the list of directions, `select.shelf_direction` |
+| `palette_entity` | The list of palettes, if the card does not find it by itself |
+| `direction_entity` | The same for the list of directions |
+| `seconds_entity` | The same for the number of seconds per spot |
+| `speed_entity` | The same for the number of the effect speed |
 
 ```yaml
 type: custom:fauxled-card
@@ -205,6 +207,10 @@ entity: light.shelf
 name: Bookcase
 icon: strip
 ```
+
+You will hardly ever need the last four. `select.shelf_palette` and `number.shelf_effect_speed`
+belong to `light.shelf`, and the card also finds them if you have renamed them, or if Home Assistant
+has put the name of a room in front, as in `number.living_room_shelf_effect_speed`.
 
 This is in the popup, and all of it works with the keyboard too:
 
@@ -217,13 +223,19 @@ This is in the popup, and all of it works with the keyboard too:
 | Colour temperature | [White light](#white-light), from the warmest to the coolest that the lights have. It follows your finger too. | Arrows for 50 K, Page Up and Page Down for 500 K, Home, End |
 | Eight preset colours | Four whites and four colours, [the same as in Home Assistant](#the-preset-colours). The one that the strip shows has a ring. | Space, Enter |
 | Effect | All effects, in the order of the list. Those that [do not suit the strip](#effects-that-do-not-suit-every-strip) are pale and say why. | Up and down, Home, End, the first letters of a name, and then Enter |
+| Seconds per spot, or Speed | How fast the effect is. A [native effect](#native-effects) has [seconds per spot](#seconds-per-spot), and a higher number is slower. One of WLED's has a speed from 0 to 255. One command when you let go. It is only there if the effect has one of the two. | Arrows for 0.1 seconds, or for 1 of the speed. Page Up and Page Down for ten times that, Home, End |
 | Palette | All palettes. The colours of the one that is on are larger, and also there while the list is closed. The four that are made of the strip's own colours, such as `* Color 1`, show those that it has now. | The same |
 | Direction | Where a [native effect](#native-effects) runs. It is only there if the effect has a direction. | The same |
 
 A tap on Effect, Palette or Direction opens its list, and another one closes it. What your lights
 cannot show is not there, such as the dot for the colour on white lights. If the effect does not use
-the colour or the palette, the popup says so. Speeds and all other controls are on
+the colour or the palette, the popup says so. All other controls are on
 [the page of the strip](#the-controls-of-an-effect).
+
+The slider for the seconds has a
+[logarithmic scale](adr/0022-a-card-like-home-assistants-own.md#a-logarithmic-scale): 0.1 is at its
+left end, 2.4 in the middle and 60 at its right end. So a short time can be chosen as exactly as a
+long one.
 
 - **After an update of FauxLed**, and after you have added your first strip, reload the dashboard.
   If your Home Assistant is older than 2026.11, do it twice.
@@ -351,10 +363,11 @@ A calm wave from the middle to both ends, for a script or an automation:
 
 ### Seconds per spot
 
-The number **Seconds per spot**, on the page of the strip, is how long a colour takes from one light
-to the next. It goes from 0.1 to 60, and starts at 4: along five lights, a wave then takes 20
-seconds. Change it whenever you like. Everything stays where it is, and goes on at the new pace.
-WLED's speed slider does nothing here, but the master speed counts.
+The number **Seconds per spot** is how long a colour takes from one light to the next. It is on the
+page of the strip, and in the popup of [the card](#the-fauxled-card). It goes from 0.1 to 60, and
+starts at 4: along five lights, a wave then takes 20 seconds. Change it whenever you like.
+Everything stays where it is, and goes on at the new pace. WLED's speed slider does nothing here,
+but the master speed counts.
 
 A light needs time to answer before its next command, and a network of bulbs cannot carry any number
 of them. So a fade lasts at least one and a half times as long as your lights take to answer, and a

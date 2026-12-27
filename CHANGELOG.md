@@ -10,6 +10,8 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+## 0.5.0 — 27 December 2026
+
 ### Breaking change
 
 - **Whatever compares the attribute `effect` of a strip with an old name, such as "Aurora", is

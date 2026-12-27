@@ -7,6 +7,7 @@ and what the integration tells it. This amends H7, which left a card out of v1.
 
 1. **FauxLed brings a card**, `custom:fauxled-card`: a tile like Home Assistant's own for a light,
    and a popup with brightness, colour, colour temperature, effect, palette and direction.
+   [ADR 0022](0022-a-card-like-home-assistants-own.md) says how they look, and what a finger does on them.
 2. **It is one file of plain JavaScript**, `www/fauxled-card.js` in the integration. It has no
    dependencies, and nothing builds it: a browser loads the file that is in the repository.
 3. **It uses what Home Assistant documents for cards**, and the variables of its themes. There is
@@ -125,9 +126,11 @@ there. Three things in the frontend are different since 2026.11:
 plain functions, which `helpers.test.mjs` calls. `card.test.mjs` uses the whole card like a person:
 it looks for a button by its name, drags a finger over a slider and reads what the page says.
 
-- **The page is made up** in `dom.mjs`, in about 240 lines: a tree of elements, and events that go
+- **The page is made up** in `dom.mjs`, in about 250 lines: a tree of elements, and events that go
   up in it. A package that imitates a browser would have been the first dependency of the project
   that does not come through uv.
+- **It has no sizes**, so `css.mjs` works out what the lengths in the stylesheet come to in a theme.
+  That is there since [a theme took all margins off the tile](0022-a-card-like-home-assistants-own.md#themes-and-a-border-of-0).
 - **The states are real.** A test of the integration compares `strip.json` with what a strip
   reports. If an attribute changes, that test fails before the card does.
 - **What a made-up page cannot show was tried by hand**, in the frontends of 2026.12.3 and 2026.2.3

@@ -10,6 +10,26 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+### Changed
+
+- **The FauxLed card looks and works like Home Assistant's own for a light.** The tile is as tall as
+  the ones next to it, with its slider in the same place.
+  [How to use it](docs/guide.md#the-fauxled-card)
+  - **A tap on its icon switches the strip on or off.** Before, it opened the popup. Hold the icon
+    for half a second for that, or tap anywhere else on the tile.
+  - **The popup shows one control at a time**: a large slider for the brightness, the colour wheel or
+    the colour temperature. The dots below it choose which, and the popup begins with what the strip
+    is showing.
+  - **Eight preset colours**, the same as in Home Assistant's dialog: four whites and four colours.
+  - **Effect, Palette and Direction have the same shape.** The box of the palette shows the colours
+    of the one that is on, also while its list is closed.
+
+### Fixed
+
+- **The tile of the card had no margins in some themes**: its icon was at the very edge, and its
+  slider went from one side to the other. That happened in themes that write the width of the border
+  as `0` instead of `0px`.
+
 ## 0.5.0 — 27 December 2026
 
 ### Breaking change

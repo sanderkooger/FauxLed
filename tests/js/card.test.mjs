@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, mock, test } from "node:test";
 
+import { measure, rulesOf } from "./css.mjs";
 import { click, drag, every, FakeElement, fire, get, lift, look, press, read, Registry } from "./dom.mjs";
-import { FauxledCard } from "../../custom_components/fauxled/www/fauxled-card.js";
+import { FauxledCard, presetsOf } from "../../custom_components/fauxled/www/fauxled-card.js";
 
 const STRIP = readFileSync(new URL("strip.json", import.meta.url), "utf8");
 const LIGHT = "light.shelf";
@@ -68,11 +69,25 @@ function opened(card) {
   return get(card, "dialog", "Shelf");
 }
 
+/** Taps one of the dots in the popup, and returns the control that it shows. */
+function turn(popup, name) {
+  click(get(popup, "button", name));
+  return get(popup, "slider", name);
+}
+
+/** Returns how large the letters of a text are, and how high a line of it. */
+function text(css, selector) {
+  const [size] = measure(css)(selector, "font-size");
+  return [size, Number((size * rulesOf(css)[selector]["line-height"]).toFixed(1))];
+}
+
 /** Lets promises that are fulfilled have their effect. */
 const settled = () => new Promise((resolve) => setImmediate(resolve));
 
 const values = (slider) => ["aria-valuemin", "aria-valuenow", "aria-valuemax"].map((name) => Number(slider.getAttribute(name)));
 const says = (slider) => slider.getAttribute("aria-valuetext");
+const labels = (elements) => elements.map((element) => element.getAttribute("aria-label"));
+const pressed = (group) => labels(every(group, "button").filter((one) => one.getAttribute("aria-pressed") === "true"));
 const options = (list) => every(list, "option");
 const option = (list, name) => get(list, "option", name);
 const chosen = (list) => options(list).filter((one) => one.getAttribute("aria-selected") === "true").map((one) => read(one).split("\n")[0]);
@@ -202,15 +217,26 @@ test("a strip that is not there does no harm", () => {
   drag(slider, [20], [150]);
   lift(slider, [150]);
   press(slider, "ArrowRight");
+  const icon = get(card, "switch", "light.shelf");
+  assert.equal(icon.getAttribute("aria-disabled"), "true");
+  click(icon);
   assert.deepEqual(home.calls, []);
 
-  click(get(card, "button", "light.shelf"));
+  drag(icon, [20, 20]);
+  mock.timers.tick(500); // a long press opens the popup all the same, as a tap on the tile does
+  lift(icon, [20, 20]);
   const popup = get(card, "dialog", "light.shelf");
-  assert.equal(get(popup, "switch", "Power").getAttribute("aria-disabled"), "true");
-  click(get(popup, "switch", "Power"));
+  for (const power of [get(popup, "switch", "Power"), get(popup, "button", "Toggle")]) {
+    assert.equal(power.getAttribute("aria-disabled"), "true");
+    click(power);
+  }
   assert.deepEqual(home.calls, []);
-  for (const name of ["Color", "Color temperature"]) assert.equal(look(popup, "slider", name), undefined);
-  for (const name of ["Effect", "Palette", "Direction"]) assert.equal(look(popup, "button", name), undefined);
+  assert.deepEqual(labels(every(popup, "slider")), ["Brightness"]);
+  assert.equal(get(popup, "slider", "Brightness").getAttribute("aria-disabled"), "true");
+  for (const name of ["Color", "Color temperature", "Effect", "Palette", "Direction"]) {
+    assert.equal(look(popup, "button", name), undefined, name);
+  }
+  assert.equal(look(popup, "group", "Preset colors"), undefined);
 });
 
 test("a light that says nothing about itself can still be dimmed", () => {
@@ -233,6 +259,198 @@ test("the icon has the colour of the light, as long as that is a colour", () => 
   assert.equal(tint(), "");
   change(card, LIGHT, "off", { rgb_color: null, hs_color: null });
   assert.equal(tint(), "");
+});
+
+test("the tile has the measures of Home Assistant's own, whatever border the theme gives it", () => {
+  const css = add().shadowRoot.childNodes[0].textContent;
+
+  // Some themes write 0 and not 0px, and then a sum with it is an error.
+  for (const border of ["1px", "0px", "0", "3px"]) {
+    const size = measure(css, { "--ha-card-border-width": border });
+    const outside = size(".content", "margin").map((margin) => margin + size(".tile", "border-width")[0]);
+    assert.deepEqual(outside, [0, 0, 0, 0], border); // so all of these begin at the rim of the card
+    assert.deepEqual(size(".row", "padding"), [0, 10, 0, 10], border);
+    assert.deepEqual(size(".tile .slider", "margin"), [0, 12, 12, 12], border);
+  }
+
+  // The numbers are in docs/adr/0022.
+  const size = (...what) => measure(css)(...what)[0];
+  const rules = rulesOf(css);
+  assert.deepEqual([size(".icon", "width"), size("svg", "width"), size(".row", "gap")], [36, 24, 10]);
+  assert.equal(size(".icon::after", "inset"), -6); // where a finger still hits it
+  assert.deepEqual([text(css, ".row .state"), rules[".row .state"].color], [[12, 14.4], undefined]);
+  assert.deepEqual([size(":host", "font-size"), rules[".row .name"]["line-height"]], [14, "1.6"]);
+  assert.equal(size(".row", "min-height") + size(".slider", "height") + 12, 110); // and so high is the card
+  assert.deepEqual([size(".slider", "height"), size(".slider", "border-radius")], [42, 12]);
+  for (const faint of [".icon::before", ".slider::before"]) {
+    assert.deepEqual([rules[faint].background, rules[faint].opacity], ["currentColor", "0.2"]);
+  }
+  // The bar has a white handle at its end, and room for it even if it is as short as can be.
+  const handle = rules[".bar::after"];
+  assert.deepEqual([handle.inset, handle.background], ["var(--above) var(--beside) var(--above) auto", "#fff"]);
+  const [high, beside] = [42 - 2 * size(".slider", "--above", 42), size(".slider", "--beside")];
+  assert.deepEqual([size(".bar::after", "width"), high, beside], [4, 21, 5]);
+  assert.equal(size(".bar", "border-radius"), 8);
+  const long = (at) => measure(css, { "--at": at })(".bar", "width", 366)[0];
+  assert.deepEqual([long("0"), long("1")], [11, 366]);
+});
+
+test("the popup has the measures of Home Assistant's dialog, with the slider on its side", () => {
+  const css = add().shadowRoot.childNodes[0].textContent;
+  const rules = rulesOf(css);
+  const size = (...what) => measure(css)(...what)[0];
+  const [above, , below] = measure(css)("header", "padding");
+
+  // The numbers are in docs/adr/0022.
+  assert.equal(above + size(".round", "height") + below, 68);
+  assert.deepEqual(text(css, "h2"), [20, 24]);
+  assert.deepEqual([rules[".large"].width, size(".large", "height"), size(".large", "border-radius")], ["100%", 48, 24]);
+  assert.deepEqual([size(".large", "--handle"), 48 - 2 * size(".large", "--above")], [10, 32]);
+  assert.deepEqual([size(".wheel", "width"), size(".wheel", "height")], [240, 240]);
+  assert.deepEqual([size(".dot", "width"), size(".dots", "border-radius"), size(".disc", "width")], [48, 28, 28]);
+  const chosen = '.dot[aria-pressed="true"]';
+  assert.deepEqual([size(`${chosen} svg`, "width"), 28 - 2 * size(`${chosen} .disc::after`, "inset")], [40, 40]);
+  assert.equal(rules[".presets"]["grid-template-columns"], "repeat(4, 40px)");
+  assert.deepEqual([size(".preset", "height"), size(".presets", "gap")], [40, 16]);
+  assert.deepEqual([size(".choose", "min-height"), size(".choice", "border-radius")], [48, 12]);
+});
+
+// --- its icon, which is the power button ---------------------------------------------------------
+
+test("a short press of the icon switches the strip on or off, once", () => {
+  const card = add();
+  const icon = get(card, "switch", "Shelf");
+  assert.equal(icon.getAttribute("aria-checked"), "true");
+
+  drag(icon, [20, 20]);
+  mock.timers.tick(499);
+  lift(icon, [20, 20]);
+  mock.timers.tick(5000);
+
+  assert.deepEqual(home.calls, [["light.toggle", { entity_id: LIGHT }]]);
+  assert.equal(look(card, "dialog", ""), undefined);
+  change(card, LIGHT, "off");
+  assert.equal(icon.getAttribute("aria-checked"), "false");
+});
+
+test("a long press of the icon opens the popup, and switches nothing", () => {
+  const card = add();
+  const icon = get(card, "switch", "Shelf");
+
+  drag(icon, [20, 20]);
+  mock.timers.tick(499);
+  assert.equal(look(card, "dialog", ""), undefined);
+  mock.timers.tick(1);
+  assert.ok(look(card, "dialog", "Shelf")); // the finger is still down
+  lift(icon, [20, 20]);
+  mock.timers.tick(5000);
+  assert.deepEqual(home.calls, []);
+
+  click(get(card, "button", "Close"));
+  drag(icon, [20, 20]);
+  lift(icon, [20, 20]); // the next one is a short one again
+  assert.deepEqual(home.calls, [["light.toggle", { entity_id: LIGHT }]]);
+  assert.equal(look(card, "dialog", ""), undefined);
+});
+
+test("a press that goes astray never becomes a long one", () => {
+  const events = {
+    "the finger leaves the icon": (icon) => fire(icon, "pointerleave", { pointerId: 1 }),
+    "the page scrolls": (icon) => fire(icon, "pointercancel", { pointerId: 1 }),
+    "the finger slides away": (icon) => fire(icon, "pointermove", { pointerId: 1, clientX: 31, clientY: 20 }),
+    "the finger lifts": (icon) => fire(icon, "pointerup", { pointerId: 1, clientX: 20, clientY: 20 }),
+    "the card goes away": (_, card) => {
+      card.remove();
+      card.disconnectedCallback();
+    },
+  };
+  for (const [name, happens] of Object.entries(events)) {
+    const card = add();
+    const icon = get(card, "switch", "Shelf");
+    drag(icon, [20, 20]);
+    mock.timers.tick(300);
+    happens(icon, card);
+    mock.timers.tick(5000);
+
+    assert.equal(look(card, "dialog", ""), undefined, name);
+    assert.deepEqual(home.calls, [], name);
+  }
+
+  const card = add();
+  drag(get(card, "switch", "Shelf"), [20, 20], [25, 17], [16, 22]); // a finger is never quite still
+  mock.timers.tick(500);
+  assert.ok(look(card, "dialog", "Shelf"));
+});
+
+test("the other buttons of a mouse do nothing on the icon", () => {
+  const card = add();
+  const icon = get(card, "switch", "Shelf");
+
+  fire(icon, "pointerdown", { pointerId: 1, button: 2, clientX: 20, clientY: 20 });
+  assert.ok(fire(icon, "contextmenu", { button: 2 }).prevented); // there is no menu on Home Assistant's own either
+  mock.timers.tick(5000);
+
+  assert.equal(look(card, "dialog", ""), undefined);
+  assert.deepEqual(home.calls, []);
+});
+
+test("the menu that a touch screen has for a long press does not get in the way", () => {
+  const card = add();
+  const icon = get(card, "switch", "Shelf");
+
+  drag(icon, [20, 20]);
+  mock.timers.tick(400);
+  assert.ok(fire(icon, "contextmenu", { button: 0 }).prevented);
+  assert.equal(look(card, "dialog", ""), undefined);
+  mock.timers.tick(100);
+  assert.ok(look(card, "dialog", "Shelf"));
+  assert.ok(fire(icon, "contextmenu", { button: 0 }).prevented); // some phones are slower than that
+  lift(icon, [20, 20]);
+  assert.deepEqual(home.calls, []);
+});
+
+test("the icon works with the keyboard", () => {
+  const card = add();
+  const icon = get(card, "switch", "Shelf");
+  const isOpen = () => {
+    const popup = look(card, "dialog", "Shelf");
+    if (popup) click(get(popup, "button", "Close"));
+    return Boolean(popup);
+  };
+
+  // A browser makes a click of Enter and of the space bar, and of Enter as often as it repeats itself.
+  assert.ok(!fire(icon, "keydown", { key: "Enter" }).prevented);
+  fire(icon, "click", { detail: 0 });
+  assert.ok(fire(icon, "keydown", { key: "Enter", repeat: true }).prevented);
+  assert.ok(!fire(icon, "keydown", { key: "Tab", repeat: true }).prevented);
+  assert.deepEqual(home.calls.splice(0), [["light.toggle", { entity_id: LIGHT }]]);
+  assert.ok(!isOpen());
+
+  assert.equal(icon.getAttribute("aria-keyshortcuts"), "Shift+Enter");
+  assert.ok(fire(icon, "keydown", { key: "Enter", shiftKey: true }).prevented); // so it is no click
+  assert.ok(fire(icon, "keydown", { key: "Enter", shiftKey: true, repeat: true }).prevented);
+  assert.ok(isOpen());
+  assert.ok(fire(icon, "contextmenu", { button: 0 }).prevented); // the menu key, or Shift+F10
+  assert.ok(isOpen());
+  assert.deepEqual(home.calls, []);
+});
+
+test("after a long press, a key still counts", () => {
+  const card = add();
+  const icon = get(card, "switch", "Shelf");
+  drag(icon, [20, 20]);
+  mock.timers.tick(500);
+  click(get(card, "button", "Close")); // not every browser tells the icon that the finger has lifted
+
+  fire(icon, "click", { detail: 0 });
+  assert.deepEqual(home.calls.splice(0), [["light.toggle", { entity_id: LIGHT }]]);
+
+  drag(icon, [20, 20]);
+  mock.timers.tick(500);
+  click(get(card, "button", "Close"));
+  fire(icon, "keydown", { key: "ContextMenu" });
+  fire(icon, "contextmenu", { button: 0 });
+  assert.ok(look(card, "dialog", "Shelf"));
 });
 
 // --- a slider ------------------------------------------------------------------------------------
@@ -417,12 +635,16 @@ test("a tap on the tile opens the popup, and it can be closed again", () => {
   fire(popup, "pointerdown", beside);
   fire(popup, "click", beside);
   assert.equal(look(card, "dialog", ""), undefined);
+
+  opened(card); // by a long press, for example, whose click may still come when the finger lifts
+  fire(popup, "click", beside);
+  assert.ok(look(card, "dialog", "Shelf"));
 });
 
 test("a popup does not outlive its card", () => {
   const card = add();
   const popup = opened(card);
-  drag(get(popup, "slider", "Color temperature"), [100], [80]);
+  drag(turn(popup, "Color temperature"), [100], [80]);
 
   card.remove();
   card.disconnectedCallback();
@@ -482,11 +704,107 @@ test("the brightness is in the popup too", () => {
   assert.deepEqual(home.calls, [["light.turn_on", { entity_id: LIGHT, brightness_pct: 10 }]]);
 });
 
+// --- the dots, which choose what one changes ------------------------------------------------------
+
+test("one control is there at a time, and the dots choose which", () => {
+  const popup = opened(add());
+  const dots = get(popup, "group", "What to change");
+  const controls = () => labels(every(popup, "slider"));
+
+  assert.deepEqual(labels(every(dots, "button")), ["Toggle", "Brightness", "Color", "Color temperature"]);
+  assert.deepEqual([controls(), pressed(dots)], [["Brightness"], ["Brightness"]]);
+  const turns = { Color: "Color wheel", "Color temperature": "Color temperature", Brightness: "Brightness" };
+  for (const [dot, control] of Object.entries(turns)) {
+    click(get(dots, "button", dot));
+    assert.deepEqual([controls(), pressed(dots)], [[control], [dot]]);
+  }
+  assert.deepEqual(home.calls, []); // to look at something changes nothing
+});
+
+test("the popup begins with what the strip shows, every time", () => {
+  const card = add();
+  const popup = opened(card);
+  const dots = get(popup, "group", "What to change");
+  const begins = (state, attributes) => {
+    click(get(popup, "button", "Close"));
+    change(card, LIGHT, state, attributes);
+    opened(card);
+    return pressed(dots)[0];
+  };
+
+  for (const mode of ["hs", "rgb", "rgbw", "rgbww", "xy"]) assert.equal(begins("on", { color_mode: mode }), "Color", mode);
+  assert.equal(begins("on", { color_mode: "color_temp" }), "Color temperature");
+  assert.equal(begins("on", { color_mode: "brightness" }), "Brightness");
+  click(get(dots, "button", "Color"));
+  assert.equal(begins("off", { color_mode: null }), "Brightness");
+});
+
+test("the dot that one has chosen stays, whatever the strip does", () => {
+  const card = add();
+  const popup = opened(card);
+  const dots = get(popup, "group", "What to change");
+  click(get(dots, "button", "Color"));
+
+  change(card, LIGHT, "on", { color_mode: "color_temp", color_temp_kelvin: 2700 });
+  change(card, PALETTE, "Party");
+  change(card, LIGHT, "off", { color_mode: null });
+  assert.deepEqual(pressed(dots), ["Color"]);
+
+  change(card, LIGHT, "unavailable"); // there is no wheel for a moment
+  assert.deepEqual(pressed(dots), ["Brightness"]);
+  change(card, LIGHT, "on");
+  assert.deepEqual(pressed(dots), ["Color"]);
+  assert.ok(look(popup, "slider", "Color wheel"));
+});
+
+test("a control still works if one went to another with a finger on it", () => {
+  const popup = opened(add());
+  drag(turn(popup, "Color").parentNode, [100, 100], [200, 100]);
+
+  turn(popup, "Brightness");
+  mock.timers.tick(5000);
+  assert.deepEqual(home.calls, []);
+
+  const wheel = turn(popup, "Color").parentNode;
+  drag(wheel, [100, 100], [0, 100]);
+  lift(wheel, [0, 100]);
+  assert.deepEqual(home.calls, [["light.turn_on", { entity_id: LIGHT, hs_color: [180, 100] }]]);
+});
+
+test("the first dot switches the strip on or off", () => {
+  const popup = opened(add());
+
+  click(get(popup, "button", "Toggle"));
+
+  assert.deepEqual(home.calls, [["light.toggle", { entity_id: LIGHT }]]);
+  assert.deepEqual(pressed(get(popup, "group", "What to change")), ["Brightness"]); // it is no control
+});
+
+test("the line above a control follows the finger", () => {
+  const card = add();
+  const popup = opened(card);
+  const slider = get(popup, "slider", "Brightness");
+  const line = () => read(slider.parentNode);
+
+  assert.equal(line(), "Brightness · 62 %");
+  drag(slider, [100], [80]);
+  assert.equal(line(), "Brightness · 40 %");
+  fire(slider, "pointercancel", { pointerId: 1 });
+  assert.equal(line(), "Brightness · 62 %");
+  change(card, LIGHT, "off", { brightness: null });
+  assert.equal(line(), "Brightness · Off");
+
+  const white = turn(popup, "Color temperature");
+  assert.equal(read(white.parentNode), "Color temperature · Not in use");
+  drag(white, [0], [100]);
+  assert.equal(read(white.parentNode), "Color temperature · 4168 K");
+});
+
 // --- the colour ----------------------------------------------------------------------------------
 
 test("the wheel shows the colour of the strip", () => {
   const card = add();
-  const wheel = get(opened(card), "slider", "Color");
+  const wheel = turn(opened(card), "Color");
 
   assert.equal(says(wheel), "Hue 38°, saturation 100 %"); // an effect without this colour keeps it
   change(card, LIGHT, "on", { color_mode: "rgb", rgb_color: [128, 128, 255], hs_color: [240, 49.8] });
@@ -497,7 +815,7 @@ test("the wheel shows the colour of the strip", () => {
 
 test("a finger on the wheel sends two colours a second at most, and the last one in any case", () => {
   const popup = opened(add());
-  const wheel = get(popup, "slider", "Color").parentNode; // 200 by 200 pixels
+  const wheel = turn(popup, "Color").parentNode; // 200 by 200 pixels
   const colors = () => home.calls.splice(0).map(([action, data]) => [action, data.hs_color]);
 
   drag(wheel, [100, 100], [200, 100], [150, 100]);
@@ -527,7 +845,7 @@ test("a finger on the wheel sends two colours a second at most, and the last one
 
 test("a short touch of the wheel is one call", () => {
   const popup = opened(add());
-  const wheel = get(popup, "slider", "Color").parentNode;
+  const wheel = turn(popup, "Color").parentNode;
 
   drag(wheel, [100, 100], [60, 100], [0, 100]);
   mock.timers.tick(300);
@@ -540,7 +858,7 @@ test("a short touch of the wheel is one call", () => {
 test("the wheel works with the keyboard", async () => {
   const card = add();
   change(card, LIGHT, "on", { hs_color: [2, 50], rgb_color: [255, 132, 128], color_mode: "rgb" });
-  const wheel = get(opened(card), "slider", "Color");
+  const wheel = turn(opened(card), "Color");
 
   const steps = {
     ArrowRight: [7, 50],
@@ -564,6 +882,8 @@ test("the popup says when the effect does not use the colour", () => {
   const popup = opened(card);
   const note = "Aurora (native) does not use this color";
 
+  assert.ok(!read(popup).includes(note)); // that matters to nobody who changes the brightness
+  turn(popup, "Color");
   assert.ok(read(popup).includes(note));
   change(card, LIGHT, "on", { color_mode: "rgb", effect: "L-Aurora" });
   assert.ok(!read(popup).includes("does not use this color"));
@@ -573,25 +893,93 @@ test("the popup says when the effect does not use the colour", () => {
 
 test("lights without colours have no wheel, and lights without whites no temperature", () => {
   const card = add();
+  const dots = get(opened(card), "group", "What to change");
+  const with_ = (...modes) => {
+    change(card, LIGHT, "on", { supported_color_modes: modes });
+    return labels(every(dots, "button")).slice(2);
+  };
+
+  assert.deepEqual(with_("color_temp"), ["Color temperature"]);
+  for (const mode of ["rgb", "hs", "xy", "rgbw", "rgbww"]) assert.deepEqual(with_(mode), ["Color"], mode);
+  assert.deepEqual(with_("brightness"), []);
+});
+
+// --- the presets ---------------------------------------------------------------------------------
+
+const WHITES = ["Warmest white", "Warm white", "Cool white", "Coolest white"];
+const COLORS = ["Light blue", "Lavender", "Pink", "Coral"];
+const RGB = [[127, 172, 255], [215, 150, 255], [255, 158, 243], [255, 110, 84]];
+const presets = (popup) => every(get(popup, "group", "Preset colors"), "button");
+
+test("the presets are those of Home Assistant's own dialog: four whites and four colours", () => {
+  const popup = opened(add());
+
+  assert.deepEqual(labels(presets(popup)), [...WHITES, ...COLORS]);
+  presets(popup).forEach(click);
+
+  assert.deepEqual(home.calls, [
+    // From the warmest to the coolest white of these lights, in even steps.
+    ...[1801, 3379, 4957, 6535].map((kelvin) => ["light.turn_on", { entity_id: LIGHT, color_temp_kelvin: kelvin }]),
+    ...RGB.map((color) => ["light.turn_on", { entity_id: LIGHT, rgb_color: color }]),
+  ]);
+  const drawn = presets(popup).map((one) => one.style.getPropertyValue("--preset"));
+  assert.deepEqual([drawn[0], drawn[4]], ["rgb(255, 126, 0)", "rgb(127, 172, 255)"]);
+  assert.equal(new Set(drawn).size, 8);
+});
+
+test("a preset turns the dots to what it changes", () => {
+  const popup = opened(add());
+  const dots = get(popup, "group", "What to change");
+
+  click(get(popup, "button", "Pink"));
+  assert.deepEqual(pressed(dots), ["Color"]);
+  assert.ok(read(popup).includes("Aurora (native) does not use this color"));
+  click(get(popup, "button", "Warm white"));
+  assert.deepEqual(pressed(dots), ["Color temperature"]);
+});
+
+test("the preset that the strip shows is marked", () => {
+  const card = add();
+  const group = get(opened(card), "group", "Preset colors");
+  const marked = (attributes, state = "on") => {
+    change(card, LIGHT, state, { color_temp_kelvin: null, hs_color: null, rgb_color: null, ...attributes });
+    return pressed(group);
+  };
+
+  assert.deepEqual(marked({ color_mode: "rgb", hs_color: [218.9, 50.2] }), ["Light blue"]);
+  assert.deepEqual(marked({ color_mode: "xy", hs_color: [220.5, 48] }), ["Light blue"]); // as a bulb rounds it
+  assert.deepEqual(marked({ color_mode: "rgb", hs_color: [240, 50] }), []);
+  assert.deepEqual(marked({ color_mode: "color_temp", color_temp_kelvin: 3384 }), ["Warm white"]); // 295.5 mireds
+  assert.deepEqual(marked({ color_mode: "color_temp", color_temp_kelvin: 3500 }), []);
+  // Home Assistant also says which colour a white looks like.
+  assert.deepEqual(marked({ color_mode: "color_temp", color_temp_kelvin: 3500, hs_color: [218.9, 50.2] }), []);
+  // The effect does not use the colour, but the strip has kept it, and the wheel shows it too.
+  assert.deepEqual(marked({ color_mode: "brightness", colors: [[255, 110, 84], [0, 0, 0], [0, 0, 0]] }), ["Coral"]);
+  assert.deepEqual(marked({ color_mode: null }, "off"), []);
+});
+
+test("lights get the presets that they can show", () => {
+  const card = add();
   const popup = opened(card);
 
+  change(card, LIGHT, "on", { supported_color_modes: ["rgb"], color_mode: "rgb", hs_color: [30.6, 94.5] });
+  assert.deepEqual(labels(presets(popup)), [...WHITES, ...COLORS]);
+  assert.deepEqual(pressed(popup).slice(-1), ["Warmest white"]);
+  click(get(popup, "button", "Warmest white")); // mixed of red, green and blue, for want of anything better
+  assert.deepEqual(home.calls, [["light.turn_on", { entity_id: LIGHT, rgb_color: [255, 137, 14] }]]);
+  assert.deepEqual(pressed(get(popup, "group", "What to change")), ["Color"]);
+
   change(card, LIGHT, "on", { supported_color_modes: ["color_temp"] });
-  assert.equal(look(popup, "slider", "Color wheel"), undefined);
-  assert.ok(look(popup, "slider", "Color temperature"));
-  for (const modes of [["rgb"], ["hs"], ["xy"], ["rgbw"], ["rgbww"]]) {
-    change(card, LIGHT, "on", { supported_color_modes: modes });
-    assert.ok(look(popup, "slider", "Color wheel"), modes[0]);
-    assert.equal(look(popup, "slider", "Color temperature"), undefined);
-  }
+  assert.deepEqual(labels(presets(popup)), WHITES);
   change(card, LIGHT, "on", { supported_color_modes: ["brightness"] });
-  assert.equal(look(popup, "slider", "Color"), undefined);
+  assert.equal(look(popup, "group", "Preset colors"), undefined);
 });
 
 // --- the colour temperature ----------------------------------------------------------------------
 
 test("the temperature goes from the warmest to the coolest white of the lights", () => {
   const card = add();
-  const slider = get(opened(card), "slider", "Color temperature");
+  const slider = turn(opened(card), "Color temperature");
 
   assert.equal(says(slider), "Not in use"); // the strip shows an effect
   change(card, LIGHT, "on", { color_mode: "color_temp", color_temp_kelvin: 2700, effect: "Solid" });
@@ -602,7 +990,7 @@ test("the temperature goes from the warmest to the coolest white of the lights",
 });
 
 test("a finger on the temperature sends kelvins, at the pace of the wheel", () => {
-  const slider = get(opened(add()), "slider", "Color temperature");
+  const slider = turn(opened(add()), "Color temperature");
 
   drag(slider, [0], [100]);
   mock.timers.tick(500);
@@ -656,6 +1044,20 @@ test("only one list is open at a time", () => {
 
   assert.equal(look(popup, "listbox", "Effect"), undefined);
   assert.equal(get(popup, "button", "Effect").getAttribute("aria-expanded"), "false");
+});
+
+test("an open list stays open while the strip changes, and the popup begins with closed ones", () => {
+  const card = add();
+  const popup = opened(card);
+  const effects = list(popup, "Effect");
+
+  change(card, LIGHT, "on", { effect: "L-Rainbow", brightness: 20 });
+  change(card, PALETTE, "Party");
+  assert.equal(get(popup, "listbox", "Effect"), effects);
+
+  click(get(popup, "button", "Close"));
+  opened(card);
+  assert.equal(look(popup, "listbox", "Effect"), undefined);
 });
 
 test("a tap on an effect starts it", () => {
@@ -738,7 +1140,7 @@ test("letters go to the effect that begins with them", () => {
 
 test("a key that means nothing to a control still does what it always does", () => {
   const popup = opened(add());
-  const controls = ["Brightness", "Color wheel", "Color temperature"].map((name) => get(popup, "slider", name));
+  const controls = ["Brightness", "Color", "Color temperature"].map((name) => turn(popup, name));
   controls.push(chosenOption(list(popup, "Effect")));
 
   for (const control of controls) {
@@ -794,7 +1196,7 @@ test("a palette of the strip's own colours changes with them", () => {
   assert.match(shows(), /rgb\(1, 2, 3\) 0%/);
 });
 
-test("the palette that is on is shown large", () => {
+test("the closed box names the palette that is on, and shows its colours", () => {
   const card = add();
   const popup = opened(card);
   const button = get(popup, "button", "Palette");
@@ -931,6 +1333,20 @@ test("the examples in the guide work, and it describes every option", () => {
     for (const option of Object.keys(config)) assert.ok(option === "type" || described.includes(option), option);
   }
   for (const { name } of FauxledCard.getConfigForm().schema) assert.ok(described.includes(name), name);
+});
+
+test("the guide says what every preset does", () => {
+  const guide = readFileSync(new URL("../../docs/guide.md", import.meta.url), "utf8");
+  const rows = [...guide.matchAll(/^\| ([\w ]+) \| `(color_temp_kelvin|rgb_color)` (.+?) \| (?:`(rgb_color)` )?(.+?) \|$/gm)];
+  const described = rows.map(([, name, key, value, otherKey = key, other]) => {
+    const data = { [key]: JSON.parse(value) };
+    return [name, data, other === "the same" ? data : { [otherKey]: JSON.parse(other) }];
+  });
+
+  const presets = (...modes) =>
+    presetsOf({ state: "on", attributes: { ...home.states[LIGHT].attributes, supported_color_modes: modes } });
+  const [both, colorsOnly] = [presets("color_temp", "rgb"), presets("rgb")];
+  assert.deepEqual(described, both.map(({ name, data }, i) => [name, data, colorsOnly[i].data]));
 });
 
 test("everything that can be configured is in the visual editor", () => {

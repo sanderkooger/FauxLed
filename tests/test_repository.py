@@ -224,6 +224,15 @@ DOCUMENTS = {
         "`node --test tests/js/*.test.mjs`",
         "Left open",
     ),
+    "docs/adr/0022-a-card-like-home-assistants-own.md": (
+        "This amends the tile and the popup of [ADR 0021]",
+        "Nothing was copied",
+        "`ha-card-border-width: 0`",
+        "`light.toggle`",
+        "500 ms",
+        "`color_mode`",
+        "Left open",
+    ),
     "tools/PARSE_NOTES.md": ("219", "Flow Stripe", "Undetermined"),
 }
 

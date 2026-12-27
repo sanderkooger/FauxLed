@@ -49,7 +49,7 @@ open. Next to them it has thirteen [native effects](#adding-a-native-effect), wh
 | `.github/workflows/` | `ci.yml` runs all checks, `commits.yml` checks the messages of a pull request, and `release.yml` makes the releases |
 | `tests/` | The tests of the core. `golden_frames.json` holds a hash of what each of WLED's effects draws, and `golden_traces.json` who is told what and when in a native one. `bulbs.py` has simulated bulbs that fade, `courses.py` puts a native effect on a strip, and `old_names.py` has the names that WLED's effects had before their prefix. |
 | `tests/ha/` | The tests of the integration, with fake lights and fake time in `fakes.py` |
-| `tests/js/` | The tests of the card. `dom.mjs` is a page that is made up, and `strip.json` has what a real strip reports. |
+| `tests/js/` | The tests of the card. `dom.mjs` is a page that is made up, `css.mjs` works out the lengths in the stylesheet, and `strip.json` has what a real strip reports. |
 | `docs/guide.md` | How to use FauxLed in Home Assistant. Tests run its examples and those in the README. |
 | `docs/parity.md` | Which WLED effects are implemented, planned, partial or out of scope, and why |
 | `docs/architecture.md` | How it is built, and what is still open |
@@ -337,7 +337,8 @@ needs a file of its own, named after the platform, and a place in `PLATFORMS` in
 ## Changing the card
 
 `www/fauxled-card.js` is what a browser loads: there is nothing to build.
-[ADR 0021](docs/adr/0021-a-card-without-dependencies.md) has the reasons for all of this.
+[ADR 0021](docs/adr/0021-a-card-without-dependencies.md) has the reasons for all of this, and
+[ADR 0022](docs/adr/0022-a-card-like-home-assistants-own.md) says how the card looks and works.
 
 - **No dependencies.** No package, nothing from another address, and none of Home Assistant's
   elements, such as `ha-card`. A test looks for these. Never copy code from its frontend or from a
@@ -345,6 +346,11 @@ needs a file of its own, named after the platform, and a place in `PLATFORMS` in
 - **It only knows what Home Assistant documents for cards**: `setConfig()`, `hass.states`,
   `hass.callService()` and the few others that the ADR lists. If it has to know something about a
   strip, make that an attribute of the entity.
+- **It looks and works like Home Assistant's own** tile and dialog for a light. Before you change a
+  size or what a tap does, find out what those do, in a browser. What we add has the same shape.
+- **Never add anything to a variable of the theme**, and take nothing off it. Themes may write `0`
+  without a unit, and then a browser leaves out
+  [the whole line](docs/adr/0022-a-card-like-home-assistants-own.md#themes-and-a-border-of-0).
 - **Never fail because something is missing.** An older FauxLed has fewer attributes, and a light
   that is not there has none. Hide what cannot be shown.
 - **Write the test first**, in `tests/js/card.test.mjs`: find a control by its role and its name,

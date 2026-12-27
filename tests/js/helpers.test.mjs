@@ -5,8 +5,10 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
+  abilitiesOf,
   colorsOf,
   companion,
+  controlOf,
   effectsOf,
   fractionOf,
   gradientCss,
@@ -16,6 +18,8 @@ import {
   palettesOf,
   percentOf,
   placeOf,
+  PRESETS,
+  presetsOf,
   rgbToHs,
   statusOf,
   temperatureCss,
@@ -69,6 +73,75 @@ test("the state is in the language and the numbers of the user", () => {
   };
 
   assert.deepEqual(statusOf(hass, light({ seconds_per_spot: 0.7 })), ["Aan", "Aurora (native)", "0,7 s/spot"]);
+});
+
+// --- what its lights can show --------------------------------------------------------------------
+
+test("a light has colours, whites, both or neither", () => {
+  const can = (...modes) => abilitiesOf(light({ supported_color_modes: modes }));
+
+  assert.deepEqual(can("color_temp", "xy"), { color: true, white: true });
+  for (const mode of ["hs", "rgb", "rgbw", "rgbww", "xy"]) assert.deepEqual(can(mode), { color: true, white: false }, mode);
+  assert.deepEqual(can("color_temp"), { color: false, white: true });
+  for (const mode of ["brightness", "onoff", "white"]) assert.deepEqual(can(mode), { color: false, white: false }, mode);
+  assert.deepEqual(abilitiesOf({ state: "unavailable", attributes: {} }), { color: false, white: false });
+  assert.deepEqual(abilitiesOf(undefined), { color: false, white: false });
+});
+
+test("the control that comes first is the one for what the light shows", () => {
+  for (const mode of ["hs", "rgb", "rgbw", "rgbww", "xy"]) assert.equal(controlOf(light({ color_mode: mode })), "color", mode);
+  assert.equal(controlOf(light({ color_mode: "color_temp" })), "white");
+  for (const mode of ["brightness", "onoff", null, undefined]) assert.equal(controlOf(light({ color_mode: mode })), "level", mode);
+  assert.equal(controlOf(undefined), "level");
+});
+
+// --- the presets ---------------------------------------------------------------------------------
+
+test("the whites among the presets are spread evenly over what the light has", () => {
+  const kelvins = (low, high) =>
+    presetsOf(light({ supported_color_modes: ["color_temp"], min_color_temp_kelvin: low, max_color_temp_kelvin: high }))
+      .map((preset) => preset.data.color_temp_kelvin);
+
+  assert.deepEqual(kelvins(1801, 6535), [1801, 3379, 4957, 6535]);
+  assert.deepEqual(kelvins(2700, 2700), [2700, 2700, 2700, 2700]); // a lamp with only one white
+  assert.deepEqual(kelvins(undefined, undefined), [2000, 3500, 5000, 6500]); // one that does not say
+});
+
+test("a light without whites gets them as colours, and one without colours gets no others", () => {
+  const presets = (...modes) => presetsOf(light({ supported_color_modes: modes })).map((preset) => preset.data);
+  const colors = PRESETS.map((preset) => ({ rgb_color: preset.color }));
+
+  assert.deepEqual(presets("rgb"), colors);
+  assert.deepEqual(presets("color_temp", "rgb").slice(4), colors.slice(4));
+  assert.ok(presets("color_temp").every((data) => "color_temp_kelvin" in data));
+  assert.deepEqual(presets("brightness"), []);
+  assert.deepEqual(presetsOf(undefined), []);
+});
+
+test("a preset is marked while the light shows it, however its bulbs have rounded it", () => {
+  const marked = (attributes, state) => presetsOf(light(attributes, state)).filter((preset) => preset.chosen).map((preset) => preset.name);
+
+  for (const { name, part, color } of PRESETS.slice(4)) {
+    const [hue, saturation] = rgbToHs(color);
+    assert.equal(part, undefined);
+    for (const [turn, purity] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) {
+      assert.deepEqual(marked({ color_mode: "hs", hs_color: [hue + turn, saturation + purity] }), [name]);
+    }
+  }
+  for (const [kelvin, names] of [[3379, ["Warm white"]], [3403, ["Warm white"]], [3425, []], [2590, []]]) {
+    assert.deepEqual(marked({ color_mode: "color_temp", color_temp_kelvin: kelvin }), names, `${kelvin} K`);
+  }
+  assert.deepEqual(marked({ color_mode: "color_temp", color_temp_kelvin: null }), []);
+  assert.deepEqual(marked({ color_mode: "hs", hs_color: rgbToHs(PRESETS[4].color) }, "off"), []);
+});
+
+test("no two presets are alike", () => {
+  const places = PRESETS.map((preset) => placeOf(rgbToHs(preset.color)));
+
+  places.forEach((one, i) => places.slice(i + 1).forEach((other) => {
+    // A light that is as near as this to one of them is further from the others.
+    assert.ok(Math.hypot(one.x - other.x, one.y - other.y) > 0.1, `${PRESETS[i].name} looks like another one`);
+  }));
 });
 
 // --- effects -------------------------------------------------------------------------------------

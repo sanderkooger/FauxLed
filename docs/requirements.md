@@ -157,7 +157,8 @@ S6, H2 and §10. WLED's effects, and everything else in this document, stay as t
   one-shot diagnostics download.
 - **H7** A Lovelace card is out of v1. *(Amended 27-12-2026: FauxLed has a card of its own, without
   dependencies, for what one changes often: brightness, colour, effect and palette. It uses ordinary
-  actions, and a strip works without it, [ADR 0021](adr/0021-a-card-without-dependencies.md).)*
+  actions, and a strip works without it, [ADR 0021](adr/0021-a-card-without-dependencies.md). It
+  looks and works like Home Assistant's own for a light, [ADR 0022](adr/0022-a-card-like-home-assistants-own.md).)*
 - **H8** In-situ self-test service: callable from HA, runs a scripted effect sweep across the
   configured fixture kinds and writes a pass/fail report with measured per-fixture latency
   (Sander's "testing on Home Assistant itself").

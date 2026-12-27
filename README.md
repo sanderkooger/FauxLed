@@ -43,8 +43,8 @@ whiten, that works in scenes, scripts, automations and voice, like any other lig
   embers, a sunrise and northern lights. They tell a bulb where to fade and how long to take, once
   every few seconds instead of ten times in one. So far, they have only been tried on simulated
   lights. [Native effects](docs/guide.md#native-effects)
-- **A card for dashboards**, with nothing else to install: what the strip is doing, its brightness,
-  and one tap away all effects, and all palettes with their colours.
+- **A card for dashboards** that looks and works like Home Assistant's own for a light, and also has
+  all palettes with their colours. There is nothing else to install.
   [The FauxLed card](docs/guide.md#the-fauxled-card)
 - **A self-test** that plays every effect and reports how many commands each light answered — so
   you know whether your bulbs keep up.
@@ -146,6 +146,8 @@ The decisions behind it, each with its reasons and measurements:
 - [ADR 0020](docs/adr/0020-the-legacy-prefix.md): the prefix `L-`, and old names that stay valid
 - [ADR 0021](docs/adr/0021-a-card-without-dependencies.md): the card for dashboards, without
   dependencies
+- [ADR 0022](docs/adr/0022-a-card-like-home-assistants-own.md): why it looks and works like Home
+  Assistant's own
 
 ## Contributing
 

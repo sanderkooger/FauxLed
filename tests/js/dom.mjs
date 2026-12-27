@@ -110,7 +110,11 @@ export class FakeElement {
 
   scrollIntoView() {}
 
+  /** Like a browser, it refuses what is open already, and what is not on the page. */
   showModal() {
+    let top = this;
+    while (top.parentNode) top = top.parentNode;
+    if (this.open || top.localName !== "body") throw new Error("InvalidStateError");
     this.open = true;
   }
 

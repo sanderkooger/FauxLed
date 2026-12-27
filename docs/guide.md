@@ -171,9 +171,15 @@ a colour, the strip is back in colour. A warm evening, in a script or an automat
 
 ## The FauxLed card
 
-FauxLed comes with a card for dashboards. The tile says what the strip is doing, and has a slider
-for its brightness. **A tap on it opens everything else:** the colour, the colour temperature, all
-effects, and all palettes with the colours that are in them.
+FauxLed comes with a card for dashboards. It looks and works like Home Assistant's own for a light,
+and also has all palettes, with the colours that are in them. The tile says what the strip is doing,
+and has a slider for its brightness.
+
+- **Tap the icon** to switch the strip on or off.
+- **Hold the icon for half a second** to open the popup, which has everything else. A tap anywhere
+  else on the tile opens it too.
+- **On a keyboard**, that is the space bar or Enter to switch, and Shift+Enter or the menu key to
+  open the popup.
 
 There is nothing else to install. Edit a dashboard, choose **Add card**, search for FauxLed and
 choose your strip. In YAML, that is:
@@ -205,15 +211,18 @@ This is in the popup, and all of it works with the keyboard too:
 | Part | What it does | Keys |
 |---|---|---|
 | The button at the top | Switches the strip on and off | Space, Enter |
+| Four dots | The first one switches the strip as well. The others choose what is above them: the brightness, the colour or the colour temperature. The popup begins with what the strip is showing. | Space, Enter |
 | Brightness | One command when you let go, on the tile as well. At the very left, the strip switches off. | Arrows for 1 %, Page Up and Page Down for 10 %, Home, End |
-| Colour | The first colour of the strip. It follows your finger, twice a second. | Left and right, or Page Up and Page Down, for another hue. Up and down, or Home and End, for less or more white in it |
+| Colour | The first colour of the strip, on a wheel. It follows your finger, twice a second. | Left and right, or Page Up and Page Down, for another hue. Up and down, or Home and End, for less or more white in it |
 | Colour temperature | [White light](#white-light), from the warmest to the coolest that the lights have. It follows your finger too. | Arrows for 50 K, Page Up and Page Down for 500 K, Home, End |
+| Eight preset colours | Four whites and four colours, [the same as in Home Assistant](#the-preset-colours). The one that the strip shows has a ring. | Space, Enter |
 | Effect | All effects, in the order of the list. Those that [do not suit the strip](#effects-that-do-not-suit-every-strip) are pale and say why. | Up and down, Home, End, the first letters of a name, and then Enter |
-| Palette | All palettes. The one that is on is larger. The four that are made of the strip's own colours, such as `* Color 1`, show those that it has now. | The same |
+| Palette | All palettes. The colours of the one that is on are larger, and also there while the list is closed. The four that are made of the strip's own colours, such as `* Color 1`, show those that it has now. | The same |
 | Direction | Where a [native effect](#native-effects) runs. It is only there if the effect has a direction. | The same |
 
-What your lights cannot show is not there, such as the wheel on white lights. If the effect does not
-use the colour or the palette, the popup says so. Speeds and all other controls are on
+A tap on Effect, Palette or Direction opens its list, and another one closes it. What your lights
+cannot show is not there, such as the dot for the colour on white lights. If the effect does not use
+the colour or the palette, the popup says so. Speeds and all other controls are on
 [the page of the strip](#the-controls-of-an-effect).
 
 - **After an update of FauxLed**, and after you have added your first strip, reload the dashboard.
@@ -226,6 +235,25 @@ use the colour or the palette, the popup says so. Speeds and all other controls 
 
 So far, the card has only been tried on simulated lights, in Chromium and Firefox, and not in
 Safari.
+
+### The preset colours
+
+These are the colours that Home Assistant's own dialog begins with. If you have chosen others there,
+the card does not know of them. A tap on one calls `light.turn_on` with this:
+
+| Preset | Lights with colours and whites | Lights with colours only |
+|---|---|---|
+| Warmest white | `color_temp_kelvin` 1801 | `rgb_color` [255, 137, 14] |
+| Warm white | `color_temp_kelvin` 3379 | `rgb_color` [255, 193, 141] |
+| Cool white | `color_temp_kelvin` 4957 | `rgb_color` [255, 228, 206] |
+| Coolest white | `color_temp_kelvin` 6535 | `rgb_color` [255, 254, 250] |
+| Light blue | `rgb_color` [127, 172, 255] | the same |
+| Lavender | `rgb_color` [215, 150, 255] | the same |
+| Pink | `rgb_color` [255, 158, 243] | the same |
+| Coral | `rgb_color` [255, 110, 84] | the same |
+
+The kelvins are those of a strip that goes from 1801 to 6535 K. On yours, they go in the same even
+steps from its warmest to its coolest white. Lights without colours only have the four whites.
 
 ## The controls of an effect
 

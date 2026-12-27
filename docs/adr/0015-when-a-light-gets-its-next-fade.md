@@ -10,7 +10,8 @@ integration
 2. **It is then aimed at the first knot that is at least one busy time ahead**, and arrives there
    together with the path. The busy time is how long this light usually takes to answer.
 3. **A late light skips what it has missed.** Nothing is stretched, no other light waits for it, and
-   it is back on the path with its next fade.
+   it is back on the path with its next fade. A light that is too slow for its next fade begins it
+   earlier, if it has nothing to do until then.
 4. **The answer of a light is a reason to look again.** This amends S6. A light still gets one
    command at a time, and nothing is queued: what it needs is worked out when it is free.
 5. **A transition is 0.2 seconds longer than the way**, in steps of 0.1 seconds. The delay that all
@@ -40,6 +41,8 @@ it. That would be a queue, and out of date by the time the light is ready.
 | The strip was switched on, or the light was away or has refused a command | Everything, and 0.75 seconds to come to the path |
 | It is busy while any of this happens | The same, as soon as it has answered |
 | It rests between two knots of the same colour | Nothing |
+| It rests, and takes longer to answer than its next fade lasts | That fade, so early that it has answered after three quarters of it |
+| It has no adjustable white, and the effect is [made of whites](0018-the-native-catalogue.md#tide-and-whites) | Nothing |
 
 - **One busy time ahead** means that a light has answered before it has to leave again. The next
   knot can be closer than that, and then it aims at the one after.
@@ -49,8 +52,22 @@ it. That would be a queue, and out of date by the time the light is ready.
   hold: ten seconds for a command, a second for a report, and pauses after errors.
 - **A light that cannot fade** jumps to the colour of a knot when that reaches it. It is always a
   little behind the others, but it does show the effect.
-- **From plain white to a colour there is a cut**, if the lights have a mode for each (S4). Then
+- **Between plain white and a colour there is a cut**, if the lights have a mode for each (S4). Then
   they go on from the place where the path is.
+
+### Lights that are slower than a fade
+
+*Added on the same day, with the [other native effects](0018-the-native-catalogue.md):* the rule had
+a gap. It aims a light at the first knot that is at least one busy time ahead. In an effect that has
+only two colours, or that lets a light rest, that knot can have the colour which the light has
+already. Then it got no command, and at the next knot the same thing happened. The knots move apart
+for lights that are slow, but not for a single one among ten or more, because the slowest tenth of
+the answers does not count. So such a light stood still for good in Swell, Tide and Duet, and never
+lit up in Handover. No test had seen it, because all lights of a strip had been equally slow there.
+
+Now such a light sets out before the knot, for as long as it rests. The fade gets longer by that,
+and ends where the path is. If a light does not rest in time, it still misses some of the knots, but
+those that it reaches have different colours.
 
 ## The overlap
 
@@ -68,13 +85,16 @@ come with it, and answer after 0.6 seconds:
 |---|---|---|---|
 | goes on from the colour that it has | 0 % | 0 % | 0 % |
 | jumps to the end of the old fade, and begins the new one | 0 % | 0 % | 0 % |
-| finishes the old fade first | 91 % | 0 % | 0 % |
-| ignores the new command | 63 % | 0 % | 0 % |
-| jumps to the new colour | 37 % | 0 % | 0 % |
+| finishes the old fade first | 95 % | 3 % | 0 % |
+| ignores the new command | 74 % | 45 % | 0 % |
+| jumps to the new colour | 40 % | 15 % | 0 % |
 
-The third kind falls 0.2 seconds further behind with every fade. We have decided on the overlap
-because we expect the first kind, but nobody has looked yet. If real bulbs turn out to be one of the
-last three, or if no pause is to be seen without it, the overlap should go.
+The third kind falls 0.2 seconds further behind with every fade. Without any overlap, the last three
+are still off at times: a fade of 3.75 seconds is told as one of 3.8, so the next command still
+comes in the middle of it. We have decided on the overlap because we expect the first kind, but
+nobody has looked yet. If real bulbs turn out to be one of the last three, a transition should be a
+tenth of a second shorter than the way. With that, none of them is ever off. If no pause is to be
+seen without the overlap, it should go as well.
 
 **The common delay** is how long every command takes to reach its light. If all are late by the
 same half second, the whole wave is, and nobody can see that.
@@ -85,9 +105,10 @@ The strips have 1, 2, 3, 5, 10 and 50 simulated bulbs, of each of the five kinds
 between 0.3 and 0.7 seconds, or six in one of twenty cases.
 
 - No bulb ever gets a second command before it has answered.
-- After every answer, however late, it is brought back to the path within one fade and one busy time.
-  It gets no command for that if it happens to have the colour of that knot already. None is
-  forgotten, whatever it does with its commands.
+- After every answer, however late, it is brought back to the path within one fade and one busy
+  time. It gets no command for that if it happens to have the colour of that knot already. None is
+  forgotten, whatever it does with its commands, and one that is far slower than the others still
+  takes part.
 - As long as the answers come in time, every fade begins where the last one ended, none is shorter
   than the shortest one, and there are as many commands as the effect declares.
 - In Runner, every light gets what the one before it got, exactly one spot later.

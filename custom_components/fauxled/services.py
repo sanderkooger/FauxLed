@@ -11,7 +11,7 @@ from homeassistant.helpers.service import async_register_platform_entity_service
 
 from fauxled.effect import TOPS
 from fauxled.engine import MAX_SPEED, MIN_SPEED
-from fauxled.native import DIRECTIONS, MAX_SECONDS, MIN_SECONDS
+from fauxled.native import DIRECTIONS, LIMITS
 from fauxled.playlist import MAX_ENTRIES, MAX_MS, MIN_MS
 
 from .const import DOMAIN
@@ -49,7 +49,7 @@ _ENTRY = vol.Schema(
         **_CUSTOM_SLIDERS,
         **_CHECKBOXES,
         **_COLORS,
-        vol.Optional("seconds_per_spot"): _number(MIN_SECONDS, MAX_SECONDS),
+        **{vol.Optional(name): _number(*limits) for name, limits in LIMITS.items()},
         vol.Optional("direction"): vol.In(DIRECTIONS),
     }
 )

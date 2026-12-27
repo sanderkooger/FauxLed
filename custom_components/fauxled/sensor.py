@@ -61,14 +61,17 @@ def _fades_on_time(runtime: Runtime) -> int | None:
 
 
 def _pace(runtime: Runtime) -> dict[str, Any] | None:
-    """Return how fast a native effect really goes, and what its lights have missed so far."""
+    """Return what a native effect asks of the lights and the network, and what they have missed."""
     if runtime.plan is None:
         return None
-    course = runtime.plan.course
+    course, measured = runtime.plan.course, runtime.commands_per_second
     still = course.spec.still
     return {
         "seconds_per_spot": None if still else round(course.seconds_per_spot, 2),
         "spots_per_fade": None if still else course.spots,
+        "palette_knots": len(course.knots) or None,
+        "commands_per_second": round(course.load, 2),
+        "commands_per_second_measured": None if measured is None else round(measured, 2),
         "knots_skipped": sum(fixture.knots_skipped for fixture in runtime.fixtures),
     }
 

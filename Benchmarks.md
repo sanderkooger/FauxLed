@@ -29,10 +29,10 @@ framerate = commands that all bulbs answered ÷ seconds ÷ number of bulbs
   second.
 - **What is not counted.** Frames that were dropped because the bulb was still busy with the one
   before, frames in which nothing changed, and commands that failed.
-- **Over what time.** The strip shows Rainbow for 60 seconds, with the settings that come with the
+- **Over what time.** The strip shows L-Rainbow for 60 seconds, with the settings that come with the
   effect. The clock runs until the last bulb has answered its last command, which takes a moment
   longer. FauxLed counts this itself, in its [self-test](docs/guide.md#self-test).
-- **Why Rainbow.** Every bulb needs another colour in every frame, so it gets its next command as
+- **Why L-Rainbow.** Every bulb needs another colour in every frame, so it gets its next command as
   soon as it is free. In a calmer effect a bulb gets fewer frames because it needs fewer.
 - **The most there can be** is 60 fps, the highest the slider Frame rate goes (see
   [ADR 0012](docs/adr/0012-frame-rate-slider-up-to-sixty.md)). The script sets the slider to that for
@@ -76,7 +76,7 @@ columns mean something else:
 | Slowest bulb | The framerate of the slowest one |
 | Latency | How long a bulb usually takes to answer: the median of its last 50 commands, and of these the median of all bulbs. In Send only, how long Home Assistant takes. |
 | Tick rate | How many frames a second the strip has drawn. Well below 10, the computer was too slow, and not the bulbs. |
-| Effect, Duration | What the strip showed, and for how long |
+| Effect, Duration | What the strip showed, and for how long. In earlier rows, L-Rainbow has its old name, Rainbow. |
 | FauxLed | The version, and after the plus sign a fingerprint of its code. `uv run python tools/bench_lights.py --version` shows that of a checkout. |
 | Home Assistant | Its version |
 | Date | The day of the measurement |

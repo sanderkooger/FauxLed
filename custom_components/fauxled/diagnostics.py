@@ -41,12 +41,15 @@ def _native(runtime: Runtime) -> dict[str, Any] | None:
     """Return how a native effect is played, if one is on."""
     if runtime.plan is None:
         return None
-    course = runtime.plan.course
+    course, measured = runtime.plan.course, runtime.commands_per_second
     return {
         "seconds_per_spot": course.seconds_per_spot,
         "spots_per_fade": course.spots,
-        "knots": course.knots,
+        "spots_per_wave": course.period,
+        "fades_per_wave": course.fades,
+        "palette_knots": len(course.knots) or None,  # none if it does not keep to them
         "commands_per_second": round(course.load, 2),
+        "commands_per_second_measured": None if measured is None else round(measured, 2),
         "fades_on_time": runtime.fades_on_time,
     }
 

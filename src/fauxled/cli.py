@@ -12,19 +12,20 @@ import os
 import sys
 from collections import Counter
 from collections.abc import Callable, Sequence
-from dataclasses import replace
+from contextlib import suppress
+from dataclasses import fields, replace
 from difflib import get_close_matches
-from math import ceil
+from math import ceil, inf
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from fauxled.catalogue import CATALOGUE
+from fauxled.catalogue import CATALOGUE, NAMES, named
 from fauxled.color import RGB
-from fauxled.effect import controls, defaults, listed
+from fauxled.effect import PREFIX, controls, defaults, listed, shown
 from fauxled.effects import EFFECTS
 from fauxled.engine import MAX_SPEED, MIN_SPEED, Strip
-from fauxled.manifest import load_effects, load_palettes, load_parity
-from fauxled.native import DIRECTIONS, MAX_SECONDS, MIN_SECONDS, Motion
+from fauxled.manifest import Effect, load_effects, load_palettes, load_parity
+from fauxled.native import DIRECTIONS, LIMITS, Motion, UnfitError
 from fauxled.natives import NATIVES
 
 if TYPE_CHECKING:
@@ -48,14 +49,20 @@ def main(arguments: Sequence[str] | None = None) -> int:
     preview.add_argument("--palette", type=palette, metavar="ID", help="its number in the list")
     speed = _number(float, MIN_SPEED, MAX_SPEED)
     preview.add_argument("--speed", type=speed, default=1, metavar="M", help="master speed, 0.1-5")
-    usual, pace = Motion(), _number(float, MIN_SECONDS, MAX_SECONDS)
-    preview.add_argument(
-        "--seconds-per-spot",
-        type=pace,
-        default=usual.seconds_per_spot,
-        metavar="N",
-        help=f"the pace of a native effect (default: {usual.seconds_per_spot:g})",
-    )
+    usual = Motion()
+    for control, help_ in (
+        ("seconds_per_spot", "the pace of a native effect"),
+        ("softness", "how gently a native one changes, in percent"),
+        ("depth", "how dark it gets between two crests, in percent"),
+        ("width", "how many fixtures a crest covers, or 0 to leave that to the effect"),
+    ):
+        preview.add_argument(
+            f"--{control.replace('_', '-')}",
+            type=_number(float, *LIMITS[control]),
+            default=getattr(usual, control),
+            metavar="N",
+            help=f"{help_} (default: {getattr(usual, control):g})",
+        )
     preview.add_argument(
         "--direction", choices=DIRECTIONS, default=usual.direction, help="where a native one runs"
     )
@@ -74,8 +81,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
         parser.error('pictures need Pillow, which the "cli" extra installs: uv sync --extra cli')
     except BrokenPipeError:  # the reader, for example head, has seen enough
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-    except OSError as error:
-        parser.error(str(error))  # it names the file
+    except (OSError, UnfitError) as error:
+        parser.error(str(error))  # it names the file, or the effect
     return 0
 
 
@@ -121,14 +128,14 @@ def _number[NumberT: (int, float)](
 
 
 def _code(name: str) -> str:
-    """Find an effect by its name, in any case."""
-    codes = {spec.name.lower(): code for code, spec in CATALOGUE.items()}
-    if code := codes.get(name.lower()):
-        return code
-    if any(entry.name.lower() == name.lower() for entry in load_effects()):
+    """Find an effect by its name or an alias, in any case."""
+    with suppress(ValueError):
+        return named(name).code
+    wanted = name.casefold()
+    if any(wanted in (e.name.casefold(), shown(e).casefold()) for e in load_effects()):
         raise argparse.ArgumentTypeError(f"{name} is not implemented yet")
-    close = get_close_matches(name.lower(), codes, n=1)
-    hint = f'; did you mean "{CATALOGUE[codes[close[0]]].name}"?' if close else ""
+    close = get_close_matches(wanted, NAMES, n=1)
+    hint = f'; did you mean "{CATALOGUE[NAMES[close[0]]].name}"?' if close else ""
     raise argparse.ArgumentTypeError(f"there is no effect {name!r}{hint}")
 
 
@@ -144,6 +151,7 @@ def _list(options: argparse.Namespace) -> None:
                 {
                     "code": entry.code,
                     "name": entry.name,
+                    "shown": shown(entry),
                     "dimension": entry.dimension,
                     "implemented": entry.code in EFFECTS,
                     "status": parity[entry.code].status,
@@ -157,10 +165,12 @@ def _list(options: argparse.Namespace) -> None:
                 {
                     "code": spec.code,
                     "name": spec.name,
+                    "shown": spec.name,
                     "controls": spec.controls,
                     "directions": spec.directions,
                     "channels": sorted(spec.channels),
                     "least_lamps": spec.least,
+                    "most_lamps": None if spec.most == inf else spec.most,
                 }
                 for spec in NATIVES.values()
             ],
@@ -170,8 +180,8 @@ def _list(options: argparse.Namespace) -> None:
         return
 
     # WLED's metadata leaves the dimension of Flow Stripe open. Its documentation says "strip".
-    strip = listed(entry for entry in effects if entry.dimension != 2)
-    counts = Counter(entry.status for entry in parity.values())
+    solid, *others = strip = listed(entry for entry in effects if entry.dimension != 2)
+    counts = Counter(parity[entry.code].status for entry in effects)
     print(f"Effects: {len(EFFECTS)} of WLED's {len(strip)} strip effects work, marked *")
     print(
         f"All {len(effects)}: {counts['implemented']} implemented, {counts['planned']} planned, "
@@ -179,19 +189,25 @@ def _list(options: argparse.Namespace) -> None:
     )
     print("Those marked - are not planned for now; docs/parity.md says why\n")
     marks = {"implemented": "*", "planned": " "}
-    for entry in strip:
+
+    def show(entry: Effect) -> None:
         mark = marks.get(parity[entry.code].status, "-")
-        print(f"{mark} {entry.name:24} {', '.join(controls(entry).values())}")
+        print(f"{mark} {shown(entry):24} {', '.join(controls(entry).values())}")
+
+    show(solid)
     print("\nNative effects, made of fades instead of frames")
     for spec in NATIVES.values():
         print(f"  {spec.name:24} {', '.join(spec.controls)}")
+    print(f"\nWLED's effects, made of frames. Their names without {PREFIX} work too")
+    for entry in others:
+        show(entry)
     print("\nPalettes\n")
     for palette in palettes:
         print(f"{palette.index:4} {palette.name}")
 
 
 def _preview(options: argparse.Namespace) -> None:
-    motion = Motion(options.seconds_per_spot, options.direction)
+    motion = Motion(**{control.name: getattr(options, control.name) for control in fields(Motion)})
     film = _film(options.effect, options, options.palette, options.speed, motion)
     if options.out.suffix.lower() == ".gif":
         _save_animation(film, options)
@@ -203,7 +219,7 @@ def _gallery(options: argparse.Namespace) -> None:
     from PIL import Image, ImageDraw, ImageFont
 
     sheets = [
-        (entry.name, _sheet(_film(entry.code, options), options.scale))
+        (shown(entry), _sheet(_film(entry.code, options), options.scale))
         for entry in listed(spec.meta for spec in EFFECTS.values())
     ]
     columns, gap, label = min(len(sheets), 10), 14, 20

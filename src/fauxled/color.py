@@ -94,6 +94,16 @@ BLACK = RGB(0, 0, 0)
 WHITE = RGB(255, 255, 255)
 
 
+def glow(color: RGB) -> RGB:
+    """Return the faintest light that a lamp can give, in about the hue of a colour.
+
+    It stands for darkness in a native effect, because a lamp that is told to go dark switches off.
+    It is also what is left of a colour if a lamp only turns down its brightness.
+    """
+    top = max(color)
+    return RGB(*(round(channel / top) for channel in color)) if top else RGB(1, 1, 1)
+
+
 # --- sRGB, linear light and Oklab -----------------------------------------------------------------
 
 _LINEAR = tuple(

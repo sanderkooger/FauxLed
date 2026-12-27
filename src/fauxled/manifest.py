@@ -3,7 +3,8 @@
 Two describe WLED's effects and palettes: ``tools/build_manifest.py`` generates them and
 ``tools/PARSE_NOTES.md`` documents them. Fields ending in ``_raw`` hold WLED's metadata verbatim:
 ``None`` means WLED leaves the field out, an empty string or tuple means the field is there but
-empty. The third says how far FauxLed is with each effect; see ``docs/parity.md``.
+empty. The third says how far FauxLed is with each effect, and has the native ones too; see
+``docs/parity.md``.
 """
 
 import json
@@ -51,10 +52,12 @@ class Palette:
 
 @dataclass(frozen=True, slots=True)
 class Parity:
-    """How far FauxLed is with one of WLED's effects."""
+    """Which family an effect belongs to, what it is called, and how far FauxLed is with it."""
 
     code: str
-    name: str
+    name: str  # as WLED has it, unless it is a native effect
+    family: Literal["solid", "native", "wled"]  # Solid is one of WLED's, but suits both
+    shown: str  # the name that people see, also if FauxLed does not have the effect yet
     status: Literal["implemented", "planned", "partial", "out_of_scope"]
     # Why it is not simply one of the effects that FauxLed has or will get next.
     reason: Literal["2d", "audio", "copy-segment", "particle", "undetermined-dimension"] | None
@@ -79,7 +82,7 @@ def load_palettes() -> tuple[Palette, ...]:
 
 @cache
 def load_parity() -> tuple[Parity, ...]:
-    """Return the status of every effect in the WLED reference, in registry order."""
+    """Return the status of every effect: Solid, the native ones, and WLED's in registry order."""
     return tuple(Parity(**record) for record in _records("parity.json", "effects"))
 
 

@@ -34,11 +34,16 @@ def lights_of(clock: FakeTime, count: int = 5, latency: float = 0.3) -> list[Fak
 
 
 async def start(
-    hass: HomeAssistant, lights: list[FakeLight], effect: str = "Runner", **options: Any
+    hass: HomeAssistant, lights: list[FakeLight], effect: str = "Duet", **options: Any
 ) -> Runtime:
-    """Set up a strip and start an effect at 0 on the clock."""
+    """Set up a strip and start an effect at 0 on the clock.
+
+    In Duet, all lights have a knot every four seconds, in red and in blue by turns.
+    """
     entry = await add_strip(hass, *lights, **options)
     runtime: Runtime = entry.runtime_data
+    if effect == "Duet":
+        await call(hass, "fauxled.set_colors", color1=[255, 0, 0], color2=[0, 0, 255])
     await call(hass, "light.turn_on", effect=effect)
     clock = lights[0].time
     assert clock is not None
@@ -60,6 +65,16 @@ def times(light: FakeLight, begin: float = 0) -> list[float]:
 
 def transitions(light: FakeLight, begin: float = 0) -> list[float]:
     return [call.data["transition"] for call in told(light, begin)]
+
+
+def knots(runtime: Runtime, lamp: int, until: float) -> list[float]:
+    """Return when a knot reaches a lamp, in seconds, if nothing is changed until then."""
+    assert runtime.plan is not None
+    course = runtime.plan.course
+    found = [course.edge(lamp, 0.0).end]
+    while (end := course.edge(lamp, found[-1]).end) * course.seconds_per_spot < until:
+        found.append(end)
+    return [round(phase * course.seconds_per_spot, 3) for phase in found]
 
 
 def state(hass: HomeAssistant, entity_id: str) -> str:
@@ -85,12 +100,10 @@ async def stop(hass: HomeAssistant, clock: FakeTime) -> None:
     await switching
 
 
-# --- the three effects ----------------------------------------------------------------------------
+# --- fades instead of frames ----------------------------------------------------------------------
 
 
-async def test_in_runner_every_light_gets_a_fade_for_every_spot(
-    hass: HomeAssistant, clock: FakeTime
-) -> None:
+async def test_every_light_gets_a_fade_for_every_knot(hass: HomeAssistant, clock: FakeTime) -> None:
     lights = lights_of(clock)
     await start(hass, lights)
 
@@ -105,6 +118,30 @@ async def test_in_runner_every_light_gets_a_fade_for_every_spot(
     shown = [[call.data["rgb_color"] for call in told(light, 4)] for light in lights]
     for before, after in pairwise(shown):
         assert after[1:] == before[:-1]
+    await stop(hass, clock)
+
+
+async def test_in_runner_the_lights_are_told_where_the_palette_has_its_colours(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    lights = lights_of(clock)
+    runtime = await start(hass, lights, "Runner")
+
+    await clock.passes(38)
+
+    assert runtime.plan is not None
+    course = runtime.plan.course
+    for number, light in enumerate(lights):
+        # What the core says of this strip is what the lights are told, each at its own knots.
+        assert times(light, 4) == [at for at in knots(runtime, number, 38) if at >= 4]
+        targets = [course.edge(number, at / 4 + 1e-3).target for at in times(light, 4)]
+        # How dark a colour is goes into the brightness, and the light is told its full value.
+        assert [call_.data["rgb_color"] for call_ in told(light, 4)] == [
+            tuple(round(channel * 255 / max(target)) for channel in target) for target in targets
+        ]
+    # A light does what the one before it did a spot earlier.
+    first, second = ({*times(light, 9)} for light in lights[:2])
+    assert {at for at in second if at > 13} == {at + 4 for at in first if at <= 34}
     await stop(hass, clock)
 
 
@@ -157,7 +194,7 @@ async def test_strips_of_any_length_keep_to_the_budget(
     hass: HomeAssistant, clock: FakeTime, count: int
 ) -> None:
     lights = lights_of(clock, count)
-    await start(hass, lights)
+    await start(hass, lights, "Runner")
     await control(hass, PACE, 0.5)
     await clock.passes(30)
 
@@ -166,7 +203,8 @@ async def test_strips_of_any_length_keep_to_the_budget(
 
     assert 0 < commands / 20 <= 5 * 1.1
     assert max(light.most_busy for light in lights) == 1
-    assert min(min(transitions(light, first)) for light in lights) >= 1.2
+    # A fade is one and a half times as long as they need, but at least half a second.
+    assert min(min(transitions(light, first)) for light in lights) >= 0.5 + 0.2
     await stop(hass, clock)
 
 
@@ -177,21 +215,28 @@ async def test_a_light_that_stalls_skips_a_knot_and_rejoins_when_it_answers(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     lights = lights_of(clock)
-    runtime = await start(hass, lights)
+    runtime = await start(hass, lights, "Runner")
     await clock.passes(7)
-    lights[2].latency = 8.0  # from the command at 8 s on
-    await clock.passes(2)
+    ahead = knots(runtime, 2, 40)
+    lights[2].latency = 8.0  # from its next command on
+    await clock.passes(4)
     lights[2].latency = 0.3
-    await clock.passes(19)
+    await clock.passes(24)
 
-    # The answer comes at 16 s, together with a knot. So it is late for the one of 12 s only.
-    assert times(lights[2], 8) == [8, 16, 20, 24, 28]
-    for light in (lights[0], lights[1], lights[3], lights[4]):
-        assert times(light, 8) == [8, 12, 16, 20, 24, 28]
+    stalled = next(at for at in ahead if at > 7)
+    answer = stalled + 8
+    skipped = [at for at in ahead if stalled < at < answer]
+    # From its answer on, it goes to the next knot with the others, and has the colours that it
+    # would have had without the stall.
+    later = [at for at in ahead if answer < at < 35]
+    assert times(lights[2], 7) == pytest.approx([stalled, answer, *later], abs=0.002)
+    assert told(lights[2], answer)[0].data["transition"] == round(later[0] - answer + 0.2, 1)
     assert lights[2].most_busy == 1
-    # It has the colour that it would have had without the stall.
-    assert told(lights[3], 20)[0].data["rgb_color"] == told(lights[2], 16)[0].data["rgb_color"]
+    for number in (0, 1, 3, 4):
+        assert times(lights[number], 7) == [at for at in knots(runtime, number, 35) if at > 7]
+    assert len(skipped) == 2
     assert [fixture.late_fades for fixture in runtime.fixtures] == [0, 0, 1, 0, 0]
+    # Its fade had brought it to the first of them, so it has missed the other one.
     assert [fixture.knots_skipped for fixture in runtime.fixtures] == [0, 0, 1, 0, 0]
     await stop(hass, clock)
 
@@ -236,7 +281,7 @@ async def test_a_light_that_fails_is_told_again_and_counts_as_late(
 async def test_a_light_that_keeps_failing_gets_some_rest(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
-    lights = lights_of(clock, 1)
+    lights = lights_of(clock, 2)
     lights[0].error = HomeAssistantError("no route")
     await start(hass, lights)
 
@@ -469,16 +514,14 @@ async def test_whoever_changes_the_level_is_heard_at_once(
 async def test_a_moving_effect_goes_on_at_another_brightness(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
-    lights = lights_of(clock, 1)
+    lights = lights_of(clock, 2)
     await start(hass, lights)
-    await call(hass, "fauxled.set_palette", palette="* Colors Only")
-    await call(hass, "fauxled.set_colors", color2=[255, 0, 0], color3=[0, 0, 255])
     await clock.passes(9)
 
     await call(hass, "light.turn_on", brightness=51, transition=1.5)
     await clock.passes(4)
 
-    (light,) = lights
+    light = lights[0]
     assert times(light, 9) == [9, 10.5, 12]
     assert transitions(light, 9) == [1.7, 1.7, 4.2]
     # It is there after the 1.5 s, on the way to the next colour, and has it from then on.
@@ -547,11 +590,11 @@ async def test_a_strip_goes_from_frames_to_fades_and_back(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     lights = lights_of(clock, 2, latency=0.05)
-    await start(hass, lights, "Rainbow")
+    await start(hass, lights, "L-Rainbow")
     await clock.passes(3)
     assert state(hass, TICKS) != "unavailable"
 
-    await call(hass, "light.turn_on", effect="Runner")
+    await call(hass, "light.turn_on", effect="Duet")
     await clock.passes(7.05)
 
     # The next tick finds the native effect, and from then on there are none. The light is on the
@@ -559,7 +602,7 @@ async def test_a_strip_goes_from_frames_to_fades_and_back(
     assert times(lights[0], 3.05) == [3.1, 3.75, 7]
     assert transitions(lights[0], 3.05) == [0.8, 3.5, 4.2]
 
-    await call(hass, "light.turn_on", effect="Rainbow")
+    await call(hass, "light.turn_on", effect="L-Rainbow")
     await clock.passes(3)
 
     # Frames again, at once, and all of the light is told: nobody knows how far its fade has come.
@@ -598,7 +641,7 @@ async def test_a_playlist_goes_from_one_family_to_the_other(
     await start(hass, lights, "Solid")
     entries = [
         {"effect": "Handover", "duration": 6, "seconds_per_spot": 2, "direction": "backward"},
-        {"effect": "Rainbow", "duration": 3},
+        {"effect": "L-Rainbow", "duration": 3},
     ]
 
     await call(hass, "fauxled.start_playlist", entries=entries)
@@ -607,13 +650,13 @@ async def test_a_playlist_goes_from_one_family_to_the_other(
     assert attribute(hass, "seconds_per_spot") == 2
     assert attribute(hass, "playlist") == [
         {"effect": "Handover", "duration": 6, "seconds_per_spot": 2, "direction": "backward"},
-        {"effect": "Rainbow", "duration": 3},
+        {"effect": "L-Rainbow", "duration": 3},
     ]
     assert state(hass, RATE) == "unavailable"
     before = len(lights[0].calls)
 
     await clock.passes(2)
-    assert (attribute(hass, "effect"), attribute(hass, "playlist_entry")) == ("Rainbow", 2)
+    assert (attribute(hass, "effect"), attribute(hass, "playlist_entry")) == ("L-Rainbow", 2)
     assert attribute(hass, "direction") == "forward"  # an entry says all that is not usual
     assert state(hass, RATE) == "10"
     assert len(lights[0].calls) - before == pytest.approx(19, abs=2)
@@ -653,7 +696,7 @@ async def test_a_native_effect_waits_for_answers_whatever_the_user_has_chosen(
     lights = lights_of(clock, 2, latency=0)
     for light in lights:
         light.reports_after = 0.4
-    runtime = await start(hass, lights, "Rainbow", delivery_mode="send_only")
+    runtime = await start(hass, lights, "L-Rainbow", delivery_mode="send_only")
     await clock.passes(3)
     assert attribute(hass, "delivery_mode") == "send_only"
 
@@ -665,7 +708,7 @@ async def test_a_native_effect_waits_for_answers_whatever_the_user_has_chosen(
     assert runtime.delivery_mode == "send_only"  # which is not forgotten
     assert runtime.fixtures[0].latency == pytest.approx(0.4)
     assert attribute(hass, "delivery_mode", "sensor.shelf_highest_latency") == "readback"
-    await call(hass, "light.turn_on", effect="Rainbow")
+    await call(hass, "light.turn_on", effect="L-Rainbow")
     await clock.passes(2)
     assert (attribute(hass, "delivery_mode"), state(hass, MODE)) == ("send_only", "send_only")
     assert runtime.fixtures[0].latency == 0
@@ -681,7 +724,7 @@ async def test_it_waits_too_if_it_was_chosen_while_the_strip_was_off(
     entry = await add_strip(hass, *lights, delivery_mode="send_only")
     (fixture, _) = entry.runtime_data.fixtures
 
-    for effect, latency in (("Runner", 0.4), ("Rainbow", 0), ("Spread", 0.4)):
+    for effect, latency in (("Runner", 0.4), ("L-Rainbow", 0), ("Spread", 0.4)):
         await call(hass, "fauxled.set_effect", effect=effect)
         assert attribute(hass, "delivery_mode") == "send_only"  # as long as nothing is on
         await call(hass, "light.turn_on")
@@ -783,7 +826,7 @@ async def test_what_has_no_meaning_for_fades_is_not_available(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     lights = lights_of(clock)
-    await start(hass, lights, "Rainbow")
+    await start(hass, lights, "L-Rainbow")
     for_frames, for_fades = (RATE, MODE, TICKS), (ON_TIME,)
     assert "unavailable" not in [state(hass, name) for name in for_frames]
     assert [state(hass, name) for name in for_fades] == ["unavailable"]
@@ -803,7 +846,7 @@ async def test_a_sensor_says_how_many_fades_are_on_time(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     lights = lights_of(clock)
-    await start(hass, lights)
+    await start(hass, lights, "Runner")
     await clock.passes(17)
     await sensors_update(hass)
 
@@ -819,7 +862,7 @@ async def test_a_sensor_says_how_many_fades_are_on_time(
     await clock.passes(22)
     await sensors_update(hass)
 
-    assert state(hass, ON_TIME) == "98"  # one of 59 was late
+    assert state(hass, ON_TIME) == "99"  # one of about 75 was late
     assert attribute(hass, "knots_skipped", ON_TIME) == 1
     await stop(hass, clock)
 
@@ -879,9 +922,9 @@ async def test_the_diagnostics_tell_how_a_native_effect_is_played(
     assert await async_setup_component(hass, "diagnostics", {})
     lights = lights_of(clock, 5, latency=0.05)
     entry = await add_strip(hass, *lights)
-    await call(hass, "light.turn_on", effect="Rainbow")
+    await call(hass, "light.turn_on", effect="L-Rainbow")
     await clock.passes(2.98)
-    await call(hass, "light.turn_on", effect="Runner")
+    await call(hass, "light.turn_on", effect="Duet")
     await clock.passes(13)
 
     report = await get_diagnostics_for_config_entry(hass, hass_client, entry)
@@ -890,8 +933,11 @@ async def test_the_diagnostics_tell_how_a_native_effect_is_played(
     assert report["native"] == {
         "seconds_per_spot": 4,
         "spots_per_fade": 1,
-        "knots": 5,
+        "spots_per_wave": 2,
+        "fades_per_wave": 2,
+        "palette_knots": 2,
         "commands_per_second": 1.25,
+        "commands_per_second_measured": pytest.approx(20 / 13, abs=0.01),
         "fades_on_time": 1,
     }
     assert report["lights"][0].items() >= {"fades": 5, "late_fades": 0, "knots_skipped": 0}.items()
@@ -907,7 +953,7 @@ async def test_a_native_effect_goes_on_after_a_restart(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     strip = Strip([f"light.l{i}" for i in range(5)])
-    strip.select("FAUXLED_RUNNER")
+    strip.select("FAUXLED_DUET")
     strip.let_pass(9000)
     saved = {"on": True, "brightness": 90, "strip": strip.snapshot()}
     mock_restore_cache_with_extra_data(hass, [(State("light.shelf", "on"), saved)])
@@ -919,7 +965,7 @@ async def test_a_native_effect_goes_on_after_a_restart(
 
     # A quarter of a spot was done, so the next knot is due after three seconds.
     assert times(lights[0]) == [0, 0.75, 3]
-    assert attribute(hass, "effect") == "Runner"
+    assert attribute(hass, "effect") == "Duet"
     await stop(hass, clock)
 
 
@@ -927,7 +973,7 @@ async def test_the_self_test_plays_native_effects_too(hass: HomeAssistant, clock
     lights = lights_of(clock)
     await start(hass, lights)
     await clock.passes(9)
-    names = ["Runner", "Rainbow", "Handover", "Spread"]
+    names = ["Duet", "L-Rainbow", "Handover", "Spread"]
     data = {"entity_id": "light.shelf", "effects": names, "duration": 3}
 
     testing = hass.async_create_task(
@@ -942,7 +988,7 @@ async def test_the_self_test_plays_native_effects_too(hass: HomeAssistant, clock
     for light in lights:
         light.calls.clear()
     await clock.passes(9)
-    assert attribute(hass, "effect") == "Runner"
+    assert attribute(hass, "effect") == "Duet"
     assert [len(light.calls) for light in lights] == [2] * 5
     await stop(hass, clock)
 

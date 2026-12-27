@@ -7,7 +7,9 @@ Date: 26 December 2026 · Status: accepted · Scope: native effects
 1. **FauxLed says where a colour has to be, and when.** Which way a light takes there is up to the
    light, because no command can say it.
 2. **It reckons with the straight way in Oklab** (S3). Previews show that way. A light that has to
-   come in between two knots is sent to a place on it.
+   come in between two knots is sent to a place on it. Only the
+   [palette compiler](0017-the-palette-compiler.md#what-nobody-would-miss) looks at the straight way
+   in `xy` too.
 3. **Lights are told a colour in the same mode as for frames**, `xy` before `hs`
    ([ADR 0003](0003-driving-real-lights.md#colour-modes)).
 4. **A light that takes another way is not corrected.** It is right again at the next knot.
@@ -33,8 +35,9 @@ with. Black and white are 1 apart, and 0.1 is what we call visible
 | red | cyan | 255, 205, 178 | 255, 180, 180: 0.06 | 128, 0, 255: 0.48 |
 
 - **Between neighbours on the rainbow, the way hardly matters.** The closer the knots, the less it
-  does. In Runner with Rainbow on five lights, a light that goes straight in `xy` is never more than
-  0.1 away, and on ten lights 0.05. Round the colour circle, it is 0.19 and 0.13.
+  does. In Runner with Rainbow at four seconds per spot, a light that goes straight in `xy` is never
+  more than 0.07 away, and one that goes round the colour circle 0.06. At one second per spot, five
+  lights have time for red, green and blue only. Then it is 0.17 and 0.16.
 - **Between opposites, everything is different.** One way leads past a pale pink, and the other
   through violet. A palette or a pair of colours with such a step looks different on different
   bulbs, and in the preview.
@@ -46,6 +49,10 @@ A native effect cannot promise that: from red to cyan, a light that goes straigh
 on the way. That also holds for the 0.75 seconds after somebody has chosen another colour. Leading
 it round white would take a command more for every such step. We left that out, because nobody knows
 yet which way real bulbs take.
+
+Within a palette, it can promise more. The palette compiler only leaves out a colour if the fade
+that takes its place passes close by it. So as long as there is time, no fade cuts a corner into
+grey that the palette goes round.
 
 ## Left open
 

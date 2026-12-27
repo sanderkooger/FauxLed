@@ -10,6 +10,57 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+### Breaking change
+
+- **Whatever compares the attribute `effect` of a strip with an old name, such as "Aurora", is
+  silently never true again.** The strip says "L-Aurora" now, because WLED's effects have
+  [new names](docs/guide.md#the-two-families-of-effects). That concerns templates, conditions and
+  triggers, and also cards that compare the effect. There is no error, and nothing in the log. So
+  search your automations and dashboards for `effect`, and write the new name there.
+  [How to do that](docs/guide.md#old-names-of-effects)
+
+### Added
+
+- **Thirteen native effects**, for bulbs that answer slowly. They are FauxLed's own, and made of
+  fades instead of frames: a light is told a colour and how long to take, and does the rest by
+  itself. Eight lights get 1.5 commands a second in Runner, and 80 in L-Rainbow. They come right
+  after Solid in the list. So far, they have only been tried on simulated lights.
+  [How they work](docs/guide.md#native-effects)
+  - Light that runs along the strip: **Handover** hands it on from lamp to lamp, **Trail** leaves a
+    tail behind it, and **Curtain** leaves every light in a new colour.
+  - Waves: **Runner** in the colours of a palette, **Swell** in brightness alone, and **Tide** in
+    warm and cool white, for lights whose white can be adjusted.
+  - Quiet light: **Weather**, in which every light wanders through the palette, **Embers**, which
+    glow here and there, **Horizon**, a single sunrise, **Duet**, two colours that swap on two to
+    eight lights, and **Spread**, a palette that stands still.
+  - **Aurora (native)** and **Aurora 2 (native)**, which are soft northern lights. WLED's own effect
+    Aurora is still there, as L-Aurora.
+- **Softness, Depth and Width** on the same page, and in playlists: how gently a light changes, how
+  dark it gets between two crests, and how many lights a swell or a tail covers. Each of them is
+  unavailable while an effect is on that has no use for it.
+- **Effects that do not suit a strip are refused, and FauxLed says why**: Tide on lights without an
+  adjustable white, and Duet on more than eight. The new attribute `unsuitable_effects` of the strip
+  names them, and "Next effect" leaves them out.
+- **The sensor "Fades on time"** says how well the lights keep up with a native effect. It also has
+  its actual pace, how many colours of the palette it uses, and how many commands a second it needs
+  and really sends. The diagnostics have the same numbers for each light.
+- `fauxled list` has the native effects, and `fauxled preview` draws them, with an option for each
+  of their controls, such as `--seconds-per-spot` and `--direction`.
+
+### Changed
+
+- **The names of WLED's effects begin with `L-`**: Rainbow is L-Rainbow in the list now. The `L-`
+  stands for "legacy", and says that an effect is made of frames, which only fast lights can follow.
+  The effects themselves are still WLED's, and exactly what they were. Solid and the native effects
+  have no prefix.
+- **The old names still work, and always will**, wherever you choose an effect: in actions, scripts,
+  automations, scenes and playlists, and with `fauxled preview`. "Rainbow" shows L-Rainbow. After
+  the update, a strip goes on with what it was showing. Only the list has no old names any more.
+- `fauxled list` has the families in the order of the list in Home Assistant. With `--json`, every
+  effect has the name in that list as `shown`. So has
+  [`parity.json`](src/fauxled/data/parity.json), which now has the native effects too, and the
+  `family` of each effect.
+
 ## 0.4.0 — 27 December 2026
 
 ### Added

@@ -21,6 +21,5 @@ DEFAULT_FRAME_RATE = 10  # what a strip starts at (docs/adr/0008)
 READBACK, SEND_ONLY = "readback", "send_only"
 DELIVERY_MODES = [READBACK, SEND_ONLY]
 
-EFFECT_CODES = {spec.name: spec.code for spec in CATALOGUE.values()}
-EFFECT_NAMES = list(EFFECT_CODES)
+EFFECT_NAMES = [spec.name for spec in CATALOGUE.values()]
 PALETTE_NAMES = [palette.name for palette in load_palettes()]  # the position is WLED's ID

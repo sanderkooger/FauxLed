@@ -8,6 +8,9 @@
       "intensity": { "default": "mdi:tune-variant" },
       "master_speed": { "default": "mdi:clock-fast" },
       "seconds_per_spot": { "default": "mdi:timer-outline" },
+      "softness": { "default": "mdi:gradient-horizontal" },
+      "depth": { "default": "mdi:brightness-4" },
+      "width": { "default": "mdi:arrow-expand-horizontal" },
       "frame_rate": { "default": "mdi:filmstrip" }
     },
     "select": {

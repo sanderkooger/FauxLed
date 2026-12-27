@@ -15,6 +15,8 @@ from fauxled.effects import EFFECTS
 
 # In the order of the list that the light offers.
 NAMES = [spec.name for spec in CATALOGUE.values()]
+# Those that suit a single light without an adjustable white.
+SUITED = [name for name in NAMES if name not in ("Duet", "Tide")]
 
 
 def attribute(hass: HomeAssistant, name: str) -> Any:
@@ -47,14 +49,14 @@ async def test_the_controls_can_be_set(hass: HomeAssistant, clock: FakeTime) -> 
     await add_strip(hass, FakeLight("a", clock))
     await call(hass, "light.turn_on")
 
-    await call(hass, "fauxled.set_effect", effect="Breathe")
+    await call(hass, "fauxled.set_effect", effect="L-Breathe")
     await call(hass, "fauxled.set_speed", speed=200)
     await call(hass, "fauxled.set_speed", master_speed=0.5)
     await call(hass, "fauxled.set_intensity", intensity=3)
     await call(hass, "fauxled.set_palette", palette="Lava")
 
     names = ("effect", "speed", "master_speed", "intensity", "palette")
-    assert [attribute(hass, name) for name in names] == ["Breathe", 200, 0.5, 3, "Lava"]
+    assert [attribute(hass, name) for name in names] == ["L-Breathe", 200, 0.5, 3, "Lava"]
 
 
 async def test_both_speeds_can_be_set_at_once(hass: HomeAssistant, clock: FakeTime) -> None:
@@ -86,7 +88,7 @@ async def test_the_other_colours_the_custom_sliders_and_the_checkboxes_can_be_se
 async def test_the_second_colour_reaches_the_lights(hass: HomeAssistant, clock: FakeTime) -> None:
     light = FakeLight("a", clock)
     await add_strip(hass, light)
-    await call(hass, "light.turn_on", effect="Blink", rgb_color=(255, 0, 0))
+    await call(hass, "light.turn_on", effect="L-Blink", rgb_color=(255, 0, 0))
 
     await call(hass, "fauxled.set_colors", color2=[0, 0, 255])
     await clock.passes(10)
@@ -101,7 +103,7 @@ async def test_the_strip_says_which_controls_the_effect_has(
     assert attribute(hass, "controls") == {"color1": "Fx"}  # Solid has nothing else
 
     for spec in EFFECTS.values():
-        await call(hass, "fauxled.set_effect", effect=spec.meta.name)
+        await call(hass, "fauxled.set_effect", effect=spec.name)
         shown = attribute(hass, "controls")
         assert shown.keys() == controls(spec.meta).keys() - spec.idle
         # The names are those of the services, and the labels are WLED's.
@@ -125,51 +127,51 @@ async def test_the_next_effect_is_the_one_that_follows_in_the_list(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     await add_strip(hass, FakeLight("a", clock))
-    await call(hass, "light.turn_on", effect=NAMES[0])
+    await call(hass, "light.turn_on", effect=SUITED[0])
 
     seen = []
-    for _ in NAMES:
+    for _ in SUITED:
         seen.append(attribute(hass, "effect"))
         await call(hass, "fauxled.next_effect")
 
-    assert seen == NAMES
-    assert attribute(hass, "effect") == NAMES[0]
+    assert seen == SUITED
+    assert attribute(hass, "effect") == SUITED[0]
 
 
 async def test_the_previous_effect_is_the_one_before_it_in_the_list(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     await add_strip(hass, FakeLight("a", clock))
-    await call(hass, "light.turn_on", effect=NAMES[1])
+    await call(hass, "light.turn_on", effect=SUITED[1])
 
     seen = []
     for _ in range(3):
         await call(hass, "fauxled.previous_effect")
         seen.append(attribute(hass, "effect"))
 
-    assert seen == [NAMES[0], NAMES[-1], NAMES[-2]]
+    assert seen == [SUITED[0], SUITED[-1], SUITED[-2]]
 
 
 async def test_quick_steps_through_the_list_all_count(hass: HomeAssistant, clock: FakeTime) -> None:
     await add_strip(hass, FakeLight("a", clock))
-    await call(hass, "light.turn_on", effect=NAMES[0])
+    await call(hass, "light.turn_on", effect=SUITED[0])
 
     await asyncio.gather(*(call(hass, "fauxled.next_effect") for _ in range(5)))
 
-    assert attribute(hass, "effect") == NAMES[5]
+    assert attribute(hass, "effect") == SUITED[5]
 
 
 async def test_a_strip_that_is_off_stays_off(hass: HomeAssistant, clock: FakeTime) -> None:
     light = FakeLight("a", clock)
     await add_strip(hass, light)
 
-    await call(hass, "fauxled.set_effect", effect="rainbow")
+    await call(hass, "fauxled.set_effect", effect="l-rainbow")
     await clock.passes(1)
 
     assert hass.states.get("light.shelf").state == "off"
     assert light.calls == []
     await call(hass, "light.turn_on")
-    assert attribute(hass, "effect") == "Rainbow"
+    assert attribute(hass, "effect") == "L-Rainbow"
 
 
 @pytest.mark.parametrize(
@@ -256,7 +258,8 @@ async def test_the_self_test_plays_every_effect_and_measures_every_light(
     report = await self_test(hass, clock)
 
     assert report["passed"] is True
-    assert report["effects"] == dict.fromkeys(NAMES, True)
+    # One of the lights has no adjustable white, so there is no Tide.
+    assert report["effects"] == dict.fromkeys((n for n in NAMES if n != "Tide"), True)
     first, second = report["lights"]
     assert (first["entity_id"], second["entity_id"]) == ("light.fast", "light.slow")
     assert (first["latency_ms"], second["latency_ms"]) == (20, 350)
@@ -273,17 +276,17 @@ async def test_the_self_test_can_play_some_effects_for_longer(
     await add_strip(hass, light)
 
     report = await self_test(
-        hass, clock, 25, effects=["Rainbow", "blink", "rainbow"], duration={"seconds": 10}
+        hass, clock, 25, effects=["L-Rainbow", "l-blink", "l-rainbow"], duration={"seconds": 10}
     )
 
-    assert report["effects"] == {"Rainbow": True, "Blink": True}  # each of them once
+    assert report["effects"] == {"L-Rainbow": True, "L-Blink": True}  # each of them once
     assert report["seconds"] == pytest.approx(20, abs=1)
 
 
 async def test_the_self_test_accounts_for_every_frame(hass: HomeAssistant, clock: FakeTime) -> None:
     await add_strip(hass, FakeLight("fast", clock), FakeLight("slow", clock, latency=0.45))
 
-    busy = await self_test(hass, clock, 70, effects=["Rainbow"], duration=60)
+    busy = await self_test(hass, clock, 70, effects=["L-Rainbow"], duration=60)
     calm = await self_test(hass, clock, 70, effects=["Solid"], duration=60)
 
     # What benchmarks are made of: ten frames a second, and how many of them a light has shown.
@@ -304,11 +307,11 @@ async def test_what_the_strip_did_before_is_not_a_part_of_the_self_test(
 ) -> None:
     light = FakeLight("a", clock, latency=0.45)
     await add_strip(hass, light)
-    await call(hass, "light.turn_on", effect="Rainbow")
+    await call(hass, "light.turn_on", effect="L-Rainbow")
     await clock.passes(5.1)
     assert light.busy  # with a command of the strip itself
 
-    report = await self_test(hass, clock, 15, effects=["Rainbow"], duration=10)
+    report = await self_test(hass, clock, 15, effects=["L-Rainbow"], duration=10)
 
     (counted,) = report["lights"]
     assert counted["answered"] == counted["sent"]
@@ -321,12 +324,12 @@ async def test_a_late_report_from_before_is_not_an_answer_in_the_self_test(
     light = FakeLight("a", clock, reports_after=0.35)
     await add_strip(hass, light)
     if on:
-        await call(hass, "light.turn_on", effect="Rainbow")
+        await call(hass, "light.turn_on", effect="L-Rainbow")
         await clock.passes(2)
 
     # When the second one begins, the light has yet to report how the first one ended.
     for _ in range(2):
-        testing = begin_self_test(hass, effects=["Rainbow"], duration=10)
+        testing = begin_self_test(hass, effects=["L-Rainbow"], duration=10)
         while not testing.done():
             await clock.passes(0.1)
 
@@ -341,7 +344,7 @@ async def test_the_self_test_names_the_effects_that_a_light_failed(
     bad = FakeLight("bad", clock)
     await add_strip(hass, FakeLight("good", clock), bad)
 
-    testing = begin_self_test(hass, effects=["Rainbow", "Breathe", "Colorloop"])
+    testing = begin_self_test(hass, effects=["L-Rainbow", "L-Breathe", "L-Colorloop"])
     await clock.passes(3)
     bad.error = HomeAssistantError("no route")
     await clock.passes(0.3)
@@ -349,8 +352,8 @@ async def test_the_self_test_names_the_effects_that_a_light_failed(
     await clock.passes(10)
     report = (await testing)["light.shelf"]
 
-    assert report["effects"] == {"Rainbow": True, "Breathe": False, "Colorloop": True}
-    assert [light["failed_effects"] for light in report["lights"]] == [[], ["Breathe"]]
+    assert report["effects"] == {"L-Rainbow": True, "L-Breathe": False, "L-Colorloop": True}
+    assert [light["failed_effects"] for light in report["lights"]] == [[], ["L-Breathe"]]
     assert [light["passed"] for light in report["lights"]] == [True, False]
 
 
@@ -386,14 +389,14 @@ async def test_a_strip_that_was_off_is_off_after_the_self_test(
 async def test_the_strip_goes_on_after_the_self_test(hass: HomeAssistant, clock: FakeTime) -> None:
     light = FakeLight("a", clock)
     entry = await add_strip(hass, light)
-    await call(hass, "light.turn_on", effect="Rainbow", brightness=40)
+    await call(hass, "light.turn_on", effect="L-Rainbow", brightness=40)
     await clock.passes(1)
     before = entry.runtime_data.look
 
     await self_test(hass, clock)
 
     assert max(call.data.get("brightness", 0) for call in light.calls) <= 40
-    assert (attribute(hass, "effect"), attribute(hass, "brightness")) == ("Rainbow", 40)
+    assert (attribute(hass, "effect"), attribute(hass, "brightness")) == ("L-Rainbow", 40)
     assert hass.states.get("light.shelf").state == "on"
     after = entry.runtime_data.look
     changed = {name for name in before if before[name] != after[name]}
@@ -448,7 +451,7 @@ async def test_switching_the_strip_ends_the_self_test(
     light = FakeLight("a", clock)
     entry = await add_strip(hass, light)
     if was_on:
-        await call(hass, "light.turn_on", effect="Rainbow")
+        await call(hass, "light.turn_on", effect="L-Rainbow")
     testing = hass.async_create_task(call(hass, "fauxled.self_test"))
     await clock.passes(5)
 
@@ -480,7 +483,7 @@ async def test_only_one_self_test_runs_at_a_time(hass: HomeAssistant, clock: Fak
 
 async def test_unloading_ends_the_self_test(hass: HomeAssistant, clock: FakeTime) -> None:
     entry = await add_strip(hass, FakeLight("a", clock))
-    testing = asyncio.ensure_future(entry.runtime_data.async_self_test(CATALOGUE, 2))
+    testing = asyncio.ensure_future(entry.runtime_data.async_self_test(EFFECTS, 2))
     await clock.passes(5)
 
     assert await hass.config_entries.async_unload(entry.entry_id)

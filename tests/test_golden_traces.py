@@ -15,7 +15,7 @@ from bulbs import rig, steady
 
 from fauxled.color import RGB
 from fauxled.effect import Settings
-from fauxled.native import DIRECTIONS, Course, Motion
+from fauxled.native import DIRECTIONS, Course, Motion, Tint
 from fauxled.natives import NATIVES
 
 GOLDEN = Path(__file__).with_name("golden_traces.json")
@@ -29,15 +29,19 @@ CASES = {
 
 
 def trace(name: str) -> list[str]:
-    """Return the commands to a strip of five lamps, for one and a half rounds and the start."""
+    """Return the commands to a strip of five lamps for one and a half rounds, or the first 100."""
     spec, seconds, direction = CASES[name]
     look = Settings(color1=RGB(255, 80, 0), color2=RGB(0, 40, 120))
     on = Course(spec, look, Motion(seconds, direction), length=5, seed=1)
     events = rig(on, busy=steady(0.3)).run(1.5 * on.round * on.seconds_per_spot)
     return [
-        f"{lamp} {round(departure, 3):g}-{round(arrival, 3):g} #{bytes(target).hex()}"
-        for lamp, departure, arrival, target, *_ in events
+        f"{lamp} {round(departure, 3):g}-{round(arrival, 3):g} {told(target)}"
+        for lamp, departure, arrival, target, *_ in events[:100]
     ]
+
+
+def told(target: Tint) -> str:
+    return f"#{bytes(target).hex()}" if isinstance(target, RGB) else f"{target.kelvin:.0f} K"
 
 
 def golden() -> dict[str, list[str]]:

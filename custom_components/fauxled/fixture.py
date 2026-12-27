@@ -25,7 +25,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ENTITY_ID, SERVICE_TURN_OFF, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, State, callback
 
-from fauxled.native import USUAL_BUSY
+from fauxled.native import USUAL_BUSY, NativeSpec
 from fauxled.planner import Fade, Lamp
 
 from .adapters import ABILITIES, Adapter, Calibration, Capabilities, Command
@@ -95,6 +95,7 @@ class Fixture:
         self._available = False
         self._abilities: tuple[Any, ...] | None = None  # the attributes that say what it can do
         self._clipping_logged = False
+        self._left_out_logged = False
 
         self._joining: float | None = SOFT  # the transition of the command that joins the light in
         self._again = False
@@ -237,7 +238,25 @@ class Fixture:
         joining = self._joining
         if not busy:
             self._joining = None  # because now it will be told
-        return Lamp(not busy, self.latency or USUAL_BUSY, self.adapter.fades, joining)
+        white = self.capabilities is not None and self.capabilities.white is not None
+        return Lamp(not busy, self.latency or USUAL_BUSY, self.adapter.fades, joining, white)
+
+    @callback
+    def warn_if_left_out(self, spec: NativeSpec) -> None:
+        """Say so if an effect is made of whites, and this light has only one (ADR 0018).
+
+        Nobody could know that when the effect was chosen, or it would have been refused.
+        """
+        if not spec.white or self.capabilities is None or self.capabilities.white is not None:
+            return
+        if not self._left_out_logged:
+            self._left_out_logged = True
+            _LOGGER.warning(
+                "%s has no adjustable white, so the strip %s leaves it out of %s",
+                self.entity_id,
+                self._entry.title,
+                spec.name,
+            )
 
     @callback
     def begin(self, fade: Fade, command: Command | None) -> bool:

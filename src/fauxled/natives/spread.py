@@ -19,7 +19,7 @@ from fauxled.native import Course, Edge, native
     directions=(),
     knots=1,
     fades=0,
-    moving=0,
+    along=False,
 )
 def spread(course: Course, lamp: int, _phase: float) -> Edge:
     """Give every lamp its place on the palette."""

@@ -52,7 +52,7 @@ async def test_the_sensors_count_frames_and_measure_the_pace(
         "highest_latency": "unknown",
     }
 
-    await call(hass, "light.turn_on", effect="Rainbow")
+    await call(hass, "light.turn_on", effect="L-Rainbow")
     await clock.passes(10)
 
     busy = await values(hass)
@@ -78,7 +78,7 @@ async def test_the_diagnostics_explain_what_the_strip_does(
         FakeLight("b", clock, modes=("color_temp",), error=HomeAssistantError("10.0.0.7 is down")),
     ]
     entry = await add_strip(hass, *lights, calibration={"light.b": {"brightness": 30}})
-    await call(hass, "light.turn_on", effect="Rainbow", brightness=200)
+    await call(hass, "light.turn_on", effect="L-Rainbow", brightness=200)
     await clock.passes(5.09)  # when no command is under way, because Home Assistant waits for those
 
     report = await get_diagnostics_for_config_entry(hass, hass_client, entry)

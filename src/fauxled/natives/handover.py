@@ -10,8 +10,8 @@ With a palette, every pass has a colour of its own. After eight of them, they co
 Source: FauxLed's own
 """
 
-from fauxled.color import BLACK, RGB
-from fauxled.native import Course, Edge, glow, native
+from fauxled.color import BLACK, RGB, glow
+from fauxled.native import Course, Edge, native
 
 COLORS = 8  # that a palette gives, one after another
 
@@ -27,7 +27,7 @@ COLORS = 8  # that a palette gives, one after another
     },
     channels=("color", "brightness"),
     fades=2,
-    moving=2,
+    passing=True,
 )
 def handover(course: Course, lamp: int, phase: float) -> Edge:
     """Come up before the light is there and go down behind it, each in one fade."""
@@ -42,9 +42,9 @@ def handover(course: Course, lamp: int, phase: float) -> Edge:
     last, coming = course.passes(lamp, phase)
     down, up = last.phase + course.spots, coming.phase - course.spots
     if down > up:  # the light turns round so close by that the lamp stays lit
-        return course.rest(last.phase, coming.phase, phase, light(last.number))
+        return Edge(last.phase, coming.phase, light(last.number), light(last.number))
     if phase < down:
         return Edge(last.phase, down, light(last.number), ground(last.number))
     if phase >= up:
         return Edge(up, coming.phase, ground(last.number), light(coming.number))
-    return course.rest(down, up, phase, ground(last.number))
+    return Edge(down, up, ground(last.number), ground(last.number))

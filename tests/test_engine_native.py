@@ -11,7 +11,7 @@ from fauxled.color import RGB, ColorTemperature
 from fauxled.effect import Settings
 from fauxled.effects import EFFECTS
 from fauxled.engine import Plan, Strip
-from fauxled.native import Motion
+from fauxled.native import Motion, UnfitError
 from fauxled.natives import NATIVES
 from fauxled.palette import Meta
 from fauxled.planner import Lamp
@@ -19,6 +19,8 @@ from fauxled.playlist import Entry, Playlist
 
 RED, BLUE = RGB(255, 0, 0), RGB(0, 0, 255)
 RUNNER, HANDOVER, SPREAD = "FAUXLED_RUNNER", "FAUXLED_HANDOVER", "FAUXLED_SPREAD"
+DUET = "FAUXLED_DUET"  # all its lights change at the same moment, once in every spot
+TIDE = "FAUXLED_TIDE"
 SOLID, RAINBOW = "FX_MODE_STATIC", "FX_MODE_RAINBOW_CYCLE"
 LAMPS = [Lamp()] * 5
 
@@ -69,7 +71,7 @@ def test_only_a_native_effect_can_be_asked_for_fades() -> None:
 
 
 def test_a_strip_leads_its_lights_from_knot_to_knot() -> None:
-    first, second, third, fourth = play(strip(), 11)
+    first, second, third, fourth = play(strip(DUET), 11)
 
     assert seconds(first) == [0.75] * 5  # they come to the path,
     assert seconds(second) == [3.25] * 5  # go on to the next knot,
@@ -96,7 +98,7 @@ def test_frames_show_the_path() -> None:
 
 
 def test_another_pace_moves_nothing_from_its_place() -> None:
-    on = strip()
+    on = strip(DUET)
     play(on, 9)
     before = on.advance(0).colors
 
@@ -109,7 +111,7 @@ def test_another_pace_moves_nothing_from_its_place() -> None:
 
 
 def test_the_master_speed_changes_the_pace_too() -> None:
-    on = strip()
+    on = strip(DUET)
     play(on, 9)
     before = on.advance(0).colors
 
@@ -153,7 +155,7 @@ def test_an_effect_begins_at_its_beginning_and_can_begin_again() -> None:
 def test_the_lights_fade_over_from_frames_to_the_path() -> None:
     on = strip(RAINBOW, crossfade_ms=1500)
     on.advance(0)
-    on.select(RUNNER)
+    on.select(DUET)
 
     plan = on.plan(LAMPS)
 
@@ -225,7 +227,7 @@ def test_lights_with_a_mode_for_white_jump_from_it_to_a_colour(apart: bool) -> N
     on.settings = replace(on.settings, color1=ColorTemperature(3000))
     assert on.advance(0).white is not None
 
-    on.select(RUNNER)
+    on.select(DUET)
 
     assert seconds(on.plan(LAMPS)) == [0 if apart else 0.75] * 5
     on.let_pass(5000)
@@ -235,6 +237,33 @@ def test_lights_with_a_mode_for_white_jump_from_it_to_a_colour(apart: bool) -> N
     # And back to white at once, or over a fade.
     on.select(SOLID)
     assert (on.advance(100).white is not None) == apart
+
+
+@pytest.mark.parametrize("apart", [True, False])
+def test_a_tide_has_only_white_so_lights_jump_from_a_colour_to_it(apart: bool) -> None:
+    on = strip(DUET, white_apart=apart)
+    on.plan(LAMPS)
+
+    on.select(TIDE)
+
+    plan = on.plan(LAMPS)
+    assert seconds(plan) == [0 if apart else 0.75] * 5
+    assert all(fade and isinstance(fade.target, ColorTemperature) for fade in plan.fades)
+    on.let_pass(5000)
+    # From white to white, any light can fade. Frames in white go on from there too.
+    on.settings = replace(on.settings, color1=ColorTemperature(3000))
+    on.plan(LAMPS)
+    on.select(SOLID)
+    whites = [on.advance(step).white for step in (0, 375, 375)]
+    assert [white is not None for white in whites] == [True, True, True]
+    kelvins = [white.kelvin for white in whites if white]
+    assert kelvins[0] > 3500 > kelvins[1] > kelvins[2] == pytest.approx(3000)
+    on.let_pass(5000)
+    on.select(TIDE)
+    assert seconds(on.plan(LAMPS)) == [0.75] * 5
+    # And to a colour, some lights have to jump again.
+    on.select(DUET)
+    assert seconds(on.plan(LAMPS)) == [0 if apart else 0.75] * 5
 
 
 def test_another_colour_shows_with_the_next_knot() -> None:
@@ -302,7 +331,7 @@ def test_all_lights_can_be_given_a_new_aim() -> None:
 
 
 def test_the_knots_move_apart_if_the_lights_are_slow() -> None:
-    on = strip()
+    on = strip(DUET)
     on.motion = Motion(1)
     assert on.plan(LAMPS).course.spots == 1
 
@@ -312,6 +341,68 @@ def test_the_knots_move_apart_if_the_lights_are_slow() -> None:
     # Another palette is no reason to forget how slow they are.
     on.settings = replace(on.settings, palette=Meta.COLORS_ONLY)
     assert on.plan(LAMPS, times=[1.9] * 20).course.spots == 3
+
+
+# --- effects that do not suit every strip ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("effect", "options", "why"),
+    [
+        (DUET, {"length": 1}, "Duet needs at least 2 lamps"),
+        (DUET, {"length": 9}, "Duet is for 8 lamps at most"),
+        (TIDE, {"whites": None}, "Tide needs lamps with an adjustable white"),
+    ],
+)
+def test_an_effect_that_does_not_suit_the_lights_is_refused(
+    effect: str, options: dict[str, Any], why: str
+) -> None:
+    on = strip(HANDOVER, **options)
+    on.let_pass(2000)
+    before = on.snapshot()
+
+    for refused in (
+        lambda: on.check(effect),
+        lambda: on.select(effect),
+        lambda: on.play(Playlist((Entry(RAINBOW, 5000), Entry(effect, 5000)))),
+        lambda: on.restore({**before, "effect": effect}),
+        lambda: on.restore({**before, "playlist": Playlist((Entry(effect, 5000),)).saved}),
+    ):
+        with pytest.raises(UnfitError, match=why):
+            refused()
+        assert on.snapshot() == before
+
+    assert on.check(HANDOVER) is NATIVES[HANDOVER]
+    assert on.check(RAINBOW) is EFFECTS[RAINBOW]
+
+
+def test_a_tide_goes_as_far_as_the_whites_of_all_lights() -> None:
+    on = strip(TIDE, whites=(2200, 4000))
+    on.motion = Motion(1, depth=100)
+
+    def range_of_whites() -> set[int]:
+        plans = play(on, 20)[2:]
+        return {round(fade.target.kelvin) for plan in plans for fade in plan.fades if fade}
+
+    assert range_of_whites() == {2200, 4000}
+    # Another light has come back, which cannot do all of that.
+    on.whites = 2700, 4000
+    assert range_of_whites() == {2700, 4000}
+    # Whoever chooses it now is told that it does not suit the strip. But it does not break off.
+    on.whites = None
+    assert range_of_whites() == {2700, 4000}
+    with pytest.raises(UnfitError):
+        on.select(TIDE)
+
+
+def test_other_effects_do_not_notice_which_whites_there_are() -> None:
+    on = strip(DUET)
+    play(on, 9)
+
+    on.whites = 3000, 4000
+
+    assert on.plan(LAMPS).fades == (None,) * 5
+    assert on.whites == (3000, 4000)
 
 
 # --- playlists ------------------------------------------------------------------------------------
@@ -351,6 +442,9 @@ def test_an_entry_can_have_the_controls_of_both_families() -> None:
         {"effect": RUNNER, "ms": 5000, "direction": "edges_in", "palette": 6}
     ]
     assert Playlist.load(saved).entries == (entry,)
+    swell = Entry("FAUXLED_SWELL", 5000, {"softness": 50, "depth": 60, "width": 3, "speed": 9})
+    assert swell.motion == Motion(softness=50, depth=60, width=3)
+    assert swell.settings == Settings(speed=9)
     with pytest.raises(ValueError, match="direction"):
         Entry(RUNNER, 5000, {"direction": "up"})
 
@@ -361,7 +455,8 @@ def test_an_entry_can_have_the_controls_of_both_families() -> None:
 @pytest.mark.parametrize("effect", NATIVES)
 def test_a_restored_strip_goes_on_where_it_was(effect: str) -> None:
     on = strip(effect, seed=5)
-    on.motion = Motion(1.5, "back_and_forth")
+    motion = Motion(1.5, "back_and_forth", softness=60, depth=40, width=3)
+    on.motion = motion
     on.settings = replace(on.settings, palette=Meta.RANDOM_CYCLE)
     on.master_speed = 2
     on.plan(LAMPS, times=[1.9] * 20)  # its knots are further apart than usual
@@ -372,14 +467,14 @@ def test_a_restored_strip_goes_on_where_it_was(effect: str) -> None:
     restored.restore(state)
 
     assert restored.snapshot() == state
-    assert restored.motion == Motion(1.5, "back_and_forth")
+    assert restored.motion == motion
     for _ in range(20):
         assert restored.advance(700).colors == on.advance(700).colors
 
 
 def test_a_state_from_before_there_were_native_effects_is_fine() -> None:
     state = strip(RAINBOW).snapshot()
-    for name in ("seconds_per_spot", "direction", "native"):
+    for name in ("seconds_per_spot", "direction", "softness", "depth", "width", "native"):
         del state[name]
     on = strip(RUNNER)
     on.motion = Motion(1)
@@ -396,6 +491,8 @@ def test_a_state_from_before_there_were_native_effects_is_fine() -> None:
     [
         {"seconds_per_spot": 0},
         {"direction": "up"},
+        {"softness": 101},
+        {"width": "wide"},
         {"native": 5},
         {"native": {"phase": -1, "shortest": 1}},
         {"native": {"phase": 1, "shortest": 0}},

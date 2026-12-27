@@ -217,8 +217,8 @@ class EffectSpec:
 
     @property
     def name(self) -> str:
-        """WLED's name for it."""
-        return self.meta.name
+        """The name that people see; ``meta.name`` is what WLED calls it."""
+        return shown(self.meta)
 
     @property
     def controls(self) -> Mapping[str, str]:
@@ -412,6 +412,20 @@ def controls(entry: Effect) -> dict[str, str]:
         (("palette", "Color palette"), palette),
     ]
     return {name: usual if label == "!" else label for (name, usual), label in shown if label}
+
+
+# What stands before the names of WLED's effects here. It is short for "legacy", which means the way
+# they reach the lights: frame by frame, as only fast lights can follow. The effects themselves are
+# WLED's, and exact (ADR 0020).
+PREFIX = "L-"
+
+
+def shown(entry: Effect) -> str:
+    """Return the name under which people see one of WLED's effects: WLED's, after the prefix.
+
+    Solid goes without. It is plain light, which any lights can show.
+    """
+    return entry.name if entry.code == SOLID else PREFIX + entry.name
 
 
 def listed(effects: Iterable[Effect]) -> list[Effect]:

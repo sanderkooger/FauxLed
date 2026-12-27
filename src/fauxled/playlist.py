@@ -30,7 +30,7 @@ class Entry:
     Raises ``ValueError`` for an effect, a time or a control that does not exist.
     """
 
-    effect: str  # its code
+    effect: str  # its code; a name will do as well, and turns into the code
     ms: int = 10_000  # of real time, whatever the master speed; the default is WLED's
     changes: Mapping[str, Any] = field(default_factory=dict)  # controls that are not as usual
     settings: Settings = field(init=False)  # all of WLED's controls
@@ -48,8 +48,9 @@ class Entry:
             raise ValueError(f"an entry of a playlist has no control called {min(unknown)}")
         motion = {name: value for name, value in self.changes.items() if name in _MOTION}
         others = {name: value for name, value in self.changes.items() if name not in _MOTION}
-        settings = Settings(**{**find(self.effect).presets, **others})
-        object.__setattr__(self, "settings", settings)
+        spec = find(self.effect)
+        object.__setattr__(self, "effect", spec.code)
+        object.__setattr__(self, "settings", Settings(**{**spec.presets, **others}))
         object.__setattr__(self, "motion", Motion(**motion))
 
 

@@ -117,6 +117,10 @@ number 102 of 135.
 - **WLED's own order stays where it means something**: in the manifests, `fauxled list --json`, the
   table in [parity.md](../parity.md) and the self-test.
 
+*Since then*, the [native effects](0013-fades-next-to-frames.md) have come between Solid and the
+others, and those have got [a prefix](0020-the-legacy-prefix.md). Their order is the same, and the
+self-test follows the list now.
+
 ## Left open
 
 - **Real bulbs.** Nothing of this was tried on real ones. How long they take to change from colour

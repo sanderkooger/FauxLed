@@ -1,7 +1,7 @@
 """The strip as a light entity."""
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import fields, replace
 from datetime import timedelta
 from typing import Any, Literal
 
@@ -20,14 +20,16 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoredExtraData, RestoreEntity
 
-from fauxled.catalogue import CATALOGUE
+from fauxled.catalogue import CATALOGUE, named
 from fauxled.color import RGB, ColorTemperature, rgb_to_temperature, temperature_to_rgb
 from fauxled.effect import SOLID, from_json, plain_white
 from fauxled.engine import Strip
+from fauxled.native import Motion, UnfitError
+from fauxled.natives import NATIVES
 from fauxled.playlist import Entry, Playlist
 
 from .adapters import COLOR_MODES
-from .const import DOMAIN, EFFECT_CODES, EFFECT_NAMES, PALETTE_NAMES
+from .const import DOMAIN, EFFECT_NAMES, PALETTE_NAMES
 from .fixture import SOFT
 from .runtime import FauxLedConfigEntry
 
@@ -62,7 +64,9 @@ class StripLight(LightEntity, RestoreEntity):
     _attr_translation_key = "strip"
     _attr_supported_features = LightEntityFeature.EFFECT | LightEntityFeature.TRANSITION
     _attr_effect_list = EFFECT_NAMES
-    _unrecorded_attributes = frozenset({"controls", "palette_list", "playlist"})
+    _unrecorded_attributes = frozenset(
+        {"controls", "palette_list", "playlist", "unsuitable_effects"}
+    )
 
     def __init__(self, entry: FauxLedConfigEntry) -> None:
         """Describe the strip."""
@@ -116,7 +120,7 @@ class StripLight(LightEntity, RestoreEntity):
         else:
             color, kelvin = first, rgb_to_temperature(first).color.kelvin
         plain = plain_white(look["effect"], first) is not None
-        if "color1" not in shown and not palette.startswith("* Color"):
+        if "color1" not in shown and not ("palette" in shown and palette.startswith("* Color")):
             mode = ColorMode.BRIGHTNESS
         elif whites and (plain or ColorMode.RGB not in modes):
             mode = ColorMode.COLOR_TEMP
@@ -140,12 +144,15 @@ class StripLight(LightEntity, RestoreEntity):
             "colors": [list(color), look["color2"], look["color3"]],
             **{name: look[name] for name in ("custom1", "custom2", "custom3")},
             **{name: look[name] for name in ("check1", "check2", "check3")},
-            **{name: look[name] for name in ("seconds_per_spot", "direction")},
+            **{control.name: look[control.name] for control in fields(Motion)},
             "controls": shown,
             "playlist": playlist and list(map(_as_asked_for, playlist["entries"])),
             "playlist_entry": playlist and playlist["entry"] % len(playlist["entries"]) + 1,
             "delivery_mode": runtime.delivery_mode_now,
             "palette_list": PALETTE_NAMES,
+            "unsuitable_effects": [
+                spec.name for spec in NATIVES.values() if runtime.unfit(spec.code)
+            ],
         }
 
     def _in_range(self, kelvin: int) -> int:
@@ -236,8 +243,14 @@ class StripLight(LightEntity, RestoreEntity):
     async def async_self_test(
         self, duration: timedelta, effects: Iterable[str] | None = None
     ) -> dict[str, Any]:
-        """Play every effect, or only some, for a while and return how the lights coped (H8)."""
-        codes = CATALOGUE if effects is None else dict.fromkeys(map(_effect_code, effects))
+        """Play every effect, or only some, for a while and return how the lights coped (H8).
+
+        Without a choice, effects that do not suit the strip are left out.
+        """
+        if effects is None:
+            codes = [code for code in CATALOGUE if self._runtime.unfit(code) is None]
+        else:
+            codes = list(dict.fromkeys(map(_effect_code, effects)))
         return await self._runtime.async_self_test(codes, duration.total_seconds())
 
     async def _set(self, names: Sequence[str], given: Mapping[str, Any]) -> None:
@@ -275,14 +288,24 @@ def _selection(code: str, *, restart: bool = False) -> Callable[[Strip], None]:
 
 
 def _step(step: Literal[1, -1]) -> Callable[[Strip], None]:
-    """Return a change that goes on to the next effect, or back to the one before."""
+    """Return a change that goes on to the next effect, or back to the one before.
+
+    Effects that do not suit the strip are left out.
+    """
 
     def go(strip: Strip) -> None:
         if strip.playlist is not None:
             strip.skip(step)
             return
-        place = EFFECT_NAMES.index(CATALOGUE[strip.effect].name)
-        strip.select(EFFECT_CODES[EFFECT_NAMES[(place + step) % len(EFFECT_NAMES)]])
+        codes = [*CATALOGUE]
+        place = codes.index(strip.effect)
+        while True:
+            place = (place + step) % len(codes)
+            try:
+                strip.select(codes[place])
+            except UnfitError:
+                continue
+            return
 
     return go
 
@@ -307,7 +330,7 @@ def _playlist_entry(asked_for: Mapping[str, Any]) -> Entry:
 
 
 def _as_asked_for(saved: Mapping[str, Any]) -> dict[str, Any]:
-    """Return an entry of a playlist the way the user wrote it, from the state of the strip."""
+    """Return an entry of a playlist the way a user writes it, from the state of the strip."""
     controls = dict(saved)
     effect, ms = CATALOGUE[controls.pop("effect")].name, controls.pop("ms")
     if "palette" in controls:
@@ -316,15 +339,18 @@ def _as_asked_for(saved: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _effect_code(name: str) -> str:
-    """Return the code of an effect, whatever the case of its name."""
-    for known, code in EFFECT_CODES.items():
-        if known.casefold() == name.casefold():
-            return code
-    raise ServiceValidationError(
-        translation_domain=DOMAIN,
-        translation_key="unknown_effect",
-        translation_placeholders={"effect": name},
-    )
+    """Return the code of an effect, for its name or an alias in any case.
+
+    Scenes and automations from before the prefix have the aliases (docs/adr/0020).
+    """
+    try:
+        return named(name).code
+    except ValueError as err:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="unknown_effect",
+            translation_placeholders={"effect": name},
+        ) from err
 
 
 def _palette_id(palette: str) -> int:

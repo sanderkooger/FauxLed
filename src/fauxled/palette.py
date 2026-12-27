@@ -85,6 +85,16 @@ class Sampler:
             return self._between(-1, 0, (position - 1) * (1 - _SEAM) / _SEAM)
         return self._colors[-1]
 
+    def stops(self, *, moving: bool) -> Stops:
+        """Return the colours that the palette is made of, and where each of them is.
+
+        ``moving`` puts them where they are if the palette slides along the strip. There is room
+        behind the last one then, unless it never wraps.
+        """
+        room = 1 - _SEAM if moving and self._wrap is not Wrap.NEVER else 1.0
+        places = (position * room for position in self._positions)
+        return [*zip(places, self._colors, strict=True)]
+
     def _between(self, one: int, other: int, part: float) -> RGB:
         return oklab_to_rgb(blend(self._labs[one], self._labs[other], part)).color
 

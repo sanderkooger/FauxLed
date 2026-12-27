@@ -34,6 +34,9 @@ DOCUMENTS = {
         "fauxled preview",
         "Custom repositories",
         "fauxled.zip",
+        "The list has two families",
+        "**L-Rainbow**",
+        "**Runner**",
     ),
     "AGENTS.md": (
         "uv sync",
@@ -47,6 +50,7 @@ DOCUMENTS = {
         "tools/build_bundle.py",
         "tools/build_parity.py",
         "tests/ha",
+        "The names of effects",
         "Adding an effect",
         "An effect with particles",
         "Adding a native effect",
@@ -92,6 +96,9 @@ DOCUMENTS = {
         EFFECT_COUNT,
         "Semantic Versioning",
         "flash",
+        "### Breaking change",
+        "silently never true again",
+        "The old names still work, and always will",
     ),
     "docs/provenance.md": (
         "8122976c6c2acfe03bd150af198edee12ea3be12",
@@ -116,11 +123,18 @@ DOCUMENTS = {
         "last 20",
         "last 14",
         "The particle systems",
+        "`native`",
+        "`shown`",
     ),
     ARCHITECTURE: (EFFECT_COUNT, "custom_components/fauxled", "monotonic", "R2"),
     "docs/guide.md": (
         EFFECT_COUNT,
         "Lights that work",
+        "The two families of effects",
+        'stands for "legacy"',
+        "it cannot show them exactly",
+        "The old names still work, and always will",
+        "silently never true again",
         "Calibrat",
         "Playlists",
         "Frame rate",
@@ -128,6 +142,8 @@ DOCUMENTS = {
         "nobody notices if a light falls behind",
         "Native effects",
         "Seconds per spot",
+        "Softness",
+        "`unsuitable_effects`",
         "Fades on time",
         "only been tried on simulated lights",
         "recorder",
@@ -178,6 +194,24 @@ DOCUMENTS = {
         "Left open",
     ),
     "docs/adr/0016-which-way-a-colour-takes.md": ("S3", "S4", "Oklab", "xy", "Left open"),
+    "docs/adr/0017-the-palette-compiler.md": ("Oklab", "faintest light", "Left open"),
+    "docs/adr/0018-the-native-catalogue.md": (
+        "S4",
+        "unavailable",
+        "`unsuitable_effects`",
+        "`L-Aurora`",
+        "Left open",
+    ),
+    "docs/adr/0019-aurora-as-fades.md": ("sixty frames", "Four times fewer", "Left open"),
+    "docs/adr/0020-the-legacy-prefix.md": (
+        "`PREFIX`",
+        "`named()`",
+        "`find()`",
+        "stay valid for ever",
+        "What an alias cannot do",
+        '"Aurora (native)"',
+        "Left open",
+    ),
     "tools/PARSE_NOTES.md": ("219", "Flow Stripe", "Undetermined"),
 }
 
@@ -233,7 +267,9 @@ def test_an_effect_has_no_way_to_do_more_than_compute() -> None:
 
 
 def test_a_native_effect_can_only_compute_either() -> None:
-    allowed = re.compile(r"math|collections\.abc|fauxled\.(color|native)")
+    allowed = re.compile(
+        r"bisect|math|typing|collections\.abc|fauxled\.(color|compiler|native|natives\.\w+)"
+    )
 
     for path in (PACKAGE / "natives").glob("[!_]*.py"):
         assert all(allowed.fullmatch(name) for name in imports(path)), path
@@ -465,6 +501,13 @@ def test_a_service_that_can_make_a_strip_flash_says_so(service: str) -> None:
     services = json.loads(strings.read_text(encoding="utf-8"))["services"]
 
     assert "flash" in services[service]["description"]
+
+
+def test_one_run_can_have_all_tests() -> None:
+    # There are no packages, so pytest stops at a second file with the same name.
+    names = [path.name for path in (ROOT / "tests").rglob("*.py")]
+
+    assert sorted(names) == sorted({*names})
 
 
 def test_every_decision_record_is_listed_and_checked() -> None:

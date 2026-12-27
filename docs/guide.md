@@ -52,9 +52,10 @@ can do:
 
 - **Brightness** is the level of the whole strip. Effects never change it.
 - **Effect:** the list begins with **Solid**, which is plain light in one colour. Then come the
-  three [native effects](#native-effects), and then the others by name.
+  thirteen [native effects](#native-effects), and then WLED's, whose names begin with `L-`.
+  [Why they do](#the-two-families-of-effects)
 - **Colour** is the first colour of the effect. It matters if the effect uses its first colour and
-  the palette does not replace it, as in Solid or Breathe with the palette `Default`.
+  the palette does not replace it, as in Solid or L-Breathe with the palette `Default`.
 - **Colour temperature** is [plain white light](#white-light).
 - **Transition** is how long the change takes. Without one, changes take 0.75 seconds, as in WLED.
 - **Switching off** switches all lights of the strip off.
@@ -64,7 +65,7 @@ change one of them by hand, it stays that way until the strip has something new 
 
 | Attribute | Meaning |
 |---|---|
-| `effect`, `effect_list` | The effect, and those to choose from: Solid, the [native effects](#native-effects), and then the others by name |
+| `effect`, `effect_list` | The effect, and those to choose from: Solid, the [native effects](#native-effects), and then WLED's, which begin with `L-` |
 | `color_temp_kelvin` | The temperature of [white light](#white-light), and nothing while the strip shows colours |
 | `speed` | The speed slider of the effect, 0–255 |
 | `master_speed` | How fast time runs for the strip, 0.1–5 |
@@ -74,9 +75,70 @@ change one of them by hand, it stays that way until the strip has something new 
 | `custom1`, `custom2`, `custom3` | The custom sliders, 0–255, but 0–31 for the third |
 | `check1`, `check2`, `check3` | The checkboxes, `true` or `false` |
 | `seconds_per_spot`, `direction` | How fast and where a [native effect](#native-effects) runs |
+| `softness`, `depth`, `width` | [What else some of the native effects have](#softness-depth-and-width) |
+| `unsuitable_effects` | [The effects that cannot be chosen](#effects-that-do-not-suit-every-strip) on this strip |
 | `controls` | [The controls that the effect has](#the-controls-of-an-effect), and what WLED calls them |
 | `playlist`, `playlist_entry` | [The playlist](#playlists) that plays, and the number of the entry that is on |
 | `delivery_mode` | Whether the strip waits until its lights have answered: [`readback` or `send_only`](#delivery-mode). While a native effect is on, it is always `readback`. |
+
+### The two families of effects
+
+The name of an effect says what it is made of, and so which lights it suits. This is the order of
+the list:
+
+| Effects | Made of | For |
+|---|---|---|
+| **Solid** | plain light | all lights |
+| Thirteen native effects, such as **Runner** | fades, [seconds apart](#native-effects) | lights that answer slowly |
+| 134 effects of WLED, such as **L-Rainbow** | frames, ten a second | lights that answer fast |
+
+**The `L-` stands for "legacy".** It means the way in which these effects reach the lights: with a
+command for every frame. It does not mean the effects. They are still WLED's, with its names, its
+controls and its defaults, and FauxLed computes every frame of them exactly. But a bulb that answers
+twice a second misses most of the frames, so it cannot show them exactly.
+
+Where WLED's documentation leaves something open about an effect, FauxLed had to choose.
+[provenance.md](provenance.md#undetermined) says where. The palettes have WLED's plain names.
+
+### Old names of effects
+
+In earlier versions, WLED's effects had no `L-`. **The old names still work, and always will**,
+wherever you choose an effect: in every action, script, automation and scene, and in the entries of
+a playlist. "Rainbow" shows L-Rainbow, and "Aurora" shows L-Aurora. After the update, a strip goes
+on with what it was showing. So you do not have to change any of that. Only the list does not have
+the old names any more, and the strip never says them.
+
+**Whatever reads the effect needs the new name.** If a template, a condition or a trigger compares
+the attribute `effect` with "Aurora", it is silently never true again, because the strip now says
+"L-Aurora". There is no error, and the log does not mention it. The same goes for cards that compare
+it. Google Assistant takes the names from the list, so it only knows the new ones.
+
+To find these places, search your automations, scripts, templates and dashboards for `effect`. Then
+write the new name there, as in this condition:
+
+```yaml
+alias: Dim the northern lights at midnight
+triggers:
+  - trigger: time
+    at: "00:00:00"
+conditions:
+  - condition: state
+    entity_id: light.shelf
+    attribute: effect
+    state: L-Aurora
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: light.shelf
+    data:
+      brightness_pct: 20
+```
+
+A template that has both names is right before and after the update:
+
+```jinja
+{{ state_attr('light.shelf', 'effect') in ('Aurora', 'L-Aurora') }}
+```
 
 ### White light
 
@@ -101,7 +163,7 @@ a colour, the strip is back in colour. A warm evening, in a script or an automat
 - **There is no fade between a colour and a temperature**, whatever the transition: a bulb has a
   mode for each, and would show other colours on the way. The brightness still fades, and so does
   one white to another.
-- **An effect can be in a white too.** Give both in one action, such as `effect: Breathe` and
+- **An effect can be in a white too.** Give both in one action, such as `effect: L-Breathe` and
   `color_temp_kelvin: 4000`. Lights with colour then mix that white as a colour, and it can look
   warmer than their own white.
 - **If no light has colour**, a temperature does not end the effect. It is the first colour of the
@@ -110,7 +172,7 @@ a colour, the strip is back in colour. A warm evening, in a script or an automat
 ## The controls of an effect
 
 An effect uses some of WLED's controls, and leaves the others alone. The attribute `controls` tells
-which. For Meteor, it has these among others, so `custom1` is the number of meteors:
+which. For L-Meteor, it has these among others, so `custom1` is the number of meteors:
 
 | Control | WLED calls it |
 |---|---|
@@ -130,6 +192,7 @@ entity:
 | Palette | `palette` |
 | Seconds per spot | `seconds_per_spot`, for [native effects](#native-effects) only |
 | Direction | `direction`, for native effects only |
+| Softness, Depth, Width | `softness`, `depth` and `width`, [for some of the native effects](#softness-depth-and-width) |
 
 All others have a service. The page of the strip also has the [frame rate](#frame-rate) and the
 [delivery mode](#delivery-mode).
@@ -143,21 +206,36 @@ control that WLED shows but that does nothing here is not in the list.
 WLED's effects are made of frames: ten times a second, there is a new colour for every light. A
 smart bulb often needs half a second to answer, so it misses most of them. **A native effect is made
 of fades instead.** FauxLed tells a light a colour and how long to take, and the light does the rest
-by itself. So it can move smoothly, and only gets its next command seconds later. There are three,
-and they are FauxLed's own, not WLED's:
+by itself. So it can move smoothly, and only gets its next command seconds later. There are
+thirteen, and they are FauxLed's own, not WLED's:
 
 | Effect | What you see | Its controls |
 |---|---|---|
+| **Aurora (native)** | Soft swells of light drift along the strip and fade away, like northern lights. | palette, seconds per spot, direction, softness, depth, width |
+| **Aurora 2 (native)** | The same, but livelier and in other colours | the same |
+| **Curtain** | A front runs along the strip, and every light keeps the colour that it brings. The next front has the next colour. | palette, seconds per spot, direction, softness |
+| **Duet** | Every other light has one of two colours, and then they swap. It is for two to eight lights. | the first two colours, palette, seconds per spot, softness |
+| **Embers** | Here and there, a light begins to glow and slowly goes out. | palette, seconds per spot, depth |
 | **Handover** | One light is handed on along the strip. While the next one comes up, the one before goes down. | the first colour for the light, the second for the ground, palette, seconds per spot, direction |
-| **Runner** | A wave of colours runs along the strip. When a colour reaches a light, the one before it goes on to the next colour. | palette, seconds per spot, direction |
+| **Horizon** | The sun comes up once, slowly, from one end of the strip to the other. Then the strip stays as it is. | palette, seconds per spot, direction |
+| **Runner** | A wave of colours runs along the strip. Every light does what the one before it did. | palette, seconds per spot, direction |
 | **Spread** | The palette lies along the strip, and stands still. | palette |
+| **Swell** | Light runs through the strip, and no colour changes. | the first colour, palette, seconds per spot, direction, softness, depth, width |
+| **Tide** | Cooler white runs through warm white. It needs lights whose white can be adjusted. | seconds per spot, direction, softness, depth, width |
+| **Trail** | A light runs along the strip and leaves a tail, which shows where it came from. | the first colour for the light, the second for the ground, palette, seconds per spot, direction, width |
+| **Weather** | Every light wanders slowly through the palette, and mostly looks much like its neighbours. | palette, seconds per spot |
 
-With the palette `Default`, Runner and Spread show a rainbow, and Handover the first colour. With
-any other palette, every pass of Handover has another one of eight colours from it.
+With the palette `Default`, each has colours that suit it: Runner, Curtain and Spread a rainbow,
+Horizon the palette Fire, Weather Cloud, Embers Orangery, and the auroras WLED's palettes Aurora and
+Aurora 2. Handover, Trail and Swell have the first colour then, and Duet the first two. With any
+other palette, every pass of Handover and Trail has another colour of it, and Duet has the two that
+differ the most.
 
-They are in the list of effects, right after Solid, and can be used like all others. **So far, they
-have only been tried on simulated lights.** How smoothly a bulb fades, and which colours it shows on
-the way, is up to its maker.
+They are in the list of effects, right after Solid, and can be used like all others. The two auroras
+have " (native)" behind their names because "Aurora" by itself is an
+[old name](#old-names-of-effects): it leads to L-Aurora, which is WLED's. **So far, all native
+effects have only been tried on simulated lights.** How smoothly a bulb fades, and which colours it
+shows on the way, is up to its maker.
 
 A calm wave from the middle to both ends, for a script or an automation:
 
@@ -197,10 +275,18 @@ of them. So a fade lasts at least one and a half times as long as your lights ta
 strip sends five commands a second at most, besides those for a change. If your pace is too fast for
 that,
 
-- **Runner shows fewer colours.** The wave still runs as fast as you want, but every fade lasts over
-  several spots. On more than 20 lights, that is so at four seconds already.
-- **Handover gets slower.** It never takes less than 0.4 seconds per spot, and from the centre or
-  from the ends not less than 0.8.
+- **Runner shows fewer colours** of its palette. Those that one would miss the least go first, and
+  the wave still runs as fast as you want. If a fade has to last a second, five lights show all of
+  Rainbow from 3.2 seconds per spot on, and only red, green and blue at one.
+- **Weather and the auroras get slower.** At four seconds per spot, Weather already does on more
+  than 40 lights, and the auroras do on more than 20.
+- **Handover, Trail and Curtain get slower too.** The first two never take less than 0.4 seconds
+  per spot, and Curtain 0.2. From the centre or from the ends, it is twice as much.
+- **The others make longer waves**, or more time between two swaps or embers.
+
+**Horizon** takes 45 seconds for each light at one second per spot, and three minutes at four. More
+than that it never takes. The next light begins one spot later. Choose the effect again for another
+sunrise.
 
 ### Direction
 
@@ -212,6 +298,35 @@ that,
 | From the ends inward | `edges_in` | From both ends to the middle |
 | Back and forth | `back_and_forth` | To one end and back again |
 
+Horizon and the auroras do not go back and forth, and run forward then. Spread, Weather, Embers and
+Duet have no direction at all.
+
+### Softness, depth and width
+
+| Number | From … to | At first | What it does |
+|---|---|---|---|
+| Softness | 0 to 100 % | 100 % | For how much of the time between two crests, fronts or swaps a light changes. With less of it, a light keeps what it shows for longer, and then changes more quickly. |
+| Depth | 0 to 100 % | 80 % | How much of the light is missing between two crests. In Tide, it is how far the white goes from the coolest that your lights have to the warmest. |
+| Width | 0 to 100 spots | 0 | How many lights a swell or the tail of Trail covers. With 0, the effect decides: a swell is as wide as the strip, a tail half as long, and the narrowest swell of an aurora five spots wide. |
+
+- **Each of them is unavailable while an effect is on that has no use for it.** So choose the effect
+  first in an automation. An action that comes earlier changes nothing, and there is no error. An
+  entry of a [playlist](#playlists) can have all of them.
+- **No light is asked for more than it can do.** However little softness you choose, a fade takes as
+  long as your lights need to answer, and an aurora does not go below 50 %.
+
+### Effects that do not suit every strip
+
+**Tide** is white light, so every light of the strip needs a white that can be adjusted, such as the
+first and the third kind in [the table at the top](#the-light-of-the-strip). FauxLed does not
+imitate it with colours. **Duet** is for two to eight lights, because all of them change at the same
+moment.
+
+On other strips, choosing one of them is an error, which says why. For Tide, it names the lights
+that cannot do it. The strip goes on as it was. `fauxled.next_effect`, `fauxled.previous_effect` and
+the self-test leave such effects out, and the attribute `unsuitable_effects` has their names. If you
+change the lights of a strip while one of them is on, the strip goes on with Solid.
+
 ### Do the lights keep up?
 
 The sensor **Fades on time** says how many of the last hundred fades began when they should, or no
@@ -220,7 +335,10 @@ more than a tenth of a second later. It also has these attributes:
 | Attribute | Meaning |
 |---|---|
 | `seconds_per_spot` | How long a colour really takes from one light to the next. That is your number divided by the master speed, or more if that is too fast. |
-| `spots_per_fade` | How many spots a fade lasts. With 1, every light shows every colour. |
+| `spots_per_fade` | How many spots a fade needs. More than one means that the lights or the network need the time, or that the effect is a slow one, such as Weather and Horizon. |
+| `palette_knots` | How many colours of the palette the effect uses. In Runner and Horizon, there can be more of them at a slower pace. Empty if the effect does not pick any. |
+| `commands_per_second` | How many commands the effect needs for all lights together, on average. It can be a little less if a light happens to need the same colour twice. |
+| `commands_per_second_measured` | How many there really were in the last minute, or since something was changed |
 | `knots_skipped` | How many changes of colour the lights have missed, because they were busy for longer than a fade |
 
 A light that takes longer than usual to answer skips what it has missed, and is back in step with
@@ -230,18 +348,21 @@ seconds per spot gives the lights more time.
 ### What else is different
 
 - **A new colour, palette or direction takes a few seconds.** All lights set out for it at once, and
-  are there with the next step of the effect, whatever transition was asked for. Only Spread has no
-  steps, and takes the transition. The brightness and switching off do not wait for a step either.
+  are there with the next step of the effect, whatever transition was asked for. If that is more
+  than five seconds away, or if nothing moves as in Spread, they take the transition. The brightness
+  and switching off do not wait for a step either.
 - **The [frame rate](#frame-rate), the [delivery mode](#delivery-mode) and the sensor "Tick rate"
   are unavailable** while a native effect is on. It has no frames, and always waits until a light
   has answered. An action that sets one of them does nothing then. Afterwards, they are as they
   were.
-- **The dark lights of Handover glow a little.** One that is told to go dark would switch off, so
-  they go down to their lowest brightness. The second colour gives the ground a colour of its own.
+- **Dark lights glow a little.** One that is told to go dark would switch off, so it goes down to
+  its lowest brightness instead. So does a light where the palette is black. In Handover and Trail,
+  the second colour gives the ground a colour of its own.
 - **A light that cannot fade jumps** from one colour to the next. So does one for which you have
   turned off [**Fade between frames**](#options).
-- **With the palette `* Random Cycle`**, every wave of Runner and every pass of Handover has new
-  colours. Spread keeps those that it began with.
+- **With the palette `* Random Cycle`**, there are new colours for every wave of Runner, every pass
+  of Handover, every swap of Duet and every ember, and for Trail and Curtain after four of them. All
+  others keep those that they began with.
 - **The speed, the intensity and the other controls of WLED do nothing.** What an effect uses is in
   the attribute [`controls`](#the-controls-of-an-effect).
 
@@ -265,8 +386,9 @@ target. They change what it shows, but never switch it on or off.
 | `fauxled.stop_playlist` | | Stays on the entry that is on |
 | `fauxled.self_test` | `effects`, `duration` | Tests the strip, [see below](#self-test) |
 
-Capitals do not matter in the names of effects and palettes. In Sunrise and Slow Transition, the
-speed is [a number of minutes](#light-that-changes-for-minutes). In Percent, the intensity is how
+Capitals do not matter in the names of effects and palettes, and
+[old names](#old-names-of-effects) of effects work too. In L-Sunrise and L-Slow Transition, the
+speed is [a number of minutes](#light-that-changes-for-minutes). In L-Percent, the intensity is how
 much of the strip is lit: nothing at 0, and all of it at 100. Above that, it goes dark again from
 its start.
 
@@ -282,7 +404,7 @@ actions:
     target:
       entity_id: light.shelf
     data:
-      effect: Color Clouds
+      effect: L-Color Clouds
       brightness_pct: 40
       transition: 10
   - action: fauxled.set_palette
@@ -309,7 +431,7 @@ Two red scanners that cross each other over a dark blue background:
   target:
     entity_id: light.shelf
   data:
-    effect: Scanner
+    effect: L-Scanner
     rgb_color: [255, 0, 0]
 - action: fauxled.set_colors
   target:
@@ -325,7 +447,7 @@ Two red scanners that cross each other over a dark blue background:
 
 ### Light that changes for minutes
 
-**Sunrise** begins when you choose it, and again when you switch the strip on with it. The speed
+**L-Sunrise** begins when you choose it, and again when you switch the strip on with it. The speed
 says what the sun does:
 
 | Speed | What the sun does |
@@ -347,7 +469,7 @@ actions:
     target:
       entity_id: light.shelf
     data:
-      effect: Sunrise
+      effect: L-Sunrise
       brightness_pct: 100
   - action: fauxled.set_speed
     target:
@@ -356,11 +478,11 @@ actions:
       speed: 30
 ```
 
-Switch the strip off some time before the next morning. If Sunrise is still running then, it goes on
-instead of beginning again. If you change the minutes on the way, the sun fades over to where it
+Switch the strip off some time before the next morning. If L-Sunrise is still running then, it goes
+on instead of beginning again. If you change the minutes on the way, the sun fades over to where it
 would stand by then.
 
-**Slow Transition** turns whatever the strip shows into another colour or palette, in up to 255
+**L-Slow Transition** turns whatever the strip shows into another colour or palette, in up to 255
 minutes. The speed is how many. The effect comes with 0, which means at once, so set the minutes
 right after it, and then the colour or the palette:
 
@@ -369,7 +491,7 @@ right after it, and then the colour or the palette:
   target:
     entity_id: light.shelf
   data:
-    effect: Slow Transition
+    effect: L-Slow Transition
 - action: fauxled.set_speed
   target:
     entity_id: light.shelf
@@ -399,10 +521,10 @@ actions:
       entity_id: light.shelf
     data:
       entries:
-        - effect: Color Clouds
+        - effect: L-Color Clouds
           palette: Sunset
           duration: "01:30:00"
-        - effect: Breathe
+        - effect: L-Breathe
           palette: Ocean
           speed: 60
           duration:
@@ -426,10 +548,11 @@ actions:
 
 | Field of an entry | Default | Meaning |
 |---|---|---|
-| `effect` | | The name of the effect |
+| `effect` | | The name of the effect; an [old one](#old-names-of-effects) will do |
 | `duration` | 10 | From a second to a day: seconds, `"hh:mm:ss"`, or hours, minutes and seconds |
 | `palette`, `speed`, `intensity`, `color1` to `color3`, `custom1` to `custom3`, `check1` to `check3` | as usual for the effect | As in the services |
 | `seconds_per_spot`, `direction` | 4 and `forward` | The pace and the direction of a [native effect](#native-effects) |
+| `softness`, `depth`, `width` | 100, 80 and 0 | [The other controls](#softness-depth-and-width) of some native effects |
 
 - After the last round, the strip stays on the last entry.
 - `fauxled.next_effect` and `fauxled.previous_effect` go through the entries.
@@ -442,9 +565,10 @@ actions:
 
 ## Self-test
 
-The self-test plays every effect for two seconds, and then goes on with what the strip was doing. It
-takes about five minutes, six if the lights answer slowly, and up to seven with a low
-[frame rate](#frame-rate). Switching the strip on or off stops it.
+The self-test plays every effect that [suits the strip](#effects-that-do-not-suit-every-strip) for
+two seconds, and then goes on with what the strip was doing. It takes about five minutes, six if the
+lights answer slowly, and up to seven with a low [frame rate](#frame-rate). Switching the strip on
+or off stops it.
 
 ```yaml
 - action: fauxled.self_test
@@ -473,7 +597,7 @@ diagnostics. In the delivery mode Send only, nobody waits for the lights, and so
     entity_id: light.shelf
   data:
     effects:
-      - Rainbow
+      - L-Rainbow
     duration: 60
 ```
 
@@ -523,10 +647,10 @@ Leave it at ten, unless one of these is true:
 - **Other devices in the same Zigbee or Z-Wave network react late** while the strip is on. FauxLed
   sends fewer commands to a light that answers slowly, but cannot see how busy the network is.
 
-Try five first. Calm effects, such as Aurora, Color Clouds, Pacifica and Sunrise, look the same even
-at one or two. What flashes or runs, such as Morse Code, Heartbeat and PacMan, changes most, because
-the lights miss what happens between two frames. A strip also obeys its controls with the next
-frame: at one frame a second, that is up to a second later.
+Try five first. Calm effects, such as L-Aurora, L-Color Clouds, L-Pacifica and L-Sunrise, look the
+same even at one or two. What flashes or runs, such as L-Morse Code, L-Heartbeat and L-PacMan,
+changes most, because the lights miss what happens between two frames. A strip also obeys its
+controls with the next frame: at one frame a second, that is up to a second later.
 
 ## Delivery mode
 
@@ -572,9 +696,9 @@ A strip only knows what it has waited for:
 The latencies begin again when you change the mode. So the sensor says nothing for up to 30 seconds,
 until it has measured something in the new one.
 
-**To compare both modes**, have the self-test play Rainbow for a minute in each of them, and divide
-`accepted` by the `seconds`. In Send only, that is how many commands for a light Home Assistant
-accepts in a second:
+**To compare both modes**, have the self-test play L-Rainbow for a minute in each of them, and
+divide `accepted` by the `seconds`. In Send only, that is how many commands for a light Home
+Assistant accepts in a second:
 
 ```yaml
 - action: select.select_option
@@ -587,7 +711,7 @@ accepts in a second:
     entity_id: light.shelf
   data:
     effects:
-      - Rainbow
+      - L-Rainbow
     duration: 60
 - action: select.select_option
   target:
@@ -623,6 +747,9 @@ of Home Assistant. If you want to keep that, leave them out. The database then s
 day.
 
 ## Flashing
+
+This section is about WLED's effects, and has their names as WLED does. In the list, each of them
+has an `L-` before its name.
 
 **Blink, Blink Rainbow, Bpm, Chase Flash, Chase Flash Rnd, Heartbeat, Lightning, Morse Code,
 Sparkle Dark, Sparkle+, Strobe, Strobe Mega and Strobe Rainbow flash**, on the whole strip or a part
@@ -681,10 +808,11 @@ FauxLed warns, but does not stop you. In the self-test, no effect passes the lim
 - 135 of WLED's 165 strip effects are built. [The list of all effects](parity.md) has the others.
 - The [native effects](#native-effects) have not been tried on real bulbs yet.
 - A scene brings back the effect, the brightness and the first colour, or the colour temperature.
-  Add the entities for speeds, intensity, palette, seconds per spot and direction to it, and it
-  brings these back too. If the effect has a speed or a palette of its own, that one may win until
-  you choose the scene again. The other controls and playlists cannot be in a scene. A script can
-  set everything.
+  Add the entities for speeds, intensity, palette, seconds per spot, direction, softness, depth and
+  width to it, and it brings these back too. If the effect has a speed or a palette of its own, that
+  one may win until you choose the scene again. Softness, depth and width may need that second time
+  too, if the effect that was on before does not have them. The other controls and playlists cannot
+  be in a scene. A script can set everything.
 - Two strips with a light in common both send to it. Switch one off first.
 - Lights of the Z-Wave.Me integration ignore a brightness that comes with a colour, so dark parts of
   an effect are too bright on them.
@@ -693,11 +821,15 @@ FauxLed warns, but does not stop you. In the self-test, no effect passes the lim
 
 | What you see | What it means |
 |---|---|
+| Since an update, an automation, a template or a card does not notice any more which effect is on | It compares the attribute `effect` with an old name. [Give it the new one.](#old-names-of-effects) |
 | "The FauxLed core is missing" in the log | The source code was installed instead of `fauxled.zip`. [Install the zip.](../README.md#install) |
 | A light flickers or lags behind | Turn off **Fade between frames** for it. |
 | A light goes on changing after the strip was switched off | It has fallen behind in the [delivery mode](#delivery-mode) Send only. Choose Readback, or a lower frame rate. |
 | A light moves in steps | It answers slowly. The sensor "Highest latency" shows how slowly. [Native effects](#native-effects) are made for such lights. |
 | Frame rate and Delivery mode are unavailable | A [native effect](#native-effects) is on, and has no use for them. |
+| Softness, Depth or Width is unavailable | The effect that is on [has no use for it](#softness-depth-and-width). |
+| "… needs an adjustable white …", "… is for at most … lights …" | [The effect does not suit the strip.](#effects-that-do-not-suit-every-strip) |
+| "… goes on with Solid …" in the log | The effect that was on [does not suit the strip](#effects-that-do-not-suit-every-strip) any more, because its lights were changed. |
 | All lights move in steps, or Home Assistant is slow while a strip is on | The server has too much to do. [Keep the lights out of the history](#keep-the-lights-out-of-the-history), and then lower the [frame rate](#frame-rate). |
 | One light is brighter than the others | Lower its brightness under **Calibrate a light**. |
 | "… cannot show all colours …" in the log | It is a white light, and shows what it can. Or you chose a [temperature](#white-light) that only other lights of the strip can show. |
@@ -739,7 +871,7 @@ What it does, one after the other:
    the script asks first. If Home Assistant runs the same code already, it skips these two steps.
 3. **It runs the [self-test](#self-test)** and says of each effect and each light whether it passed.
    All of them take about six minutes, at two seconds each. Some [flash](#flashing).
-4. **It shows Rainbow for a minute** and counts the frames that the lights answer.
+4. **It shows L-Rainbow for a minute** and counts the frames that the lights answer.
 5. **It puts the lights back** as they were before the restart, and tells you if one of them does
    not look the same. The strip gets its own frame rate and delivery mode back. If a
    [native effect](#native-effects) was on, the strip goes off for a moment for that. All of this
@@ -752,7 +884,7 @@ the lights alone while it runs: switching the strip stops the self-test.
 
 | Option | Meaning |
 |---|---|
-| `--effects "Fire 2012" Blink` | Test only these effects, such as the one that you are working on |
+| `--effects "L-Fire 2012" L-Blink` | Test only these effects, such as the one that you are working on |
 | `--seconds 30` | Play each of them for longer. With one or two effects, that gives you a steady look at them. |
 | `--delivery-mode send_only` | Do all of it in the [delivery mode](#delivery-mode) Send only. The framerate then says how many commands Home Assistant accepts, and [not what the bulbs do](../Benchmarks.md#what-it-is-in-send-only). Without this option it is Readback, whatever the strip is set to. |
 | `--strip light.shelf` | Which strip, if you have several |
@@ -766,8 +898,8 @@ To see what waiting for the lights costs, run it once in each mode, with a singl
 time. Both rows then stand side by side, and Home Assistant does not have to restart again:
 
 ```sh
-uv run python tools/bench_lights.py --ssh root@homeassistant.local --effects Rainbow
-uv run python tools/bench_lights.py --ssh root@homeassistant.local --effects Rainbow \
+uv run python tools/bench_lights.py --ssh root@homeassistant.local --effects L-Rainbow
+uv run python tools/bench_lights.py --ssh root@homeassistant.local --effects L-Rainbow \
   --delivery-mode send_only
 ```
 

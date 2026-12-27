@@ -1,7 +1,13 @@
 # Parity with WLED
 
-How far FauxLed is with each of WLED's 219 effects. Programs find the same in
-[`parity.json`](../src/fauxled/data/parity.json), and `fauxled list` shows the numbers.
+How far FauxLed is with each of WLED's 219 effects, and what they are called here. Programs find the
+same in [`parity.json`](../src/fauxled/data/parity.json), and `fauxled list` shows the numbers.
+
+FauxLed has two families of effects: its own, which are native, and WLED's. Solid is plain light and
+stands before both. The first table has them in the order of the list in Home Assistant, where the
+names of WLED's effects begin with `L-` ([why](adr/0020-the-legacy-prefix.md)). The second table and
+the rest of this document have them as WLED does. In the manifest, `name` is WLED's name, and
+`shown` is the one in the list.
 
 | Status | What it means |
 |---|---|
@@ -10,9 +16,15 @@ How far FauxLed is with each of WLED's 219 effects. Programs find the same in
 | `partial` | Put off because it takes too much computing time ([P1](requirements.md)). No effect does: the particle systems for strips had this status until they were built. |
 | `out_of_scope` | Not in version 1. It needs a matrix (`2d`), reacts to sound (`audio`), or copies another segment of the strip (`copy-segment`), and a strip here has only one. |
 
-<!-- tools/build_parity.py writes the table from here -->
+<!-- tools/build_parity.py writes the tables from here -->
 
-| Status | Reason | Effects | Names |
+| Family | Effects | Names in the list |
+|---|---|---|
+| `solid` | 1 | Solid |
+| `native` | 13 | Aurora (native), Aurora 2 (native), Curtain, Duet, Embers, Handover, Horizon, Runner, Spread, Swell, Tide, Trail, Weather |
+| `wled` | 134 | `L-` and WLED's name, as in L-Rainbow |
+
+| Status | Reason | Effects | WLED's names |
 |---|---|---|---|
 | `implemented` |  | 135 | Solid, Blink, Breathe, Wipe, Wipe Random, Random Colors, Sweep, Dynamic, Colorloop, Rainbow, Scan, Scan Dual, Fade, Theater, Theater Rainbow, Running, Saw, Twinkle, Dissolve, Dissolve Rnd, Sparkle Dark, Sparkle+, Strobe, Strobe Rainbow, Strobe Mega, Blink Rainbow, Android, Chase, Chase Random, Chase Rainbow, Chase Flash, Chase Flash Rnd, Rainbow Runner, Colorful, Traffic Light, Sweep Random, Chase 2, Aurora, Color Clouds, Stream, Scanner, Rain, Pride 2015, Colorwaves, Fireworks, Tetrix, Fire Flicker, Gradient, Loading, Fairy, Two Dots, Fairytwinkle, Running Dual, Chase 3, Tri Wipe, Tri Fade, Lightning, ICU, Scanner Dual, Stream 2, Oscillate, Juggle, Palette, Bpm, Fill Noise, Noise 1, Noise 2, Noise 3, Noise 4, Colortwinkles, Lake, Meteor, Railway, Ripple, Twinklefox, Twinklecat, Halloween Eyes, Solid Pattern, Solid Pattern Tri, Spots, Spots Fade, Lighthouse, Fire 2012, Fireworks 1D, Sparkle, Glitter, Solid Glitter, Multi Comet, Rolling Balls, Fireworks Starburst, Dancing Shadows, Candle, Bouncing Balls, Popcorn, Drip, Sinelon, Sinelon Dual, Sinelon Rainbow, Plasma, Percent, Ripple Rainbow, Heartbeat, Pacifica, Candle Multi, Sunrise, Phased, Twinkleup, Noise Pal, Sine, Phased Noise, Flow, Chunchun, Washing Machine, Blends, TV Simulator, Dynamic Smooth, PacMan, Slow Transition, Xmas Twinkle, Perlin Move, Flow Stripe, Wavesins, Shimmer, Morse Code, PS DripDrop, PS Pinball, PS Dancing Shadows, PS Fireworks 1D, PS Sparkler, PS Hourglass, PS Spray 1D, PS 1D Balance, PS Chase, PS Starburst, PS Fire 1D |
 | `planned` |  | 1 | Image |

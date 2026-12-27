@@ -2,13 +2,13 @@
 
 When the front of a colour reaches a lamp, the one before it goes on to the next colour. All lamps
 are in motion all the time, and each of them repeats what its neighbour did one spot earlier. A wave
-shows the whole palette and then begins again.
+shows the whole palette and then begins again. Its knots are those of the palette, at their places,
+as far as there is time for them.
 
 Source: FauxLed's own
 """
 
-from fauxled.color import RGB
-from fauxled.native import Course, Edge, native
+from fauxled.native import STEPS, Course, Edge, native
 
 
 @native(
@@ -20,11 +20,9 @@ from fauxled.native import Course, Edge, native
     },
     channels=("color", "brightness"),
     default_palette="Rainbow",
+    follows=True,
 )
 def runner(course: Course, lamp: int, phase: float) -> Edge:
-    """Spread the knots of a wave evenly over the palette."""
-
-    def color(knot: int, wave: int) -> RGB:
-        return course.palette(knot / course.knots, wave, moving=True)
-
-    return course.wave(lamp, phase, color)
+    """Let the palette slide past the lamp."""
+    places = [knot.place / STEPS for knot in course.knots]
+    return course.wave(lamp, phase, places, course.color)

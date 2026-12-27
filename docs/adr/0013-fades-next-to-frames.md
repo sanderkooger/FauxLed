@@ -6,7 +6,8 @@ Date: 26 December 2026 · Status: accepted · Scope: the engine and the loop of 
 
 1. **There are two families of effects.** Those of WLED are made of frames, and stay exactly as they
    were. The native ones are FauxLed's own and are made of fades: a light is told a colour and how
-   long to take, and does the rest by itself. The first three are Spread, Runner and Handover.
+   long to take, and does the rest by itself. The first three were Spread, Runner and Handover, and
+   [ADR 0018](0018-the-native-catalogue.md) has all of them.
 2. **They share one strip, one list and one loop.** A strip shows one effect at a time, and a
    playlist can mix them. In the list, the native ones come right after Solid.
 3. **A native effect has no ticks.** The loop sleeps until a light needs a fade, has answered, or
@@ -40,7 +41,7 @@ This is what eight lights get, with the settings that come with each effect:
 | | Commands a second | What a light does |
 |---|---|---|
 | Rainbow, at ten frames a second | 80 | jumps or fades from frame to frame, and misses those it has no time for |
-| Runner | 2 | fades for four seconds, then gets its next colour |
+| Runner | 1.5 | fades from one colour of the palette to the next, all the time |
 | Handover | 0.5 | comes up, goes down, and rests until its turn comes again |
 | Spread | none | keeps its colour |
 
@@ -52,6 +53,8 @@ the code of the effects nor the hashes of their frames have changed.
 **Why one list.** An effect is something to choose, and the way in which it reaches the lights is
 not. Everything else that a strip can do works with both: brightness, playlists, scenes, restarts and
 the self-test. The names of native effects are none of WLED's, so a name always means one effect.
+Since 27 December 2026, the names also say which family an effect belongs to
+([ADR 0020](0020-the-legacy-prefix.md)).
 
 ## From one family to the other
 
@@ -76,6 +79,9 @@ true: a native effect has no frames, and waits for its lights even in Send only.
 unavailable while one is on, and keep their settings. An action that sets one of them then does
 nothing, because Home Assistant leaves out what is unavailable, without an error. The guide says so.
 
+*Added on the same day:* Softness, Depth and Width are unavailable too while an effect is on that
+does not have them. [ADR 0018](0018-the-native-catalogue.md#the-controls) says why.
+
 ## What it costs
 
 Runner on eight lights takes 0.26 % of a processor core, with all of Home Assistant. Rainbow took
@@ -87,6 +93,10 @@ the compiled part of `ulid_transform`, so both are a little high.
 **WLED's effects cost what they did.** Eight runs of Rainbow without this change took 5.5 to 6.0 %,
 and eight with it 5.5 to 6.2 %. Measured alone, drawing a frame takes 0.01 ms longer, which would be
 0.01 points.
+
+*Added on the same day:* with the [whole catalogue](0018-the-native-catalogue.md), nothing about
+this has changed. Eight runs of each version next to each other took 0.22 % with Runner, before and
+after, and 5.0 % with Rainbow.
 
 ## The self-test
 

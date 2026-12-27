@@ -6,7 +6,7 @@ set_effect:
   fields:
     effect:
       required: true
-      example: Rainbow Runner
+      example: L-Rainbow Runner
       selector:
         text:
 
@@ -139,7 +139,7 @@ start_playlist:
   fields:
     entries:
       required: true
-      example: '[{"effect": "Rainbow", "duration": 30}, {"effect": "Breathe", "duration": 60, "palette": "Ocean"}]'
+      example: '[{"effect": "L-Rainbow", "duration": 30}, {"effect": "L-Breathe", "duration": 60, "palette": "Ocean"}]'
       selector:
         object:
           multiple: true
@@ -218,6 +218,25 @@ start_playlist:
                     - center_out
                     - edges_in
                     - back_and_forth
+            softness:
+              selector:
+                number:
+                  min: 0
+                  max: 100
+                  unit_of_measurement: "%"
+            depth:
+              selector:
+                number:
+                  min: 0
+                  max: 100
+                  unit_of_measurement: "%"
+            width:
+              selector:
+                number:
+                  min: 0
+                  max: 100
+                  unit_of_measurement: spots
+                  mode: box
     repeat:
       default: 0
       example: 3
@@ -250,7 +269,7 @@ self_test:
       domain: light
   fields:
     effects:
-      example: '["Rainbow", "Blink"]'
+      example: '["L-Rainbow", "L-Blink"]'
       selector:
         text:
           multiple: true

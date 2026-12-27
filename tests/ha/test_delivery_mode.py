@@ -53,7 +53,7 @@ async def start(
 ) -> Runtime:
     """Let a strip show Rainbow, and forget the commands of the first two seconds."""
     entry = await add_strip(hass, *lights, **options)
-    await call(hass, "light.turn_on", effect="Rainbow")
+    await call(hass, "light.turn_on", effect="L-Rainbow")
     await clock.passes(2)
     for light in lights:
         light.calls.clear()
@@ -417,7 +417,7 @@ async def test_nothing_is_called_an_answer_that_nobody_waited_for(
     assert await async_setup_component(hass, "diagnostics", {})
     lights = [FakeLight("a", clock, latency=0.05), Silent("b", clock)]
     entry = await add_strip(hass, *lights)
-    await call(hass, "light.turn_on", effect="Rainbow")
+    await call(hass, "light.turn_on", effect="L-Rainbow")
     found = {}
     for mode in MODES:
         await control(hass, MODE, mode)
@@ -440,7 +440,7 @@ async def test_the_self_test_judges_the_lights_by_what_the_mode_waits_for(
 ) -> None:
     lights = [FakeLight("prompt", clock, latency=0.05), Silent("silent", clock)]
     await add_strip(hass, *lights, delivery_mode=mode)
-    data = {"entity_id": "light.shelf", "effects": ["Rainbow"], "duration": 10}
+    data = {"entity_id": "light.shelf", "effects": ["L-Rainbow"], "duration": 10}
 
     testing = hass.async_create_task(
         hass.services.async_call("fauxled", "self_test", data, blocking=True, return_response=True)
@@ -453,7 +453,7 @@ async def test_the_self_test_judges_the_lights_by_what_the_mode_waits_for(
     assert prompt["accepted"] == prompt["sent"] == pytest.approx(100, abs=1)
     assert silent["accepted"] == silent["sent"]
     if mode == READBACK:
-        assert (report["passed"], silent["failed_effects"]) == (False, ["Rainbow"])
+        assert (report["passed"], silent["failed_effects"]) == (False, ["L-Rainbow"])
         assert (prompt["answered"], prompt["latency_ms"]) == (prompt["sent"], 50)
         assert (silent["answered"], silent["latency_ms"]) == (0, None)
         assert silent["sent"] == pytest.approx(10, abs=1)
@@ -470,7 +470,7 @@ async def test_a_light_that_refuses_commands_fails_the_self_test_in_send_only_to
     light = FakeLight("a", clock, error=HomeAssistantError("no route"))
     entry = await add_strip(hass, light, delivery_mode=SEND_ONLY)
 
-    testing = hass.async_create_task(call(hass, "fauxled.self_test", effects=["Rainbow"]))
+    testing = hass.async_create_task(call(hass, "fauxled.self_test", effects=["L-Rainbow"]))
     await clock.passes(4)
     await testing
 
@@ -481,7 +481,7 @@ async def test_a_light_that_refuses_commands_fails_the_self_test_in_send_only_to
 
 async def test_a_self_test_is_about_one_mode(hass: HomeAssistant, clock: FakeTime) -> None:
     entry = await add_strip(hass, FakeLight("a", clock))
-    testing = hass.async_create_task(call(hass, "fauxled.self_test", effects=["Rainbow"]))
+    testing = hass.async_create_task(call(hass, "fauxled.self_test", effects=["L-Rainbow"]))
     await clock.passes(1)
 
     with pytest.raises(HomeAssistantError, match="already running"):

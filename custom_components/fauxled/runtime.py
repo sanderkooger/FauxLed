@@ -12,7 +12,7 @@ import logging
 from asyncio import Event as Signal
 from asyncio import Task, create_task, gather, sleep, wait
 from collections import deque
-from collections.abc import Callable, Collection, Coroutine, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Coroutine, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, fields, replace
 from math import inf
@@ -30,7 +30,7 @@ from homeassistant.core import (
     HomeAssistant,
     callback,
 )
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.event import (
     async_track_state_change_event,
     async_track_state_report_event,
@@ -38,8 +38,10 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.start import async_at_started
 
 from fauxled.catalogue import CATALOGUE
+from fauxled.color import RGB
+from fauxled.effect import SOLID
 from fauxled.engine import Plan, Strip, Target
-from fauxled.native import Motion
+from fauxled.native import USUAL_WHITES, Motion, UnfitError, seen
 from fauxled.natives import NATIVES
 from fauxled.planner import Lamp
 
@@ -62,6 +64,9 @@ _LOGGER = logging.getLogger(__name__)
 type FauxLedConfigEntry = ConfigEntry[Runtime]
 
 _MOTION = {field.name for field in fields(Motion)}
+_A_WHILE = 60  # seconds, over which the commands of a native effect are counted
+# What to tell the user if an effect does not suit the strip, for each reason that the core has.
+_REFUSALS = {"few": "too_few_lights", "many": "too_many_lights", "white": "no_adjustable_white"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +126,8 @@ class Runtime:
         self._ticks: deque[float] = deque(maxlen=50)
         self.plan: Plan | None = None  # of the native effect that is being played
         self._on_time: deque[bool] = deque(maxlen=100)  # whether each of its last fades was
+        self._told: deque[float] = deque(maxlen=1000)  # when it has sent its last commands,
+        self._counts_from = 0.0  # and since when they are counted
 
         # These belong to the worker: the level that it knows of, and until when time has passed.
         self._drawn_level = 0.0
@@ -180,6 +187,48 @@ class Runtime:
         self._ticks.clear()
         await self._hass.async_add_executor_job(self._worker.shutdown)
 
+    # --- which effects suit the strip (ADR 0018) --------------------------------------------------
+
+    @property
+    def whites(self) -> tuple[int, int] | None:
+        """The warmest and the coolest white that all lights have, or None if some have only one.
+
+        Nobody knows that of a light that was not there yet, so only the others count.
+        """
+        known = [fixture.capabilities for fixture in self.fixtures if fixture.capabilities]
+        if any(light.white is None for light in known):
+            return None
+        if not known:
+            return USUAL_WHITES
+        ends = max(light.min_kelvin for light in known), min(light.max_kelvin for light in known)
+        return min(ends), max(ends)
+
+    def unfit(self, code: str) -> UnfitError | None:
+        """Return why the strip cannot show an effect, or None if it can."""
+        try:
+            if code in NATIVES:
+                NATIVES[code].check(len(self.fixtures), self.whites)
+        except UnfitError as err:
+            return err
+        return None
+
+    def _refusal(self, err: UnfitError) -> ServiceValidationError:
+        """Say in the words of the user why the strip cannot show an effect."""
+        only_one = [
+            f.entity_id for f in self.fixtures if f.capabilities and not f.capabilities.white
+        ]
+        return ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key=_REFUSALS[err.why],
+            translation_placeholders={
+                "effect": err.spec.name,
+                "least": str(err.spec.least),
+                "most": str(err.spec.most),
+                "count": str(len(self.fixtures)),
+                "lights": ", ".join(only_one),
+            },
+        )
+
     # --- on, off and what is shown ----------------------------------------------------------------
 
     @callback
@@ -211,14 +260,16 @@ class Runtime:
     ) -> None:
         """Change what the strip shows. While it is on, the lights fade over.
 
-        Whoever asks for the change calls ``async_tell`` once everything is changed.
+        Whoever asks for the change calls ``async_tell`` once everything is changed. Nothing is, if
+        the lights cannot show it.
         """
         seconds = 0 if not self.on else SOFT if fade is None else fade
-        known = (fixture.capabilities for fixture in self.fixtures)
-        apart = any(light is not None and light.white_apart for light in known)
         playing = self.on and self._work is not None and not self._testing
         now = monotonic() if playing else None
-        self.look = await self._in_worker(self._changed, change, seconds * 1000, apart, now)
+        try:
+            self.look = await self._change(change, seconds * 1000, now)
+        except UnfitError as err:
+            raise self._refusal(err) from err
         self._news.set()
 
     async def async_set(self, *, master_speed: float | None = None, **controls: Any) -> None:
@@ -340,6 +391,19 @@ class Runtime:
         """The part of the last 100 fades that began on time, 0-1; None if there were none."""
         return sum(self._on_time) / len(self._on_time) if self._on_time else None
 
+    @property
+    def commands_per_second(self) -> float | None:
+        """How many commands a native effect really sends to all lights together, on average.
+
+        That is over the last minute, or since it was changed. What the change itself has cost does
+        not count. None if there is no such effect on.
+        """
+        if self.plan is None:
+            return None
+        now = monotonic()
+        begin = max(self._counts_from, now - _A_WHILE)
+        return sum(moment > begin for moment in self._told) / max(now - begin, 1)
+
     # --- playing ----------------------------------------------------------------------------------
 
     async def _animate(self, strip: Strip, native: bool, seconds: float = inf) -> None:
@@ -400,8 +464,12 @@ class Runtime:
             ):
                 if fade is not None:
                     self._on_time.append(fixture.begin(fade, command))
+                if command is not None:
+                    self._told.append(now)
+                fixture.warn_if_left_out(self.plan.course.spec)
             self._note(strip, look)
             if before is None or before.course != self.plan.course:
+                self._counts_from = now
                 self.async_tell()  # it goes at another pace now, or its lights need longer fades
             looks = (fixture.next_look for fixture in self.fixtures)
             await self._until(min(now + self.plan.wake, end, *looks))
@@ -438,6 +506,8 @@ class Runtime:
         """
         if self._testing:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="test_running")
+        for err in filter(None, map(self.unfit, codes)):
+            raise self._refusal(err) from err
         self._testing = True
         test = SelfTest(self.fixtures, self.delivery_mode)
         try:
@@ -455,7 +525,7 @@ class Runtime:
 
     async def _sweep(self, test: SelfTest, codes: Collection[str], seconds: float) -> None:
         # A strip of its own, so that the one the user sees stays as it is.
-        strip = Strip(self._strip.fixtures)
+        strip = Strip(self._strip.fixtures, whites=self.whites)
         level = self.brightness / 255
         self._level = _Fade(level, level, 0, 0)
         # The answers to what the lights were told before are not a part of the test. One that comes
@@ -485,16 +555,25 @@ class Runtime:
         elapsed, self._played_until = now - self._played_until, now
         return max(elapsed, 0) * 1000
 
+    def _change(
+        self, change: Callable[[Strip], None], fade_ms: float, now: float | None = None
+    ) -> Awaitable[dict[str, Any]]:
+        """Have the worker change the strip, which has to know its lights for that."""
+        known = [fixture.capabilities for fixture in self.fixtures if fixture.capabilities]
+        apart = any(light.white_apart for light in known)
+        return self._in_worker(self._changed, change, fade_ms, apart, self.whites, now)
+
     def _changed(
         self,
         change: Callable[[Strip], None],
         fade_ms: float,
-        white_apart: bool = False,
-        now: float | None = None,
+        white_apart: bool,
+        whites: tuple[int, int] | None,
+        now: float | None,
     ) -> dict[str, Any]:
         """Change the strip; runs in the worker. While it is played, ``now`` is the time."""
         strip = self._strip
-        strip.crossfade_ms, strip.white_apart = fade_ms, white_apart
+        strip.crossfade_ms, strip.white_apart, strip.whites = fade_ms, white_apart, whites
         if now is not None and strip.native:
             # It was asked last when a light needed something. That can be a while ago, and what
             # has passed since belongs to the old look.
@@ -529,7 +608,8 @@ class Runtime:
             if fade is not None and adapter is not None:
                 if fade.anew:
                     adapter.forget()
-                command = adapter.command(fade.target, fade.level, fade.transition)
+                white = None if isinstance(fade.target, RGB) else fade.target
+                command = adapter.command(seen(fade.target), fade.level, fade.transition, white)
             commands.append(command)
         return plan, commands, strip.snapshot()
 
@@ -574,12 +654,21 @@ class Runtime:
         return {"on": self.on, "brightness": self.brightness, "strip": self.look}
 
     async def async_restore(self, saved: Mapping[str, Any]) -> None:
-        """Go on from a saved state; a damaged one is reported and ignored."""
+        """Go on from a saved state; a damaged one is reported and ignored.
+
+        If somebody has changed the lights so that they cannot show the effect any more, the strip
+        has plain light instead, and everything else as it was.
+        """
         try:
             on, brightness = saved["on"], saved["brightness"]
             if not isinstance(on, bool) or brightness not in range(1, 256):
                 raise ValueError("impossible values")
-            self.look = await self._in_worker(self._changed, lambda s: s.restore(saved["strip"]), 0)
+            try:
+                self.look = await self._change(lambda s: s.restore(saved["strip"]), 0)
+            except UnfitError as err:
+                _LOGGER.warning("The strip %s goes on with Solid: %s", self._entry.title, err)
+                plain = {**saved["strip"], "effect": SOLID, "playlist": None, "memory": None}
+                self.look = await self._change(lambda s: s.restore(plain), 0)
         except (AttributeError, KeyError, TypeError, ValueError) as err:
             _LOGGER.warning("The strip %s starts afresh: %s", self._entry.title, err)
             return

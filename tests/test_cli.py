@@ -11,7 +11,8 @@ from io import StringIO
 from pathlib import Path
 
 import pytest
-from PIL import Image, ImageSequence
+from old_names import NAMES
+from PIL import Image, ImageDraw, ImageSequence
 
 from fauxled.cli import main
 from fauxled.effects import EFFECTS
@@ -37,7 +38,7 @@ def flat(frames: list[Pixels]) -> Pixels:
     return [color for frame in frames for color in frame]
 
 
-def preview(out: Path, *options: str, effect: str = "Rainbow") -> Path:
+def preview(out: Path, *options: str, effect: str = "L-Rainbow") -> Path:
     assert main(["preview", "--effect", effect, "--out", str(out), *options]) == 0
     return out
 
@@ -72,24 +73,31 @@ def test_list_shows_the_strip_effects_and_marks_the_ones_that_work(
     assert "83 out of scope" in lines[1]
     assert sum(line.startswith("* ") for line in lines) == len(EFFECTS)
     assert sum(line.startswith("- ") for line in lines) == 28 + 1  # sound and a copy
-    assert any(line.startswith("* Blink ") and "Duty cycle" in line for line in lines)
-    assert any(line.startswith("  Image ") for line in lines)
-    assert any(line.startswith("* Flow Stripe ") for line in lines)
-    assert any(line.startswith("- Gravimeter ") for line in lines)
+    assert any(line.startswith("* L-Blink ") and "Duty cycle" in line for line in lines)
+    assert any(line.startswith("  L-Image ") for line in lines)
+    assert any(line.startswith("* L-Flow Stripe ") for line in lines)
+    assert any(line.startswith("- L-Gravimeter ") for line in lines)
     assert any(line.split() == ["11", "Rainbow"] for line in lines)
 
 
-def test_the_list_begins_with_solid_and_goes_on_by_name(
+def test_the_list_has_solid_then_the_native_effects_and_then_wleds(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     assert main(["list"]) == 0
-    effects = capsys.readouterr().out.split("\n\n")[1].splitlines()
+    _, solid, natives, wleds, _, _ = capsys.readouterr().out.split("\n\n")
 
-    first, *others = [line[2:26].rstrip() for line in effects]
-
-    assert first == "Solid"
-    assert others == sorted(others)
-    assert len(others) == 164
+    assert solid.split() == ["*", "Solid", "Fx"]
+    title, *lines = natives.splitlines()
+    assert title == "Native effects, made of fades instead of frames"
+    names = [spec.name for spec in NATIVES.values()]
+    assert [line[2:26].strip() for line in lines] == names
+    assert "seconds_per_spot, direction, softness" in lines[names.index("Curtain")]
+    title, *lines = wleds.splitlines()
+    assert title == "WLED's effects, made of frames. Their names without L- work too"
+    names = [line[2:26].rstrip() for line in lines]
+    assert names == sorted(names)
+    assert len(names) == 164
+    assert all(name.startswith("L-") for name in names)
 
 
 def test_list_as_json_has_the_whole_manifest(capsys: pytest.CaptureFixture[str]) -> None:
@@ -105,7 +113,8 @@ def test_list_as_json_has_the_whole_manifest(capsys: pytest.CaptureFixture[str])
     assert (volcano["status"], volcano["reason"]) == ("out_of_scope", "2d")
     assert next(e for e in listed["effects"] if e["name"] == "Fireworks") == {
         "code": "FX_MODE_FIREWORKS",
-        "name": "Fireworks",
+        "name": "Fireworks",  # what WLED calls it
+        "shown": "L-Fireworks",
         "dimension": 1,
         "implemented": True,
         "status": "implemented",
@@ -120,25 +129,26 @@ def test_list_as_json_has_the_whole_manifest(capsys: pytest.CaptureFixture[str])
     }
 
 
-def test_the_native_effects_are_listed_by_themselves(capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["list"]) == 0
-    title, *lines = capsys.readouterr().out.split("\n\n")[2].splitlines()
-
-    assert title == "Native effects, made of fades instead of frames"
-    assert [line.split()[0] for line in lines] == ["Handover", "Runner", "Spread"]
-    assert "seconds_per_spot, direction" in lines[1]
-
+def test_as_json_the_native_effects_have_a_list_of_their_own(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     assert main(["list", "--json"]) == 0
     listed = json.loads(capsys.readouterr().out)["native"]
+
     assert [effect["code"] for effect in listed] == [*NATIVES]
-    assert listed[2] == {
+    names = [effect["name"] for effect in listed]
+    spread, duet = (listed[names.index(name)] for name in ("Spread", "Duet"))
+    assert spread == {
         "code": "FAUXLED_SPREAD",
         "name": "Spread",
+        "shown": "Spread",
         "controls": {"palette": "What lies along the strip"},
         "directions": [],
         "channels": ["brightness", "color"],
         "least_lamps": 1,
+        "most_lamps": None,
     }
+    assert (duet["least_lamps"], duet["most_lamps"]) == (2, 8)
 
 
 def test_the_reader_of_a_list_may_stop_early() -> None:
@@ -210,7 +220,7 @@ def test_the_options_reach_the_engine(tmp_path: Path) -> None:
     strip.master_speed = 2.5
 
     options = "--fixtures 3 --seconds 1 --fps 20 --seed 7 --palette 9 --speed 2.5 --scale 1"
-    out = preview(tmp_path / "a.png", *options.split(), effect="color clouds")
+    out = preview(tmp_path / "a.png", *options.split(), effect="l-color clouds")
     with Image.open(out) as image:
         assert pixels(image) == flat(film(strip, 20, 50))
 
@@ -226,10 +236,29 @@ def test_a_native_effect_can_be_drawn_too(tmp_path: Path) -> None:
         assert pixels(image) == flat(film(strip, 30, 100))
 
 
+def test_a_preview_has_all_controls_of_the_native_effects(tmp_path: Path) -> None:
+    strip = Strip([str(i) for i in range(5)])
+    strip.select("FAUXLED_SWELL")
+    strip.motion = Motion(0.5, softness=40, depth=95, width=3)
+
+    options = "--seconds 3 --scale 1 --seconds-per-spot 0.5 --softness 40 --depth 95 --width 3"
+    out = preview(tmp_path / "a.png", *options.split(), effect="swell")
+    with Image.open(out) as image:
+        assert pixels(image) == flat(film(strip, 30, 100))
+
+
+def test_a_preview_is_refused_if_the_effect_does_not_suit_the_strip(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit):
+        preview(tmp_path / "a.png", "--fixtures", "9", effect="duet")
+    assert "Duet is for 8 lamps at most" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("suffix", [".png", ".gif"])
 def test_only_the_seed_changes_a_picture(tmp_path: Path, suffix: str) -> None:
     one, same, other = (
-        preview(tmp_path / f"{i}{suffix}", "--seed", seed, effect="Fireworks").read_bytes()
+        preview(tmp_path / f"{i}{suffix}", "--seed", seed, effect="L-Fireworks").read_bytes()
         for i, seed in enumerate("112")
     )
 
@@ -239,17 +268,20 @@ def test_only_the_seed_changes_a_picture(tmp_path: Path, suffix: str) -> None:
 @pytest.mark.parametrize(
     ("options", "message"),
     [
-        ("--effect Rainbwo --out a.png", 'did you mean "Rainbow"'),
+        ("--effect Rainbwo --out a.png", 'did you mean "L-Rainbow"'),
+        ("--effect l-rainbwo --out a.png", 'did you mean "L-Rainbow"'),
+        ("--effect Runer --out a.png", 'did you mean "Runner"'),
         ("--effect Image --out a.png", "Image is not implemented yet"),
-        ("--effect Rainbow --out a.jpg", ".png or .gif"),
-        ("--effect Rainbow --out nowhere/a.png", "nowhere"),
-        ("--effect Rainbow --out a.png --fixtures 0", "from 1 to 256"),
-        ("--effect Rainbow --out a.png --fps 51", "from 1 to 50"),
-        ("--effect Rainbow --out a.png --palette 73", "from 0 to 72"),
-        ("--effect Rainbow --out a.png --speed 9", "from 0.1 to 5"),
+        ("--effect L-Image --out a.png", "L-Image is not implemented yet"),
+        ("--effect L-Rainbow --out a.jpg", ".png or .gif"),
+        ("--effect L-Rainbow --out nowhere/a.png", "nowhere"),
+        ("--effect L-Rainbow --out a.png --fixtures 0", "from 1 to 256"),
+        ("--effect L-Rainbow --out a.png --fps 51", "from 1 to 50"),
+        ("--effect L-Rainbow --out a.png --palette 73", "from 0 to 72"),
+        ("--effect L-Rainbow --out a.png --speed 9", "from 0.1 to 5"),
         ("--effect Runner --out a.png --seconds-per-spot 0", "from 0.1 to 60"),
         ("--effect Runner --out a.png --direction up", "back_and_forth"),
-        ("--effect Rainbow --out a.png --seconds nan", "from 0.1 to 600"),
+        ("--effect L-Rainbow --out a.png --seconds nan", "from 0.1 to 600"),
     ],
 )
 def test_a_mistake_is_explained(
@@ -311,6 +343,19 @@ def test_the_gallery_has_the_order_of_the_list(tmp_path: Path) -> None:
                 for y in range(rows)
             ]
             assert shown == film(strip, rows, 100), name
+
+
+def test_the_titles_in_the_gallery_are_the_names_that_people_see(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    titles = []
+    monkeypatch.setattr(
+        ImageDraw.ImageDraw, "text", lambda _, _at, title, *_font: titles.append(title)
+    )
+
+    assert main(["gallery", "--seconds", "0.1", "--out", str(tmp_path / "gallery.png")]) == 0
+
+    assert titles == [new for _, _, new in NAMES]
 
 
 def test_no_title_in_the_gallery_runs_into_the_next_one(tmp_path: Path) -> None:

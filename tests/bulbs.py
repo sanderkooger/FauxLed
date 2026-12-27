@@ -4,15 +4,48 @@ Nobody can see in the state of a bulb how it gets from one colour to another. So
 every way in which real ones may take a command that comes while they are fading.
 """
 
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from math import inf
 from random import Random
 from typing import NamedTuple
 
 from fauxled.color import BLACK, RGB, mix
-from fauxled.native import USUAL_BUSY, Course
+from fauxled.native import USUAL_BUSY, Course, Edge, NativeSpec, Tint, seen
+from fauxled.natives import NATIVES
 from fauxled.planner import Fade, Lamp, Planner
+
+LENGTHS = (1, 2, 3, 5, 10, 50)
+RUNNING = tuple(spec for spec in NATIVES.values() if not spec.still)
+
+
+def lengths(spec: NativeSpec) -> list[int]:
+    """Return the lengths to try an effect on; Duet is for a few lamps only."""
+    return [length for length in LENGTHS if spec.least <= length <= spec.most]
+
+
+# Every running effect on every strip that it suits.
+STRIPS = [(spec, length) for spec in RUNNING for length in lengths(spec)]
+
+
+def _stairs(course: Course, lamp: int, phase: float) -> Edge:
+    places = range(0, course.period, course.spots)
+    return course.wave(lamp, phase, places, lambda k, w: course.palette(k / len(places), w))
+
+
+# A wave that has a knot at every spot, or at every second one if that is too fast, and so on. No
+# native effect is as regular, so this one is for what is easier to see with round numbers.
+STAIRS = replace(
+    NATIVES["FAUXLED_RUNNER"],
+    code="STAIRS",
+    name="Stairs",
+    edge=_stairs,
+    knots=5,
+    fades=5,
+    along=False,
+    follows=False,
+)
+
 
 # What a bulb does with a command that comes while it is fading.
 MANNERS = TURNS, *_ = (
@@ -40,9 +73,9 @@ class Bulb:
                 shown = mix(origin, target, part)
         return shown
 
-    def told(self, now: float, target: RGB, transition: float) -> None:
+    def told(self, now: float, tint: Tint, transition: float) -> None:
         """Take a command."""
-        origin, begin = self.color(now), now
+        origin, begin, target = self.color(now), now, seen(tint)
         if self.fades and now < self.fades[-1][1]:
             _, end, _, old = self.fades[-1]
             match self.manner:
@@ -63,7 +96,7 @@ class Event(NamedTuple):
     lamp: int
     departure: float
     arrival: float  # when the lamp has to be there
-    target: RGB
+    target: Tint
     fade: Fade
     answer: float  # when it can be told something else
 
@@ -93,7 +126,8 @@ class Rig:
     planner: Planner
     busy: Busy = field(default_factory=lambda: steady(0.0))
     manner: str = TURNS
-    usual: float = USUAL_BUSY  # what the planner believes of all lamps
+    usual: float = USUAL_BUSY  # what the planner believes of all lamps,
+    slow: Mapping[int, float] = field(default_factory=dict)  # except for these
     now: float = 0.0
     events: list[Event] = field(default_factory=list)
     wakes: int = 0
@@ -106,8 +140,10 @@ class Rig:
     @property
     def lamps(self) -> Sequence[Lamp | None]:
         """What the planner is told of the bulbs."""
-        pairs = zip(self.answers, self.joins, strict=True)
-        return [Lamp(self.now >= answer, self.usual, join=join) for answer, join in pairs]
+        return [
+            Lamp(self.now >= answer, self.slow.get(number, self.usual), join=join)
+            for number, (answer, join) in enumerate(zip(self.answers, self.joins, strict=True))
+        ]
 
     def look(self) -> None:
         """Ask the planner what has to be told now, and tell it."""

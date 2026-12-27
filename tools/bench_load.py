@@ -3,7 +3,7 @@
     uv run python tools/bench_load.py
 
 Every run starts a Home Assistant of its own with the zip of a release and fake lamps of six kinds,
-which take 40 to 60 ms to answer, lets a strip show Rainbow, and prints the processor time of the
+which take 40 to 60 ms to answer, lets a strip show L-Rainbow, and prints the processor time of the
 whole process as a share of one core. The table takes about five minutes. Other work on the computer
 makes the numbers worse; on Linux, the last line says so if there was any. docs/adr/0008 has the
 results and what follows from them.
@@ -31,7 +31,7 @@ from zipfile import ZipFile
 
 from ulid_transform import ulid_now
 
-EFFECT = "Rainbow"
+EFFECT = "Rainbow"  # people see L-Rainbow now, but this name works in every version
 RATES = (10, 5, 2, 1)
 LAMPS = "light.lamp_"
 STAT = Path("/proc/stat")  # where Linux says how much all processors have worked

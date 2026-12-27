@@ -54,7 +54,7 @@ async def test_the_strip_says_what_plays(hass: HomeAssistant, clock: FakeTime) -
     await add_strip(hass, FakeLight("a", clock))
     assert (attribute(hass, "playlist"), attribute(hass, "playlist_entry")) == (None, None)
     entries = [
-        {"effect": "breathe", "palette": "lava", "speed": 3, "color2": [1, 2, 3], "check1": True},
+        {"effect": "l-breathe", "palette": "lava", "speed": 3, "color2": [1, 2, 3], "check1": True},
         {"effect": "Solid", "duration": 2.5},
     ]
     await call(hass, "light.turn_on")
@@ -63,7 +63,7 @@ async def test_the_strip_says_what_plays(hass: HomeAssistant, clock: FakeTime) -
 
     assert attribute(hass, "playlist") == [
         {
-            "effect": "Breathe",
+            "effect": "L-Breathe",
             "duration": 10,  # like WLED, if nothing else is said
             "palette": "Lava",
             "speed": 3,
@@ -73,12 +73,12 @@ async def test_the_strip_says_what_plays(hass: HomeAssistant, clock: FakeTime) -
         {"effect": "Solid", "duration": 2.5},
     ]
     look = [attribute(hass, name) for name in ("effect", "palette", "speed", "check1")]
-    assert (look, attribute(hass, "playlist_entry")) == (["Breathe", "Lava", 3, True], 1)
+    assert (look, attribute(hass, "playlist_entry")) == (["L-Breathe", "Lava", 3, True], 1)
     await clock.passes(10.5)
     look = [attribute(hass, name) for name in ("effect", "palette", "speed", "check1")]
     assert (look, attribute(hass, "playlist_entry")) == (["Solid", "Default", 128, False], 2)
     await clock.passes(2.5)
-    assert (attribute(hass, "effect"), attribute(hass, "playlist_entry")) == ("Breathe", 1)
+    assert (attribute(hass, "effect"), attribute(hass, "playlist_entry")) == ("L-Breathe", 1)
 
 
 async def test_only_another_entry_changes_the_state_of_the_strip(
@@ -151,7 +151,7 @@ async def test_a_playlist_can_be_stopped(hass: HomeAssistant, clock: FakeTime) -
 @pytest.mark.parametrize(
     ("service", "data"),
     [
-        ("light.turn_on", {"effect": "Rainbow"}),
+        ("light.turn_on", {"effect": "L-Rainbow"}),
         ("light.turn_on", {"effect": "Solid"}),  # which is on already
         ("fauxled.set_effect", {"effect": "solid"}),
     ],
@@ -166,7 +166,7 @@ async def test_choosing_an_effect_ends_a_playlist(
 
     assert attribute(hass, "playlist") is None
     await clock.passes(5)
-    assert attribute(hass, "effect") == data["effect"].capitalize()
+    assert attribute(hass, "effect").casefold() == data["effect"].casefold()
 
 
 async def test_other_changes_hold_until_the_next_entry(

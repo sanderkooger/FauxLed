@@ -4,7 +4,7 @@ The working manual for coding agents and people. [docs/requirements.md](docs/req
 specification. FauxLed is in Phase 4: it has all of WLED's effects for strips that need no sound,
 except Image, and 0.0.1 is its first release. [docs/parity.md](docs/parity.md) says how far it is
 with each effect, and [docs/architecture.md](docs/architecture.md#open-questions) what is still
-open. Next to them it has three [native effects](#adding-a-native-effect), which are its own.
+open. Next to them it has thirteen [native effects](#adding-a-native-effect), which are its own.
 
 ## Repo map
 
@@ -14,10 +14,11 @@ open. Next to them it has three [native effects](#adding-a-native-effect), which
 | `src/fauxled/engine.py` | `Strip`: time, crossfades, skipped targets, saved state |
 | `src/fauxled/effect.py` | The effect API: `Settings`, `Context`, the `@effect` registry, `render()`, `recall()` for particles, and `listed()` for the order of every list |
 | `src/fauxled/effects/` | WLED's effects, one file each. Those that begin with `ps_` have particles. |
-| `src/fauxled/native.py` | The API of native effects, which are fades: `Course`, `Edge`, the `@native` registry, and the limits of lights and networks |
+| `src/fauxled/native.py` | The API of native effects, which are fades: `Course`, `Edge`, the `@native` registry, their controls, and the limits of lights and networks |
+| `src/fauxled/compiler.py` | The palette compiler: which colours of a palette there is time for |
 | `src/fauxled/natives/` | The native effects, one file each |
 | `src/fauxled/planner.py` | `Planner`: which light needs which fade, and when. `Strip` has one while a native effect is on. |
-| `src/fauxled/catalogue.py` | `CATALOGUE`: all effects of both families, in the order in which people see them |
+| `src/fauxled/catalogue.py` | `CATALOGUE`: all effects of both families, in the order in which people see them, and the [names](#the-names-of-effects) that lead to them |
 | `src/fauxled/playlist.py` | `Playlist`: which look is on at which moment. `Strip` plays it. |
 | `src/fauxled/particles.py` | How particles move, collide, leave a tail and give light |
 | `src/fauxled/palette.py`, `color.py`, `rng.py` | Palettes, colour conversions and blending, seeded randomness |
@@ -36,7 +37,7 @@ open. Next to them it has three [native effects](#adding-a-native-effect), which
 | `hacs.json` | Tells HACS to install `fauxled.zip` from a release |
 | `tools/build_manifest.py` | Generates the first two manifests from a WLED clone (standard library only) |
 | `tools/PARSE_NOTES.md` | How every field of them was derived, and what is undetermined |
-| `tools/build_parity.py` | Generates `parity.json`, the status of every effect, and the table in `docs/parity.md` |
+| `tools/build_parity.py` | Generates `parity.json`, the family, the names and the status of every effect, and the tables in `docs/parity.md` |
 | `tools/bench_frame.py` | Measures the processor time per frame |
 | `tools/bench_load.py` | Measures what a strip costs in a real Home Assistant (K5) |
 | `tools/bench_lights.py` | Runs this checkout in somebody's own Home Assistant, tests it on their lights and measures the frame rate |
@@ -44,7 +45,7 @@ open. Next to them it has three [native effects](#adding-a-native-effect), which
 | `tools/check_commits.py` | Checks commit messages, and says what each type does to the version |
 | `tools/prepare_release.py` | Works out the next version, and writes it into the files that have it |
 | `.github/workflows/` | `ci.yml` runs all checks, `commits.yml` checks the messages of a pull request, and `release.yml` makes the releases |
-| `tests/` | The tests of the core. `golden_frames.json` holds a hash of what each of WLED's effects draws, and `golden_traces.json` who is told what and when in a native one. `bulbs.py` has simulated bulbs that fade. |
+| `tests/` | The tests of the core. `golden_frames.json` holds a hash of what each of WLED's effects draws, and `golden_traces.json` who is told what and when in a native one. `bulbs.py` has simulated bulbs that fade, `courses.py` puts a native effect on a strip, and `old_names.py` has the names that WLED's effects had before their prefix. |
 | `tests/ha/` | The tests of the integration, with fake lights and fake time in `fakes.py` |
 | `docs/guide.md` | How to use FauxLed in Home Assistant. Tests run its examples and those in the README. |
 | `docs/parity.md` | Which WLED effects are implemented, planned, partial or out of scope, and why |
@@ -69,11 +70,11 @@ uv run pytest -q tests/ha                             # only the integration
 uvx pre-commit run --all-files                        # all gates at once
 
 uv run fauxled list                                   # effects (* marks the built ones), palettes
-uv run fauxled preview --effect "Wipe" --out wipe.png # a row for each frame; .gif for an animation
+uv run fauxled preview --effect "L-Wipe" --out a.png  # a row for each frame; .gif for an animation
 uv run fauxled gallery --seed 4 --seconds 12 --out docs/images/gallery.png  # for the README
 uv run python tests/test_golden.py                    # store new golden hashes
 uv run python tests/test_golden_traces.py             # store new traces of the native effects
-uv run python tools/build_parity.py                   # the status of every effect, after adding one
+uv run python tools/build_parity.py                   # parity.json, after adding an effect
 uv run python tools/bench_frame.py                    # processor time per frame, 1.5 minutes
 uv run python tools/bench_load.py                     # load of a real Home Assistant, 6 minutes
 uv run python tools/build_bundle.py                   # what a release installs: dist/fauxled.zip
@@ -140,6 +141,22 @@ the checks in `tools/PARSE_NOTES.md`.
 - **Licence wording.** Write "source-available, MIT-style terms except the excluded party". Never
   call the project "open source". Do not edit `LICENSE`.
 
+## The names of effects
+
+An effect has a code, which is what gets saved, and a name that people see. For one of WLED's, that
+is `L-` and WLED's name. [ADR 0020](docs/adr/0020-the-legacy-prefix.md) has the reasons.
+
+- **`spec.name` is what people see**, and `spec.meta.name` what WLED calls it. The prefix is written
+  down once, as `PREFIX` in `effect.py`.
+- **`named()` finds an effect by what somebody wrote**, and `find()` by what was saved. Both are in
+  `catalogue.py`, and both know the names from before the prefix. Never look through a list of names
+  yourself, or the old ones do not work there.
+- **An old name stays valid for ever.** Never take one out of `tests/old_names.py`. If a new version
+  of WLED renames an effect, its earlier names have to go on working too.
+- **Write what people see** in texts and examples, and in a test that does what a user does:
+  L-Rainbow, not Rainbow. The manifests, the documents about WLED and the tests of the effects
+  themselves have WLED's names.
+
 ## Adding an effect
 
 1. **Pick one** that is planned: `uv run fauxled list` marks it neither with `*` nor with `-`.
@@ -187,7 +204,7 @@ the checks in `tools/PARSE_NOTES.md`.
      level of light of 0.5 is an eighth of white, but takes away seven eighths of it. Let something
      faint `cover` a small part of a pixel, like the spark in `drip.py`.
 5. **Look at it**, on very short strips too:
-   `uv run fauxled preview --effect "Blink" --fixtures 3 --out blink.png`.
+   `uv run fauxled preview --effect "L-Blink" --fixtures 3 --out blink.png`.
 6. **Store its golden hash** with `uv run python tests/test_golden.py`. Only the line of your effect
    may change. Then run `uv run python tools/build_parity.py`, draw the README's gallery again and
    update the counts in the documents.
@@ -226,34 +243,51 @@ later. The engine keeps them in between
 
 A native effect is made of fades instead of frames, for lights that answer slowly. It is FauxLed's
 own, so nothing about it comes from WLED. [ADR 0014](docs/adr/0014-knots-and-seconds-per-spot.md)
-explains knots, spots and the phase, and
-[ADR 0015](docs/adr/0015-when-a-light-gets-its-next-fade.md) when a light gets a command.
-[`runner.py`](src/fauxled/natives/runner.py) is a small example.
+explains knots, spots and the phase, [ADR 0018](docs/adr/0018-the-native-catalogue.md) what the
+effects have in common, and [ADR 0015](docs/adr/0015-when-a-light-gets-its-next-fade.md) when a
+light gets a command. [`curtain.py`](src/fauxled/natives/curtain.py) is a small example.
 
-1. **Find a name** that none of WLED's effects has. `@native` refuses the others.
-2. **Write tests** in `tests/test_native.py` for what makes it recognisable. The tests there, in
-   `tests/test_planner.py` and in `tests/test_effects.py` check every native effect by themselves:
-   whether its fades join end to end, keep to the limits, never go dark and never flash. If it
-   moves, add it to `RUNNING` in the first two files.
+1. **Find a name** that none of WLED's effects has, and that does not begin with `L-`. `@native`
+   refuses the others, because [each name leads to one effect](#the-names-of-effects).
+2. **Write tests** in `tests/test_native_catalogue.py` for what makes it recognisable. `course()`
+   puts it on a strip with any controls, and `edges()` returns what a lamp does. The tests in
+   `tests/test_native.py`, `tests/test_planner.py` and `tests/test_effects.py` check every native
+   effect by themselves: whether its fades join end to end, keep to the limits, never go dark and
+   never flash, and whether a strip sends as many commands as the effect declares. Another test
+   compares the controls that it declares with those that really change it.
 3. **Write the effect** in `src/fauxled/natives/`, in a file named after it. Its docstring starts
    with the name and has the line `Source: FauxLed's own`. It is one pure function, which returns
-   the `Edge` that a light is on at a phase: from which colour it fades to which, from where to
-   where.
+   the `Edge` that a lamp is on at a phase: from where to where, and from which colour to which.
    - An edge begins at the phase where the last one ended, in the colour in which that one ended.
-   - `course.wave(lamp, phase, color)` is for a wave that sets all lights in motion. For a light
-     that runs along the strip, `course.passes(lamp, phase)` says when it was here last and comes
-     next, and `course.rest()` fills the time in between. Both know all directions.
-   - `course.palette(position)` never returns black, because a light that is told to go dark
-     switches off. Use `lit` and `glow` for other colours.
-   - Use nothing from `random` or `time`, and keep nothing between calls.
-4. **Declare what it needs** in `@native(…)`: what its controls are for, what its fades change
-   (`channels`), its `directions`, the least number of `knots` in a wave, how many `fades` a light
-   makes in one, and how many places are in motion (`moving`). `NativeSpec` explains them. The
-   number of commands follows from that, and a test compares it with those that are really sent.
+     A lamp that rests is on an edge from a colour to the same one, and gets no command for it.
+   - `course.wave(lamp, phase, places, color)` is for a wave that sets all lamps in motion, with
+     its knots at these places. For a light that runs along the strip, `course.passes(lamp, phase)`
+     says when it was here last and comes next. Both know all directions. An effect without a wave
+     gives each lamp a moment of its own, with `stagger(lamp)`.
+   - Colours come from the compiled palette: `course.color(knot, wave)`, `course.shade(number)` for
+     one after another, and `course.along(position)` for a place between two knots.
+     `course.palette(position)` looks it up as it is. None of them is ever black, because a lamp
+     that is told to go dark switches off. Use `dimmed` and `glow` for less light.
+   - `course.ramp` is how many spots its fade takes. If it makes another one,
+     `course.lasting(spots)` says how long that has to be.
+   - Chance comes from `course.random(lamp, number)`. Use nothing from `random` or `time`, and keep
+     nothing between calls.
+4. **Declare what it needs** in `@native(…)`. `NativeSpec` explains every word of it:
+   - `controls`, and what each of them is for; `channels`, what its fades change; `directions`.
+   - `knots` is how many fades fit into a wave, and `fades` how many a lamp makes in one. The length
+     of a fade and the number of commands follow from these. `passing` says that only the lamps near
+     a light are in motion, `along=False` that a wave can be shorter than the strip, and `once` that
+     everything stands still in the end. `slow` and `ramp` are for fades that take longer than they
+     have to, or only a part of the time, as with `softness`.
+   - `follows` is for a path that is the palette itself, and `grain` for an effect that only takes
+     colours from it. Without either, the palette is not compiled.
+   - `least` and `most` are for an effect that does not suit every number of lamps.
 5. **Look at it**: `uv run fauxled preview --effect "Runner" --seconds-per-spot 2 --out runner.gif`.
 6. **Store its traces** with `uv run python tests/test_golden_traces.py`. Only those of your effect
-   may be new.
-7. **Describe it** in the table in [docs/guide.md](docs/guide.md#native-effects).
+   may be new. Then run `uv run python tools/build_parity.py`, which adds it to `parity.json`.
+7. **Describe it** in the table in [docs/guide.md](docs/guide.md#native-effects), and put its load
+   into the one in [ADR 0018](docs/adr/0018-the-native-catalogue.md#what-they-cost). If a number
+   there is wrong, a test says so.
 
 ## Adding a service or an entity
 
@@ -288,8 +322,9 @@ async def test_a_dimmed_strip_dims_its_lights(hass: HomeAssistant, clock: FakeTi
 
 **A slider or a list:** write the test in `tests/ha/test_controls.py`, and add the slider to
 `NUMBERS` in `number.py`. If it means nothing while a native effect is on, say so with
-`for_frames=True`. The strip holds the value, so the entity must not keep one
-([ADR 0006](docs/adr/0006-wleds-controls-in-home-assistant.md)).
+`for_frames=True`. If only some native effects have it, it goes into `Motion` and `LIMITS` in
+`native.py`, and `_of_native_effects` makes a number of it. The strip holds the value, so the entity
+must not keep one ([ADR 0006](docs/adr/0006-wleds-controls-in-home-assistant.md)).
 
 **A sensor:** write the test in `tests/ha/test_diagnostics.py`, and add the sensor to `SENSORS` in
 `sensor.py`, to `icons.json`, to both files with texts and to the guide. **Another kind of entity**

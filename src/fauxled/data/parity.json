@@ -2,1316 +2,1858 @@
   "effects": [
     {
       "code": "FX_MODE_STATIC",
+      "family": "solid",
       "name": "Solid",
       "reason": null,
+      "shown": "Solid",
+      "status": "implemented"
+    },
+    {
+      "code": "FAUXLED_AURORA",
+      "family": "native",
+      "name": "Aurora (native)",
+      "reason": null,
+      "shown": "Aurora (native)",
+      "status": "implemented"
+    },
+    {
+      "code": "FAUXLED_AURORA_2",
+      "family": "native",
+      "name": "Aurora 2 (native)",
+      "reason": null,
+      "shown": "Aurora 2 (native)",
+      "status": "implemented"
+    },
+    {
+      "code": "FAUXLED_CURTAIN",
+      "family": "native",
+      "name": "Curtain",
+      "reason": null,
+      "shown": "Curtain",
+      "status": "implemented"
+    },
+    {
+      "code": "FAUXLED_DUET",
+      "family": "native",
+      "name": "Duet",
+      "reason": null,
+      "shown": "Duet",
+      "status": "implemented"
+    },
+    {
+      "code": "FAUXLED_EMBERS",
+      "family": "native",
+      "name": "Embers",
+      "reason": null,
+      "shown": "Embers",
+      "status": "implemented"
+    },
+    {
+      "code": "FAUXLED_HANDOVER",
+      "family": "native",
+      "name": "Handover",
+      "reason": null,
+      "shown": "Handover",
+      "status": "implemented"
+    },
+    {
+      "code": "FAUXLED_HORIZON",
+      "family": "native",
+      "name": "Horizon",
+      "reason": null,
+      "shown": "Horizon",
+      "status": "implemented"
+    },
+    {
+      "code": "FAUXLED_RUNNER",
+      "family": "native",
+      "name": "Runner",
+      "reason": null,
+      "shown": "Runner",
+      "status": "implemented"
+    },
+    {
+      "code": "FAUXLED_SPREAD",
+      "family": "native",
+      "name": "Spread",
+      "reason": null,
+      "shown": "Spread",
+      "status": "implemented"
+    },
+    {
+      "code": "FAUXLED_SWELL",
+      "family": "native",
+      "name": "Swell",
+      "reason": null,
+      "shown": "Swell",
+      "status": "implemented"
+    },
+    {
+      "code": "FAUXLED_TIDE",
+      "family": "native",
+      "name": "Tide",
+      "reason": null,
+      "shown": "Tide",
+      "status": "implemented"
+    },
+    {
+      "code": "FAUXLED_TRAIL",
+      "family": "native",
+      "name": "Trail",
+      "reason": null,
+      "shown": "Trail",
+      "status": "implemented"
+    },
+    {
+      "code": "FAUXLED_WEATHER",
+      "family": "native",
+      "name": "Weather",
+      "reason": null,
+      "shown": "Weather",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_COPY",
+      "family": "wled",
       "name": "Copy Segment",
       "reason": "copy-segment",
+      "shown": "L-Copy Segment",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_BLINK",
+      "family": "wled",
       "name": "Blink",
       "reason": null,
+      "shown": "L-Blink",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_BREATH",
+      "family": "wled",
       "name": "Breathe",
       "reason": null,
+      "shown": "L-Breathe",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_COLOR_WIPE",
+      "family": "wled",
       "name": "Wipe",
       "reason": null,
+      "shown": "L-Wipe",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_COLOR_WIPE_RANDOM",
+      "family": "wled",
       "name": "Wipe Random",
       "reason": null,
+      "shown": "L-Wipe Random",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_RANDOM_COLOR",
+      "family": "wled",
       "name": "Random Colors",
       "reason": null,
+      "shown": "L-Random Colors",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_COLOR_SWEEP",
+      "family": "wled",
       "name": "Sweep",
       "reason": null,
+      "shown": "L-Sweep",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_DYNAMIC",
+      "family": "wled",
       "name": "Dynamic",
       "reason": null,
+      "shown": "L-Dynamic",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_RAINBOW",
+      "family": "wled",
       "name": "Colorloop",
       "reason": null,
+      "shown": "L-Colorloop",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_RAINBOW_CYCLE",
+      "family": "wled",
       "name": "Rainbow",
       "reason": null,
+      "shown": "L-Rainbow",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_SCAN",
+      "family": "wled",
       "name": "Scan",
       "reason": null,
+      "shown": "L-Scan",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_DUAL_SCAN",
+      "family": "wled",
       "name": "Scan Dual",
       "reason": null,
+      "shown": "L-Scan Dual",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_FADE",
+      "family": "wled",
       "name": "Fade",
       "reason": null,
+      "shown": "L-Fade",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_THEATER_CHASE",
+      "family": "wled",
       "name": "Theater",
       "reason": null,
+      "shown": "L-Theater",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_THEATER_CHASE_RAINBOW",
+      "family": "wled",
       "name": "Theater Rainbow",
       "reason": null,
+      "shown": "L-Theater Rainbow",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_RUNNING_LIGHTS",
+      "family": "wled",
       "name": "Running",
       "reason": null,
+      "shown": "L-Running",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_SAW",
+      "family": "wled",
       "name": "Saw",
       "reason": null,
+      "shown": "L-Saw",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_TWINKLE",
+      "family": "wled",
       "name": "Twinkle",
       "reason": null,
+      "shown": "L-Twinkle",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_DISSOLVE",
+      "family": "wled",
       "name": "Dissolve",
       "reason": null,
+      "shown": "L-Dissolve",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_DISSOLVE_RANDOM",
+      "family": "wled",
       "name": "Dissolve Rnd",
       "reason": null,
+      "shown": "L-Dissolve Rnd",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_FLASH_SPARKLE",
+      "family": "wled",
       "name": "Sparkle Dark",
       "reason": null,
+      "shown": "L-Sparkle Dark",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_HYPER_SPARKLE",
+      "family": "wled",
       "name": "Sparkle+",
       "reason": null,
+      "shown": "L-Sparkle+",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_STROBE",
+      "family": "wled",
       "name": "Strobe",
       "reason": null,
+      "shown": "L-Strobe",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_STROBE_RAINBOW",
+      "family": "wled",
       "name": "Strobe Rainbow",
       "reason": null,
+      "shown": "L-Strobe Rainbow",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_MULTI_STROBE",
+      "family": "wled",
       "name": "Strobe Mega",
       "reason": null,
+      "shown": "L-Strobe Mega",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_BLINK_RAINBOW",
+      "family": "wled",
       "name": "Blink Rainbow",
       "reason": null,
+      "shown": "L-Blink Rainbow",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_ANDROID",
+      "family": "wled",
       "name": "Android",
       "reason": null,
+      "shown": "L-Android",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_CHASE_COLOR",
+      "family": "wled",
       "name": "Chase",
       "reason": null,
+      "shown": "L-Chase",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_CHASE_RANDOM",
+      "family": "wled",
       "name": "Chase Random",
       "reason": null,
+      "shown": "L-Chase Random",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_CHASE_RAINBOW",
+      "family": "wled",
       "name": "Chase Rainbow",
       "reason": null,
+      "shown": "L-Chase Rainbow",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_CHASE_FLASH",
+      "family": "wled",
       "name": "Chase Flash",
       "reason": null,
+      "shown": "L-Chase Flash",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_CHASE_FLASH_RANDOM",
+      "family": "wled",
       "name": "Chase Flash Rnd",
       "reason": null,
+      "shown": "L-Chase Flash Rnd",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_CHASE_RAINBOW_WHITE",
+      "family": "wled",
       "name": "Rainbow Runner",
       "reason": null,
+      "shown": "L-Rainbow Runner",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_COLORFUL",
+      "family": "wled",
       "name": "Colorful",
       "reason": null,
+      "shown": "L-Colorful",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_TRAFFIC_LIGHT",
+      "family": "wled",
       "name": "Traffic Light",
       "reason": null,
+      "shown": "L-Traffic Light",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_COLOR_SWEEP_RANDOM",
+      "family": "wled",
       "name": "Sweep Random",
       "reason": null,
+      "shown": "L-Sweep Random",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_RUNNING_COLOR",
+      "family": "wled",
       "name": "Chase 2",
       "reason": null,
+      "shown": "L-Chase 2",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_AURORA",
+      "family": "wled",
       "name": "Aurora",
       "reason": null,
+      "shown": "L-Aurora",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_COLORCLOUDS",
+      "family": "wled",
       "name": "Color Clouds",
       "reason": null,
+      "shown": "L-Color Clouds",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_RUNNING_RANDOM",
+      "family": "wled",
       "name": "Stream",
       "reason": null,
+      "shown": "L-Stream",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_LARSON_SCANNER",
+      "family": "wled",
       "name": "Scanner",
       "reason": null,
+      "shown": "L-Scanner",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_RAIN",
+      "family": "wled",
       "name": "Rain",
       "reason": null,
+      "shown": "L-Rain",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PRIDE_2015",
+      "family": "wled",
       "name": "Pride 2015",
       "reason": null,
+      "shown": "L-Pride 2015",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_COLORWAVES",
+      "family": "wled",
       "name": "Colorwaves",
       "reason": null,
+      "shown": "L-Colorwaves",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_FIREWORKS",
+      "family": "wled",
       "name": "Fireworks",
       "reason": null,
+      "shown": "L-Fireworks",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_TETRIX",
+      "family": "wled",
       "name": "Tetrix",
       "reason": null,
+      "shown": "L-Tetrix",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_FIRE_FLICKER",
+      "family": "wled",
       "name": "Fire Flicker",
       "reason": null,
+      "shown": "L-Fire Flicker",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_GRADIENT",
+      "family": "wled",
       "name": "Gradient",
       "reason": null,
+      "shown": "L-Gradient",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_LOADING",
+      "family": "wled",
       "name": "Loading",
       "reason": null,
+      "shown": "L-Loading",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_FAIRY",
+      "family": "wled",
       "name": "Fairy",
       "reason": null,
+      "shown": "L-Fairy",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_TWO_DOTS",
+      "family": "wled",
       "name": "Two Dots",
       "reason": null,
+      "shown": "L-Two Dots",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_FAIRYTWINKLE",
+      "family": "wled",
       "name": "Fairytwinkle",
       "reason": null,
+      "shown": "L-Fairytwinkle",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_RUNNING_DUAL",
+      "family": "wled",
       "name": "Running Dual",
       "reason": null,
+      "shown": "L-Running Dual",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_IMAGE",
+      "family": "wled",
       "name": "Image",
       "reason": null,
+      "shown": "L-Image",
       "status": "planned"
     },
     {
       "code": "FX_MODE_TRICOLOR_CHASE",
+      "family": "wled",
       "name": "Chase 3",
       "reason": null,
+      "shown": "L-Chase 3",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_TRICOLOR_WIPE",
+      "family": "wled",
       "name": "Tri Wipe",
       "reason": null,
+      "shown": "L-Tri Wipe",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_TRICOLOR_FADE",
+      "family": "wled",
       "name": "Tri Fade",
       "reason": null,
+      "shown": "L-Tri Fade",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_LIGHTNING",
+      "family": "wled",
       "name": "Lightning",
       "reason": null,
+      "shown": "L-Lightning",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_ICU",
+      "family": "wled",
       "name": "ICU",
       "reason": null,
+      "shown": "L-ICU",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_DUAL_LARSON_SCANNER",
+      "family": "wled",
       "name": "Scanner Dual",
       "reason": null,
+      "shown": "L-Scanner Dual",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_RANDOM_CHASE",
+      "family": "wled",
       "name": "Stream 2",
       "reason": null,
+      "shown": "L-Stream 2",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_OSCILLATE",
+      "family": "wled",
       "name": "Oscillate",
       "reason": null,
+      "shown": "L-Oscillate",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_JUGGLE",
+      "family": "wled",
       "name": "Juggle",
       "reason": null,
+      "shown": "L-Juggle",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PALETTE",
+      "family": "wled",
       "name": "Palette",
       "reason": null,
+      "shown": "L-Palette",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_BPM",
+      "family": "wled",
       "name": "Bpm",
       "reason": null,
+      "shown": "L-Bpm",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_FILLNOISE8",
+      "family": "wled",
       "name": "Fill Noise",
       "reason": null,
+      "shown": "L-Fill Noise",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_NOISE16_1",
+      "family": "wled",
       "name": "Noise 1",
       "reason": null,
+      "shown": "L-Noise 1",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_NOISE16_2",
+      "family": "wled",
       "name": "Noise 2",
       "reason": null,
+      "shown": "L-Noise 2",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_NOISE16_3",
+      "family": "wled",
       "name": "Noise 3",
       "reason": null,
+      "shown": "L-Noise 3",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_NOISE16_4",
+      "family": "wled",
       "name": "Noise 4",
       "reason": null,
+      "shown": "L-Noise 4",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_COLORTWINKLE",
+      "family": "wled",
       "name": "Colortwinkles",
       "reason": null,
+      "shown": "L-Colortwinkles",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_LAKE",
+      "family": "wled",
       "name": "Lake",
       "reason": null,
+      "shown": "L-Lake",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_METEOR",
+      "family": "wled",
       "name": "Meteor",
       "reason": null,
+      "shown": "L-Meteor",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_RAILWAY",
+      "family": "wled",
       "name": "Railway",
       "reason": null,
+      "shown": "L-Railway",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_RIPPLE",
+      "family": "wled",
       "name": "Ripple",
       "reason": null,
+      "shown": "L-Ripple",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_TWINKLEFOX",
+      "family": "wled",
       "name": "Twinklefox",
       "reason": null,
+      "shown": "L-Twinklefox",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_TWINKLECAT",
+      "family": "wled",
       "name": "Twinklecat",
       "reason": null,
+      "shown": "L-Twinklecat",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_HALLOWEEN_EYES",
+      "family": "wled",
       "name": "Halloween Eyes",
       "reason": null,
+      "shown": "L-Halloween Eyes",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_STATIC_PATTERN",
+      "family": "wled",
       "name": "Solid Pattern",
       "reason": null,
+      "shown": "L-Solid Pattern",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_TRI_STATIC_PATTERN",
+      "family": "wled",
       "name": "Solid Pattern Tri",
       "reason": null,
+      "shown": "L-Solid Pattern Tri",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_SPOTS",
+      "family": "wled",
       "name": "Spots",
       "reason": null,
+      "shown": "L-Spots",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_SPOTS_FADE",
+      "family": "wled",
       "name": "Spots Fade",
       "reason": null,
+      "shown": "L-Spots Fade",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_COMET",
+      "family": "wled",
       "name": "Lighthouse",
       "reason": null,
+      "shown": "L-Lighthouse",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_FIRE_2012",
+      "family": "wled",
       "name": "Fire 2012",
       "reason": null,
+      "shown": "L-Fire 2012",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_EXPLODING_FIREWORKS",
+      "family": "wled",
       "name": "Fireworks 1D",
       "reason": null,
+      "shown": "L-Fireworks 1D",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_SPARKLE",
+      "family": "wled",
       "name": "Sparkle",
       "reason": null,
+      "shown": "L-Sparkle",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_GLITTER",
+      "family": "wled",
       "name": "Glitter",
       "reason": null,
+      "shown": "L-Glitter",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_SOLID_GLITTER",
+      "family": "wled",
       "name": "Solid Glitter",
       "reason": null,
+      "shown": "L-Solid Glitter",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_MULTI_COMET",
+      "family": "wled",
       "name": "Multi Comet",
       "reason": null,
+      "shown": "L-Multi Comet",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_ROLLINGBALLS",
+      "family": "wled",
       "name": "Rolling Balls",
       "reason": null,
+      "shown": "L-Rolling Balls",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_STARBURST",
+      "family": "wled",
       "name": "Fireworks Starburst",
       "reason": null,
+      "shown": "L-Fireworks Starburst",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_DANCING_SHADOWS",
+      "family": "wled",
       "name": "Dancing Shadows",
       "reason": null,
+      "shown": "L-Dancing Shadows",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_CANDLE",
+      "family": "wled",
       "name": "Candle",
       "reason": null,
+      "shown": "L-Candle",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_BOUNCINGBALLS",
+      "family": "wled",
       "name": "Bouncing Balls",
       "reason": null,
+      "shown": "L-Bouncing Balls",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_POPCORN",
+      "family": "wled",
       "name": "Popcorn",
       "reason": null,
+      "shown": "L-Popcorn",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_DRIP",
+      "family": "wled",
       "name": "Drip",
       "reason": null,
+      "shown": "L-Drip",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_SINELON",
+      "family": "wled",
       "name": "Sinelon",
       "reason": null,
+      "shown": "L-Sinelon",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_SINELON_DUAL",
+      "family": "wled",
       "name": "Sinelon Dual",
       "reason": null,
+      "shown": "L-Sinelon Dual",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_SINELON_RAINBOW",
+      "family": "wled",
       "name": "Sinelon Rainbow",
       "reason": null,
+      "shown": "L-Sinelon Rainbow",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PLASMA",
+      "family": "wled",
       "name": "Plasma",
       "reason": null,
+      "shown": "L-Plasma",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PERCENT",
+      "family": "wled",
       "name": "Percent",
       "reason": null,
+      "shown": "L-Percent",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_RIPPLE_RAINBOW",
+      "family": "wled",
       "name": "Ripple Rainbow",
       "reason": null,
+      "shown": "L-Ripple Rainbow",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_HEARTBEAT",
+      "family": "wled",
       "name": "Heartbeat",
       "reason": null,
+      "shown": "L-Heartbeat",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PACIFICA",
+      "family": "wled",
       "name": "Pacifica",
       "reason": null,
+      "shown": "L-Pacifica",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_CANDLE_MULTI",
+      "family": "wled",
       "name": "Candle Multi",
       "reason": null,
+      "shown": "L-Candle Multi",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_SUNRISE",
+      "family": "wled",
       "name": "Sunrise",
       "reason": null,
+      "shown": "L-Sunrise",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PHASED",
+      "family": "wled",
       "name": "Phased",
       "reason": null,
+      "shown": "L-Phased",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_TWINKLEUP",
+      "family": "wled",
       "name": "Twinkleup",
       "reason": null,
+      "shown": "L-Twinkleup",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_NOISEPAL",
+      "family": "wled",
       "name": "Noise Pal",
       "reason": null,
+      "shown": "L-Noise Pal",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_SINEWAVE",
+      "family": "wled",
       "name": "Sine",
       "reason": null,
+      "shown": "L-Sine",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PHASEDNOISE",
+      "family": "wled",
       "name": "Phased Noise",
       "reason": null,
+      "shown": "L-Phased Noise",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_FLOW",
+      "family": "wled",
       "name": "Flow",
       "reason": null,
+      "shown": "L-Flow",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_CHUNCHUN",
+      "family": "wled",
       "name": "Chunchun",
       "reason": null,
+      "shown": "L-Chunchun",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_WASHING_MACHINE",
+      "family": "wled",
       "name": "Washing Machine",
       "reason": null,
+      "shown": "L-Washing Machine",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_BLENDS",
+      "family": "wled",
       "name": "Blends",
       "reason": null,
+      "shown": "L-Blends",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_TV_SIMULATOR",
+      "family": "wled",
       "name": "TV Simulator",
       "reason": null,
+      "shown": "L-TV Simulator",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_DYNAMIC_SMOOTH",
+      "family": "wled",
       "name": "Dynamic Smooth",
       "reason": null,
+      "shown": "L-Dynamic Smooth",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PACMAN",
+      "family": "wled",
       "name": "PacMan",
       "reason": null,
+      "shown": "L-PacMan",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_SLOW_TRANSITION",
+      "family": "wled",
       "name": "Slow Transition",
       "reason": null,
+      "shown": "L-Slow Transition",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_XMASTWINKLE",
+      "family": "wled",
       "name": "Xmas Twinkle",
       "reason": null,
+      "shown": "L-Xmas Twinkle",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PIXELS",
+      "family": "wled",
       "name": "Pixels",
       "reason": "audio",
+      "shown": "L-Pixels",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PIXELWAVE",
+      "family": "wled",
       "name": "Pixelwave",
       "reason": "audio",
+      "shown": "L-Pixelwave",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_JUGGLES",
+      "family": "wled",
       "name": "Juggles",
       "reason": "audio",
+      "shown": "L-Juggles",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_MATRIPIX",
+      "family": "wled",
       "name": "Matripix",
       "reason": "audio",
+      "shown": "L-Matripix",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_GRAVIMETER",
+      "family": "wled",
       "name": "Gravimeter",
       "reason": "audio",
+      "shown": "L-Gravimeter",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PLASMOID",
+      "family": "wled",
       "name": "Plasmoid",
       "reason": "audio",
+      "shown": "L-Plasmoid",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PUDDLES",
+      "family": "wled",
       "name": "Puddles",
       "reason": "audio",
+      "shown": "L-Puddles",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_MIDNOISE",
+      "family": "wled",
       "name": "Midnoise",
       "reason": "audio",
+      "shown": "L-Midnoise",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_NOISEMETER",
+      "family": "wled",
       "name": "Noisemeter",
       "reason": "audio",
+      "shown": "L-Noisemeter",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_FREQWAVE",
+      "family": "wled",
       "name": "Freqwave",
       "reason": "audio",
+      "shown": "L-Freqwave",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_FREQMATRIX",
+      "family": "wled",
       "name": "Freqmatrix",
       "reason": "audio",
+      "shown": "L-Freqmatrix",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_WATERFALL",
+      "family": "wled",
       "name": "Waterfall",
       "reason": "audio",
+      "shown": "L-Waterfall",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_FREQPIXELS",
+      "family": "wled",
       "name": "Freqpixels",
       "reason": "audio",
+      "shown": "L-Freqpixels",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_NOISEFIRE",
+      "family": "wled",
       "name": "Noisefire",
       "reason": "audio",
+      "shown": "L-Noisefire",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PUDDLEPEAK",
+      "family": "wled",
       "name": "Puddlepeak",
       "reason": "audio",
+      "shown": "L-Puddlepeak",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_NOISEMOVE",
+      "family": "wled",
       "name": "Noisemove",
       "reason": "audio",
+      "shown": "L-Noisemove",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PERLINMOVE",
+      "family": "wled",
       "name": "Perlin Move",
       "reason": null,
+      "shown": "L-Perlin Move",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_RIPPLEPEAK",
+      "family": "wled",
       "name": "Ripple Peak",
       "reason": "audio",
+      "shown": "L-Ripple Peak",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_FREQMAP",
+      "family": "wled",
       "name": "Freqmap",
       "reason": "audio",
+      "shown": "L-Freqmap",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_GRAVCENTER",
+      "family": "wled",
       "name": "Gravcenter",
       "reason": "audio",
+      "shown": "L-Gravcenter",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_GRAVCENTRIC",
+      "family": "wled",
       "name": "Gravcentric",
       "reason": "audio",
+      "shown": "L-Gravcentric",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_GRAVFREQ",
+      "family": "wled",
       "name": "Gravfreq",
       "reason": "audio",
+      "shown": "L-Gravfreq",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_DJLIGHT",
+      "family": "wled",
       "name": "DJ Light",
       "reason": "audio",
+      "shown": "L-DJ Light",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_BLURZ",
+      "family": "wled",
       "name": "Blurz",
       "reason": "audio",
+      "shown": "L-Blurz",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_FLOWSTRIPE",
+      "family": "wled",
       "name": "Flow Stripe",
       "reason": null,
+      "shown": "L-Flow Stripe",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_WAVESINS",
+      "family": "wled",
       "name": "Wavesins",
       "reason": null,
+      "shown": "L-Wavesins",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_ROCKTAVES",
+      "family": "wled",
       "name": "Rocktaves",
       "reason": "audio",
+      "shown": "L-Rocktaves",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_SHIMMER",
+      "family": "wled",
       "name": "Shimmer",
       "reason": null,
+      "shown": "L-Shimmer",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_MORSECODE",
+      "family": "wled",
       "name": "Morse Code",
       "reason": null,
+      "shown": "L-Morse Code",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_2DPLASMAROTOZOOM",
+      "family": "wled",
       "name": "Rotozoomer",
       "reason": "2d",
+      "shown": "L-Rotozoomer",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DSPACESHIPS",
+      "family": "wled",
       "name": "Spaceships",
       "reason": "2d",
+      "shown": "L-Spaceships",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DCRAZYBEES",
+      "family": "wled",
       "name": "Crazy Bees",
       "reason": "2d",
+      "shown": "L-Crazy Bees",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DGHOSTRIDER",
+      "family": "wled",
       "name": "Ghost Rider",
       "reason": "2d",
+      "shown": "L-Ghost Rider",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DBLOBS",
+      "family": "wled",
       "name": "Blobs",
       "reason": "2d",
+      "shown": "L-Blobs",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DSCROLLTEXT",
+      "family": "wled",
       "name": "Scrolling Text",
       "reason": "2d",
+      "shown": "L-Scrolling Text",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DDRIFTROSE",
+      "family": "wled",
       "name": "Drift Rose",
       "reason": "2d",
+      "shown": "L-Drift Rose",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DDISTORTIONWAVES",
+      "family": "wled",
       "name": "Distortion Waves",
       "reason": "2d",
+      "shown": "L-Distortion Waves",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DGEQ",
+      "family": "wled",
       "name": "GEQ",
       "reason": "2d",
+      "shown": "L-GEQ",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DANALOGCLOCK",
+      "family": "wled",
       "name": "Analog Clock 2D",
       "reason": "2d",
+      "shown": "L-Analog Clock 2D",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DNOISE",
+      "family": "wled",
       "name": "Noise2D",
       "reason": "2d",
+      "shown": "L-Noise2D",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DFIRENOISE",
+      "family": "wled",
       "name": "Firenoise",
       "reason": "2d",
+      "shown": "L-Firenoise",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DSQUAREDSWIRL",
+      "family": "wled",
       "name": "Squared Swirl",
       "reason": "2d",
+      "shown": "L-Squared Swirl",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DDNA",
+      "family": "wled",
       "name": "DNA",
       "reason": "2d",
+      "shown": "L-DNA",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DMATRIX",
+      "family": "wled",
       "name": "Matrix",
       "reason": "2d",
+      "shown": "L-Matrix",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DMETABALLS",
+      "family": "wled",
       "name": "Metaballs",
       "reason": "2d",
+      "shown": "L-Metaballs",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DFUNKYPLANK",
+      "family": "wled",
       "name": "Funky Plank",
       "reason": "2d",
+      "shown": "L-Funky Plank",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DPULSER",
+      "family": "wled",
       "name": "Pulser",
       "reason": "2d",
+      "shown": "L-Pulser",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DDRIFT",
+      "family": "wled",
       "name": "Drift",
       "reason": "2d",
+      "shown": "L-Drift",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DWAVERLY",
+      "family": "wled",
       "name": "Waverly",
       "reason": "2d",
+      "shown": "L-Waverly",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DSUNRADIATION",
+      "family": "wled",
       "name": "Sun Radiation",
       "reason": "2d",
+      "shown": "L-Sun Radiation",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DCOLOREDBURSTS",
+      "family": "wled",
       "name": "Colored Bursts",
       "reason": "2d",
+      "shown": "L-Colored Bursts",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DJULIA",
+      "family": "wled",
       "name": "Julia",
       "reason": "2d",
+      "shown": "L-Julia",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DGAMEOFLIFE",
+      "family": "wled",
       "name": "Game Of Life",
       "reason": "2d",
+      "shown": "L-Game Of Life",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DTARTAN",
+      "family": "wled",
       "name": "Tartan",
       "reason": "2d",
+      "shown": "L-Tartan",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DPOLARLIGHTS",
+      "family": "wled",
       "name": "Polar Lights",
       "reason": "2d",
+      "shown": "L-Polar Lights",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DSWIRL",
+      "family": "wled",
       "name": "Swirl",
       "reason": "2d",
+      "shown": "L-Swirl",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DLISSAJOUS",
+      "family": "wled",
       "name": "Lissajous",
       "reason": "2d",
+      "shown": "L-Lissajous",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DFRIZZLES",
+      "family": "wled",
       "name": "Frizzles",
       "reason": "2d",
+      "shown": "L-Frizzles",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DPLASMABALL",
+      "family": "wled",
       "name": "Plasma Ball",
       "reason": "2d",
+      "shown": "L-Plasma Ball",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DHIPHOTIC",
+      "family": "wled",
       "name": "Hiphotic",
       "reason": "2d",
+      "shown": "L-Hiphotic",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DSINDOTS",
+      "family": "wled",
       "name": "Sindots",
       "reason": "2d",
+      "shown": "L-Sindots",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DDNASPIRAL",
+      "family": "wled",
       "name": "DNA Spiral",
       "reason": "2d",
+      "shown": "L-DNA Spiral",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DBLACKHOLE",
+      "family": "wled",
       "name": "Black Hole",
       "reason": "2d",
+      "shown": "L-Black Hole",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DSOAP",
+      "family": "wled",
       "name": "Soap",
       "reason": "2d",
+      "shown": "L-Soap",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DOCTOPUS",
+      "family": "wled",
       "name": "Octopus",
       "reason": "2d",
+      "shown": "L-Octopus",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DWAVINGCELL",
+      "family": "wled",
       "name": "Waving Cell",
       "reason": "2d",
+      "shown": "L-Waving Cell",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_2DAKEMI",
+      "family": "wled",
       "name": "Akemi",
       "reason": "2d",
+      "shown": "L-Akemi",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PARTICLEVOLCANO",
+      "family": "wled",
       "name": "PS Volcano",
       "reason": "2d",
+      "shown": "L-PS Volcano",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PARTICLEFIRE",
+      "family": "wled",
       "name": "PS Fire",
       "reason": "2d",
+      "shown": "L-PS Fire",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PARTICLEFIREWORKS",
+      "family": "wled",
       "name": "PS Fireworks",
       "reason": "2d",
+      "shown": "L-PS Fireworks",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PARTICLEVORTEX",
+      "family": "wled",
       "name": "PS Vortex",
       "reason": "2d",
+      "shown": "L-PS Vortex",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PARTICLEPERLIN",
+      "family": "wled",
       "name": "PS Fuzzy Noise",
       "reason": "2d",
+      "shown": "L-PS Fuzzy Noise",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PARTICLEPIT",
+      "family": "wled",
       "name": "PS Ballpit",
       "reason": "2d",
+      "shown": "L-PS Ballpit",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PARTICLEBOX",
+      "family": "wled",
       "name": "PS Box",
       "reason": "2d",
+      "shown": "L-PS Box",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PARTICLEATTRACTOR",
+      "family": "wled",
       "name": "PS Attractor",
       "reason": "2d",
+      "shown": "L-PS Attractor",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PARTICLEIMPACT",
+      "family": "wled",
       "name": "PS Impact",
       "reason": "2d",
+      "shown": "L-PS Impact",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PARTICLEWATERFALL",
+      "family": "wled",
       "name": "PS Waterfall",
       "reason": "2d",
+      "shown": "L-PS Waterfall",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PARTICLESPRAY",
+      "family": "wled",
       "name": "PS Spray",
       "reason": "2d",
+      "shown": "L-PS Spray",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PARTICLESGEQ",
+      "family": "wled",
       "name": "PS GEQ 2D",
       "reason": "2d",
+      "shown": "L-PS GEQ 2D",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PARTICLECENTERGEQ",
+      "family": "wled",
       "name": "PS GEQ Nova",
       "reason": "2d",
+      "shown": "L-PS GEQ Nova",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PARTICLEGHOSTRIDER",
+      "family": "wled",
       "name": "PS Ghost Rider",
       "reason": "2d",
+      "shown": "L-PS Ghost Rider",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PARTICLEBLOBS",
+      "family": "wled",
       "name": "PS Blobs",
       "reason": "2d",
+      "shown": "L-PS Blobs",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PARTICLEGALAXY",
+      "family": "wled",
       "name": "PS Galaxy",
       "reason": "2d",
+      "shown": "L-PS Galaxy",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PSDRIP",
+      "family": "wled",
       "name": "PS DripDrop",
       "reason": null,
+      "shown": "L-PS DripDrop",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PSPINBALL",
+      "family": "wled",
       "name": "PS Pinball",
       "reason": null,
+      "shown": "L-PS Pinball",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PSDANCINGSHADOWS",
+      "family": "wled",
       "name": "PS Dancing Shadows",
       "reason": null,
+      "shown": "L-PS Dancing Shadows",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PSFIREWORKS1D",
+      "family": "wled",
       "name": "PS Fireworks 1D",
       "reason": null,
+      "shown": "L-PS Fireworks 1D",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PSSPARKLER",
+      "family": "wled",
       "name": "PS Sparkler",
       "reason": null,
+      "shown": "L-PS Sparkler",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PSHOURGLASS",
+      "family": "wled",
       "name": "PS Hourglass",
       "reason": null,
+      "shown": "L-PS Hourglass",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PS1DSPRAY",
+      "family": "wled",
       "name": "PS Spray 1D",
       "reason": null,
+      "shown": "L-PS Spray 1D",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PSBALANCE",
+      "family": "wled",
       "name": "PS 1D Balance",
       "reason": null,
+      "shown": "L-PS 1D Balance",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PSCHASE",
+      "family": "wled",
       "name": "PS Chase",
       "reason": null,
+      "shown": "L-PS Chase",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PSSTARBURST",
+      "family": "wled",
       "name": "PS Starburst",
       "reason": null,
+      "shown": "L-PS Starburst",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PS1DGEQ",
+      "family": "wled",
       "name": "PS GEQ 1D",
       "reason": "audio",
+      "shown": "L-PS GEQ 1D",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PSFIRE1D",
+      "family": "wled",
       "name": "PS Fire 1D",
       "reason": null,
+      "shown": "L-PS Fire 1D",
       "status": "implemented"
     },
     {
       "code": "FX_MODE_PS1DSONICSTREAM",
+      "family": "wled",
       "name": "PS Sonic Stream",
       "reason": "audio",
+      "shown": "L-PS Sonic Stream",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PS1DSONICBOOM",
+      "family": "wled",
       "name": "PS Sonic Boom",
       "reason": "audio",
+      "shown": "L-PS Sonic Boom",
       "status": "out_of_scope"
     },
     {
       "code": "FX_MODE_PS1DSPRINGY",
+      "family": "wled",
       "name": "PS Springy",
       "reason": "audio",
+      "shown": "L-PS Springy",
       "status": "out_of_scope"
     }
   ]

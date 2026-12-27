@@ -19,6 +19,8 @@ PALETTE, DELIVERY_MODE = "select.shelf_palette", "select.shelf_delivery_mode"
 SECONDS_PER_SPOT, DIRECTION = "number.shelf_seconds_per_spot", "select.shelf_direction"
 CONTROLS = (SPEED, INTENSITY, MASTER_SPEED, PALETTE, SECONDS_PER_SPOT, DIRECTION)
 SETTINGS = {FRAME_RATE, DELIVERY_MODE}  # which are not a part of the look
+# Only some native effects have these, and test_native_catalogue_on_a_strip.py is about that.
+SOMETIMES = {f"number.shelf_{name}" for name in ("softness", "depth", "width")}
 
 
 def values(hass: HomeAssistant) -> list[str]:
@@ -37,12 +39,13 @@ async def test_the_controls_belong_to_the_strip(hass: HomeAssistant) -> None:
     controls = {e.entity_id: e for e in entities if e.domain in ("number", "select")}
     strip = registry.async_get("light.shelf")
     assert strip is not None
-    assert set(controls) == {*CONTROLS, *SETTINGS}
+    assert set(controls) == {*CONTROLS, *SETTINGS, *SOMETIMES}
     assert {entity.device_id for entity in controls.values()} == {strip.device_id}
     assert {name for name, e in controls.items() if e.entity_category} == SETTINGS
     assert {controls[name].entity_category for name in SETTINGS} == {"config"}
     assert values(hass) == ["128", "128", "1.0", "Default", "4.0", "forward"]
     assert hass.states.get(FRAME_RATE).state == "10"
+    assert {hass.states.get(name).state for name in SOMETIMES} == {"unavailable"}
 
 
 @pytest.mark.parametrize(
@@ -77,7 +80,7 @@ async def test_the_palette_list_has_all_palettes(hass: HomeAssistant) -> None:
 async def test_a_control_changes_the_strip(hass: HomeAssistant, clock: FakeTime) -> None:
     light = FakeLight("a", clock)
     await add_strip(hass, light)
-    await call(hass, "light.turn_on", effect="Breathe")
+    await call(hass, "light.turn_on", effect="L-Breathe")
     await clock.passes(1)
 
     await control(hass, SPEED, 200)
@@ -88,7 +91,7 @@ async def test_a_control_changes_the_strip(hass: HomeAssistant, clock: FakeTime)
     await control(hass, DIRECTION, "backward")
 
     names = ("effect", "speed", "intensity", "master_speed", "palette")
-    assert [attribute(hass, name) for name in names] == ["Breathe", 200, 3, 2.5, "Lava"]
+    assert [attribute(hass, name) for name in names] == ["L-Breathe", 200, 3, 2.5, "Lava"]
     # These two wait for a native effect, and this one is of WLED.
     assert [attribute(hass, name) for name in ("seconds_per_spot", "direction")] == [
         0.7,
@@ -110,7 +113,7 @@ async def test_the_controls_follow_what_the_services_and_the_effect_set(
     # What WLED presets with this effect, from the manifest.
     presets = EFFECTS["FX_MODE_COLORCLOUDS"].meta.defaults_raw
     assert presets is not None
-    await call(hass, "light.turn_on", effect="Color Clouds")
+    await call(hass, "light.turn_on", effect="L-Color Clouds")
     assert f"sx={values(hass)[0]}" in presets
     assert f"ix={values(hass)[1]}" in presets
 
@@ -132,7 +135,7 @@ async def test_the_controls_come_back_after_a_restart_without_a_detour(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     strip = {"effect": "FX_MODE_BREATH", "speed": 1, "intensity": 2, "master_speed": 0.3}
-    motion = {"seconds_per_spot": 1.5, "direction": "edges_in"}
+    motion = {"seconds_per_spot": 1.5, "direction": "edges_in", "width": 7}
     saved = {"on": True, "brightness": 9, "strip": {**strip, **motion, "palette": 11}}
     mock_restore_cache_with_extra_data(hass, [(State("light.shelf", "on"), saved)])
     changes = async_capture_events(hass, "state_changed")
@@ -140,6 +143,7 @@ async def test_the_controls_come_back_after_a_restart_without_a_detour(
     await add_strip(hass, FakeLight("a", clock))
 
     assert values(hass) == ["1", "2", "0.3", "Rainbow", "1.5", "edges_in"]
+    assert attribute(hass, "width") == 7
     seen = {
         name: {e.data["new_state"].state for e in changes if e.data["entity_id"] == name}
         for name in CONTROLS
@@ -154,7 +158,7 @@ async def test_a_scene_brings_back_the_controls_that_are_in_it(
     await add_strip(hass, FakeLight("a", clock))
     assert await async_setup_component(hass, "scene", {})
     await hass.async_block_till_done()
-    await call(hass, "light.turn_on", effect="Breathe", brightness=77)
+    await call(hass, "light.turn_on", effect="L-Breathe", brightness=77)
     await call(hass, "fauxled.set_speed", speed=60, master_speed=0.7)
     await call(hass, "fauxled.set_palette", palette="Lava")
     await control(hass, SECONDS_PER_SPOT, 20)
@@ -162,7 +166,7 @@ async def test_a_scene_brings_back_the_controls_that_are_in_it(
     calm = {"scene_id": "calm", "snapshot_entities": ["light.shelf", *CONTROLS]}
     await hass.services.async_call("scene", "create", calm, blocking=True)
     before = [attribute(hass, "effect"), *values(hass)]
-    await call(hass, "light.turn_on", effect="Color Clouds", brightness=200)
+    await call(hass, "light.turn_on", effect="L-Color Clouds", brightness=200)
     await call(hass, "fauxled.set_speed", master_speed=3)
     await control(hass, SECONDS_PER_SPOT, 1)
     await control(hass, DIRECTION, "forward")

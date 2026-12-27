@@ -17,7 +17,7 @@ checks in [PARSE_NOTES.md](../tools/PARSE_NOTES.md).
 
 | Taken | Where it is |
 |---|---|
-| Effect names and `FX_MODE_*` codes | `effects.json` |
+| Effect names and `FX_MODE_*` codes. People see the names with [a prefix](adr/0020-the-legacy-prefix.md), which is ours. | `effects.json` |
 | Effect metadata strings, verbatim: control labels, colour labels, flags, defaults | `effects.json` |
 | Which palette "Default" stands for, where the defaults field names one (`pal=N`) | `default_palette` in `src/fauxled/effects/`, pinned by `tests/test_effect.py` |
 | Palette names | `palettes.json`, `tests/test_manifest.py` |
@@ -243,11 +243,15 @@ For the 11 particle systems, at the same commits:
 
 ## FauxLed's own effects
 
-The native effects, Spread, Runner and Handover, do not come from WLED: neither their names nor
-their controls, and not what they look like or how they work. For them, nothing of WLED was read. A
-test compares their names with those of WLED's 219 effects, and none is the same. They use WLED's
-palettes, which are listed [above](#what-was-taken). [ADR 0013](adr/0013-fades-next-to-frames.md)
-says why they exist.
+The thirteen native effects do not come from WLED: neither their controls nor what they look like or
+how they work. For them, nothing of WLED was read. They use WLED's palettes, which are listed
+[above](#what-was-taken). Two of them are named after the palettes that they show, Aurora and
+Aurora 2. WLED has an effect called Aurora as well, but the native ones are not modelled on it:
+[ADR 0019](adr/0019-aurora-as-fades.md) describes their sky, which is FauxLed's own. A test compares
+the names of all native effects with those of WLED's 219, and none is the same. In the list, WLED's
+begin with `L-`.
+[ADR 0013](adr/0013-fades-next-to-frames.md) says why they exist, and
+[ADR 0018](adr/0018-the-native-catalogue.md) has the list.
 
 ## Other sources
 

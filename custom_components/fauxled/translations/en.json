@@ -123,6 +123,15 @@
               "back_and_forth": "Back and forth"
             }
           },
+          "softness": {
+            "name": "Softness"
+          },
+          "depth": {
+            "name": "Depth"
+          },
+          "width": {
+            "name": "Width"
+          },
           "controls": {
             "name": "Controls of this effect"
           },
@@ -141,6 +150,9 @@
           },
           "palette_list": {
             "name": "Available palettes"
+          },
+          "unsuitable_effects": {
+            "name": "Effects that do not suit these lights"
           }
         }
       }
@@ -157,6 +169,15 @@
       },
       "seconds_per_spot": {
         "name": "Seconds per spot"
+      },
+      "softness": {
+        "name": "Softness"
+      },
+      "depth": {
+        "name": "Depth"
+      },
+      "width": {
+        "name": "Width"
       },
       "frame_rate": {
         "name": "Frame rate"
@@ -205,6 +226,15 @@
           },
           "spots_per_fade": {
             "name": "Spots per fade"
+          },
+          "palette_knots": {
+            "name": "Palette colors in use"
+          },
+          "commands_per_second": {
+            "name": "Commands per second, planned"
+          },
+          "commands_per_second_measured": {
+            "name": "Commands per second, measured"
           },
           "knots_skipped": {
             "name": "Knots skipped"
@@ -294,6 +324,18 @@
         "direction": {
           "name": "Direction",
           "description": "Where a native effect runs. The default is forward."
+        },
+        "softness": {
+          "name": "Softness",
+          "description": "For how much of the time between two crests of a native effect a light changes, in percent. The rest of the time, it keeps what it shows. The default is 100."
+        },
+        "depth": {
+          "name": "Depth",
+          "description": "How much of the light is missing between two crests of a native effect, in percent. The default is 80."
+        },
+        "width": {
+          "name": "Width",
+          "description": "How many lights a wave of a native effect covers, up to 100. The default is 0, which leaves that to the effect."
         }
       }
     },
@@ -320,11 +362,11 @@
     },
     "next_effect": {
       "name": "Next effect",
-      "description": "Shows the effect that follows in the effect list of the strip, or the next entry while a playlist plays. Some effects flash."
+      "description": "Shows the effect that follows in the effect list of the strip, or the next entry while a playlist plays. Effects that do not suit the strip are left out. Some effects flash."
     },
     "previous_effect": {
       "name": "Previous effect",
-      "description": "Shows the effect before in the effect list of the strip, or the entry before while a playlist plays. Some effects flash."
+      "description": "Shows the effect before in the effect list of the strip, or the entry before while a playlist plays. Effects that do not suit the strip are left out. Some effects flash."
     },
     "set_speed": {
       "name": "Set speed",
@@ -332,7 +374,7 @@
       "fields": {
         "speed": {
           "name": "Effect speed",
-          "description": "The speed slider of the effect, as in WLED. 128 is normal, and every 64 steps up double the speed. In Sunrise and Slow Transition it is a number of minutes. Choosing an effect can reset it."
+          "description": "The speed slider of the effect, as in WLED. 128 is normal, and every 64 steps up double the speed. In L-Sunrise and L-Slow Transition it is a number of minutes. Choosing an effect can reset it."
         },
         "master_speed": {
           "name": "Master speed",
@@ -452,6 +494,9 @@
     }
   },
   "exceptions": {
+    "no_adjustable_white": {
+      "message": "{effect} needs an adjustable white, which these lights do not have: {lights}."
+    },
     "nothing_given": {
       "message": "Give at least one of these: {fields}."
     },
@@ -460,6 +505,12 @@
     },
     "test_stopped": {
       "message": "The self-test was stopped before it was finished."
+    },
+    "too_few_lights": {
+      "message": "{effect} needs at least {least} lights, and this strip has {count}."
+    },
+    "too_many_lights": {
+      "message": "{effect} is for at most {most} lights, and this strip has {count}."
     },
     "unknown_effect": {
       "message": "FauxLed has no effect called {effect}."

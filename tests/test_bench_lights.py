@@ -35,6 +35,7 @@ from bench_lights import (
     updated,
     version_of,
 )
+from old_names import NAMES
 
 import fauxled
 from fauxled.effects import EFFECTS
@@ -202,9 +203,22 @@ def test_the_framerate_is_what_the_bulbs_answered_or_home_assistant_accepted_in_
     assert re.fullmatch(r"\d{4}-\d\d-\d\d", cells["Date"])
 
 
+def test_every_effect_can_be_asked_for_by_its_old_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    old, new = [name for _, name, _ in NAMES], [name for _, _, name in NAMES]
+    hass = HomeAssistant("http://nowhere", "")
+    attributes = {"effect_list": new, "unsuitable_effects": []}
+    monkeypatch.setattr(hass, "states", lambda: {"light.shelf": {"attributes": attributes}})
+    strip = bench_lights.Strip("light.shelf", ["light.a"], "number.rate", "select.mode")
+
+    for wanted in (old, new, [name.lower() for name in old], None):
+        assert bench_lights._effects(hass, strip, wanted) == new
+    with pytest.raises(BenchError, match=r"there is no effect Disco, L-Solid$"):
+        bench_lights._effects(hass, strip, ["Disco", "Rainbow", "L-Solid"])
+
+
 @pytest.mark.parametrize("length", [1, 2, 5, 8, 20])
 def test_the_effect_gives_no_bulb_a_rest(length: int) -> None:
-    (code,) = [code for code, spec in EFFECTS.items() if spec.meta.name == EFFECT]
+    (code,) = [code for code, spec in EFFECTS.items() if spec.name == EFFECT]
     strip = Strip([str(i) for i in range(length)])
     strip.select(code)
 

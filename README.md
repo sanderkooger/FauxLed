@@ -20,8 +20,8 @@ somewhere. For a ceiling full of bulbs, that is a second lighting installation.
 ## The answer
 
 FauxLed treats every bulb as one pixel. Pick the lights in Home Assistant, put them in the order
-in which they hang, and **135 of WLED's 165 1-D effects and all 73 palettes** run across them,
-under the names, with the defaults and with the controls WLED uses.
+in which they hang, and **135 of WLED's 165 1-D effects and all 73 palettes** run across them, with
+the names, the defaults and the controls that WLED has for them.
 
 No extra hardware, no second controller, no cloud: it is a custom integration that runs in your own
 Home Assistant, and the strip is a normal light there — one entity to switch, dim, colour, warm or
@@ -34,12 +34,15 @@ whiten, that works in scenes, scripts, automations and voice, like any other lig
 - **Colours and white that suit the fixtures.** Brightness and colour always; colour temperature
   too where the bulbs have a white channel, as IKEA's colour bulbs do. **Solid** is the first
   effect in the list, as plain light should be.
-- **135 of WLED's 165 strip effects and all 73 palettes**, with WLED's defaults; 11 particle
-  systems among them. Every control of an effect can be changed: speed, intensity, palette, three
-  colours, custom sliders and checkboxes. Playlists play effects one after another.
-- **Effects of its own for bulbs that answer slowly.** Runner, Handover and Spread tell a bulb where
-  to fade and how long to take, once every few seconds instead of ten times in one. So far, they
-  have only been tried on simulated lights. [Native effects](docs/guide.md#native-effects)
+- **135 of WLED's 165 strip effects and all 73 palettes**, with WLED's names, controls and
+  defaults, computed exactly; 11 particle systems among them. Every control of an effect can be
+  changed: speed, intensity, palette, three colours, custom sliders and checkboxes. Playlists play
+  effects one after another. These effects are made of frames, so a bulb that answers slowly cannot
+  show them exactly. In the list, their names begin with `L-`, as in **L-Rainbow**.
+- **Thirteen effects of its own for bulbs that answer slowly**, from a runner and a curtain to
+  embers, a sunrise and northern lights. They tell a bulb where to fade and how long to take, once
+  every few seconds instead of ten times in one. So far, they have only been tried on simulated
+  lights. [Native effects](docs/guide.md#native-effects)
 - **A self-test** that plays every effect and reports how many commands each light answered — so
   you know whether your bulbs keep up.
 - **It tells the truth.** Where a light is slow, the strip slows with it; numbers mean what they
@@ -70,7 +73,10 @@ of the working tree, `uv run --no-dev python tools/build_bundle.py` writes the z
 
 1. **Settings → Devices & services → Add integration**, and choose FauxLed.
 2. Name the strip, pick its lights, and drag them into the order in which they hang.
-3. Switch on the new light and choose an effect.
+3. Switch on the new light and choose an effect. The list has two families, after **Solid**, which
+   is plain light: first FauxLed's own, such as **Runner**, for bulbs that answer slowly, and then
+   WLED's, such as **L-Rainbow**, for fast ones.
+   [More about them](docs/guide.md#the-two-families-of-effects)
 
 A strip called Shelf is `light.shelf`. It works in scenes, scripts and automations like any other
 light; the strip's own page has its sliders, and [the guide](docs/guide.md) has the services, an
@@ -83,9 +89,9 @@ The core also draws pictures. You need [uv](https://docs.astral.sh/uv/).
 ```sh
 git clone https://github.com/sanderkooger/FauxLed && cd FauxLed
 uv sync --no-dev --extra cli
-uv run --no-dev fauxled list                                               # effects and palettes
-uv run --no-dev fauxled preview --effect "Rainbow Runner" --out runner.gif  # an animation
-uv run --no-dev fauxled preview --effect "Color Clouds" --seconds 30 --out clouds.png
+uv run --no-dev fauxled list                                                  # effects and palettes
+uv run --no-dev fauxled preview --effect "L-Rainbow Runner" --out runner.gif  # an animation
+uv run --no-dev fauxled preview --effect "L-Color Clouds" --seconds 30 --out clouds.png
 ```
 
 A `.gif` plays in real time; a `.png` shows the whole run at once, as above.
@@ -131,6 +137,10 @@ The decisions behind it, each with its reasons and measurements:
 - [ADR 0014](docs/adr/0014-knots-and-seconds-per-spot.md): what they are made of, and their pace
 - [ADR 0015](docs/adr/0015-when-a-light-gets-its-next-fade.md): when a light gets its next fade
 - [ADR 0016](docs/adr/0016-which-way-a-colour-takes.md): which way a colour takes in between
+- [ADR 0017](docs/adr/0017-the-palette-compiler.md): how a palette becomes a few knots
+- [ADR 0018](docs/adr/0018-the-native-catalogue.md): all native effects, and what they cost
+- [ADR 0019](docs/adr/0019-aurora-as-fades.md): northern lights, made of fades
+- [ADR 0020](docs/adr/0020-the-legacy-prefix.md): the prefix `L-`, and old names that stay valid
 
 ## Contributing
 

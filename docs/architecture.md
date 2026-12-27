@@ -1,6 +1,6 @@
 # Architecture
 
-How FauxLed is built. The reasons and the measurements are in sixteen decision records:
+How FauxLed is built. The reasons and the measurements are in twenty decision records:
 [ADR 0001](adr/0001-engine-design-and-language.md) about the engine,
 [ADR 0002](adr/0002-shipping-the-core.md) about packaging,
 [ADR 0003](adr/0003-driving-real-lights.md) about driving lights,
@@ -16,7 +16,12 @@ How FauxLed is built. The reasons and the measurements are in sixteen decision r
 [ADR 0013](adr/0013-fades-next-to-frames.md) about native effects, which are fades and not frames,
 [ADR 0014](adr/0014-knots-and-seconds-per-spot.md) about what these are made of, and their pace,
 [ADR 0015](adr/0015-when-a-light-gets-its-next-fade.md) about when a light gets its next fade,
-and [ADR 0016](adr/0016-which-way-a-colour-takes.md) about which way a colour takes in between.
+[ADR 0016](adr/0016-which-way-a-colour-takes.md) about which way a colour takes in between,
+[ADR 0017](adr/0017-the-palette-compiler.md) about how a palette becomes a few knots,
+[ADR 0018](adr/0018-the-native-catalogue.md) about all native effects, and what they cost,
+[ADR 0019](adr/0019-aurora-as-fades.md) about northern lights that are made of fades,
+and [ADR 0020](adr/0020-the-legacy-prefix.md) about the names of effects, and old ones that stay
+valid.
 Codes such as R2 refer to [requirements.md](requirements.md), the specification.
 
 ## Two packages, one direction
@@ -45,7 +50,8 @@ the core inside the integration. In a checkout, the integration uses the install
 | Particles: motion, collisions, tails and light | `particles.py` | built |
 | Effects, one file each | `effects/` | 135 of WLED's 165 |
 | Native effects: what one consists of, their pace, and what lights and networks can take | `native.py` | built |
-| The native effects, one file each | `natives/` | 3 |
+| Which colours of a palette there is time for | `compiler.py` | built |
+| The native effects, one file each | `natives/` | 13 |
 | Which light needs which fade, and when | `planner.py` | built |
 | All effects in one list, in the order in which people see them (H2) | `catalogue.py` | built |
 | Playlists: which look is on at which moment (H3) | `playlist.py` | built |
@@ -159,11 +165,13 @@ worker thread                  └─► Strip.let_pass ─► Strip.plan ─►
 1. **Time.** `Strip.let_pass(elapsed_ms)` moves the path on, and a playlist with it. Places and
    times are counted in spots, so another pace changes how long a spot takes, and nothing else.
 2. **Limits.** `shortest_fade()` says from the last answers of all lights how long a fade has to be.
-   If the knots are too close together for that, they move apart.
+   If the knots are too close together for that, they move apart, or a palette loses those that one
+   would miss the least ([ADR 0017](adr/0017-the-palette-compiler.md)).
 3. **Edge.** The planner asks the effect on which edge a light is. That is a pure function of the
    light, the phase and a `Course`, which holds all that stays the same until something is changed.
 4. **Aim.** The light is sent to the first knot that is at least one busy time ahead, and arrives
-   there together with the path ([ADR 0015](adr/0015-when-a-light-gets-its-next-fade.md)).
+   there together with the path ([ADR 0015](adr/0015-when-a-light-gets-its-next-fade.md)). A light
+   that is slower than its next fade sets out earlier, if it rests.
 5. **Sleep.** The plan also says after how many seconds the next light needs something. The loop
    sleeps until then, or until a light has answered or something was changed.
 
@@ -174,6 +182,11 @@ worker thread                  └─► Strip.let_pass ─► Strip.plan ─►
 - **Previews.** `Strip.advance()` works for native effects too. It shows what lights would do that
   are always in time and go straight from one colour to the next
   ([ADR 0016](adr/0016-which-way-a-colour-takes.md)).
+- **Whites.** An edge goes from one colour to another, or from one temperature of white to another.
+  Tide is made of the latter, so the strip knows which whites all of its lights have.
+- **Not every effect suits every strip.** `Strip.select`, `Strip.play` and `Strip.restore` raise an
+  `UnfitError` for one that does not, and change nothing. The integration turns that into a message
+  ([ADR 0018](adr/0018-the-native-catalogue.md#what-does-not-suit-a-strip)).
 
 ## Effects and the manifest
 
@@ -182,14 +195,21 @@ if it has particles. Its name, controls and defaults come from `effects.json` an
 in code (D6). [AGENTS.md](../AGENTS.md) has the steps for adding an effect.
 
 `parity.json` says for each of WLED's 219 effects whether it is implemented, planned, partial or out
-of scope, and why (P6). A tool derives it from `effects.json` and the registry, and the tests fail
-if it is out of date or if an effect that counts as implemented does not draw its golden frames.
-[parity.md](parity.md) shows the list to people, and `fauxled list` its numbers.
+of scope, and why (P6). It has the native effects as well, and says of every effect which family it
+belongs to and what people see it called. A tool derives it from `effects.json` and the registries,
+and the tests fail if it is out of date or if an effect that counts as implemented does not draw its
+golden frames. [parity.md](parity.md) shows the list to people, and `fauxled list` its numbers.
 
 A native effect is one file too, with a code that begins with `FAUXLED_`. There is no manifest for
-it, so it declares by itself which controls it has and how much of its path is in motion. Instead of
-frames, its golden trace is stored: who is told what, and when. `CATALOGUE` has both families, with
-Solid first, then the native effects, and then the others by name.
+it, so it declares by itself which controls it has, how many fades a light makes in a wave, how it
+uses its palette, and which strips it suits. Instead of frames, its golden trace is stored: who is
+told what, and when.
+
+`CATALOGUE` has both families: Solid first, then the native effects, and then WLED's. An effect has
+a code for whatever is saved, and a name for people. For one of WLED's, that is WLED's name after
+the prefix `L-`. `named()` finds an effect by the name that somebody wrote, and `find()` by what was
+saved. Both also know WLED's names without the prefix, which people saw here before
+([ADR 0020](adr/0020-the-legacy-prefix.md)). Behind these two functions there are only codes.
 
 ## Open questions
 
@@ -208,6 +228,7 @@ Solid first, then the native effects, and then the others by name.
 | Lowest and highest level, colour correction of a light (C5) | **Open.** Brightness and transitions can be calibrated. |
 | Playlists and the previous effect (H3) | **Settled** in Phase 4. The core plays lists of looks; what they leave out is in [ADR 0007](adr/0007-playlists.md). |
 | What does a bulb do in the middle of a fade, and which way does its colour take? | **Open.** Nobody has filmed one yet. Whether fades should overlap depends on it, [ADR 0015](adr/0015-when-a-light-gets-its-next-fade.md#the-overlap), and so does what a wide step between two colours looks like, [ADR 0016](adr/0016-which-way-a-colour-takes.md#left-open). |
-| How many commands a second does a mesh network carry? | **Open.** Five bulbs have carried 7.5 together. Native effects send five at most, [ADR 0014](adr/0014-knots-and-seconds-per-spot.md#left-open). |
+| How many commands a second does a mesh network carry? | **Open.** Five bulbs have carried 7.5 together. Native effects send five at most, [ADR 0014](adr/0014-knots-and-seconds-per-spot.md#left-open). With more, Weather and the auroras would be quicker on long strips, [ADR 0018](adr/0018-the-native-catalogue.md#left-open). |
+| Two auroras, one of WLED's and a native one | **Settled.** The native ones have " (native)" behind their names for good. WLED's is shown as L-Aurora, and "Aurora" still leads to it, [ADR 0020](adr/0020-the-legacy-prefix.md#the-names-of-native-effects). |
 | Should Rainbow Runner use `cover`, like the later effects? Over a dark first colour, its block gets darker between two bulbs. | **Open.** It would change how a built effect looks. |
 | Where do effects with a memory keep it? | **Settled** in Phase 3. The strip keeps it for them: one frame of the past for Slow Transition and Percent, [ADR 0004](adr/0004-what-an-effect-knows-of-the-past.md), and the particles of the 11 particle systems, [ADR 0005](adr/0005-particles-and-their-memory.md). All others do without, even Fire 2012. |

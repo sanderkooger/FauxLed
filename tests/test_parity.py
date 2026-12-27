@@ -1,4 +1,4 @@
-"""The parity manifest says how far FauxLed is with each of WLED's effects, and it is true."""
+"""The parity manifest says how far FauxLed is with each effect, and what it is called."""
 
 import json
 from collections import Counter
@@ -7,19 +7,66 @@ from pathlib import Path
 
 import build_parity
 import pytest
+from old_names import NAMES
 from test_golden import frames, golden
 
+from fauxled.catalogue import ALIASES, CATALOGUE
+from fauxled.effect import shown
 from fauxled.effects import EFFECTS
 from fauxled.manifest import Effect, load_effects, load_parity
+from fauxled.natives import NATIVES
 
-PARITY = {entry.code: (entry.status, entry.reason) for entry in load_parity()}
+ENTRIES = load_parity()
+# FauxLed's own effects have nothing to be on a par with.
+PARITY = {entry.code: (entry.status, entry.reason) for entry in ENTRIES if entry.family != "native"}
 
 
-def test_every_effect_has_an_entry_in_wleds_order() -> None:
-    entries = [(entry.code, entry.name) for entry in load_parity()]
+# --- the families and their names -----------------------------------------------------------------
 
-    assert len(entries) == 219
-    assert entries == [(effect.code, effect.name) for effect in load_effects()]
+
+def test_solid_comes_first_then_the_native_effects_and_then_wleds() -> None:
+    families = [entry.family for entry in ENTRIES]
+
+    assert families == ["solid", *["native"] * len(NATIVES), *["wled"] * 218]
+
+
+def test_every_effect_has_an_entry_with_its_own_name() -> None:
+    native = [(entry.code, entry.name) for entry in ENTRIES if entry.family == "native"]
+    others = [(entry.code, entry.name) for entry in ENTRIES if entry.family != "native"]
+
+    assert native == [(spec.code, spec.name) for spec in NATIVES.values()]
+    assert len(others) == 219
+    assert others == [(effect.code, effect.name) for effect in load_effects()]  # in WLED's order
+
+
+def test_every_effect_has_the_name_that_people_see() -> None:
+    names = {entry.code: entry.shown for entry in ENTRIES}
+
+    assert {code: names[code] for code in CATALOGUE} == {
+        code: spec.name for code, spec in CATALOGUE.items()
+    }
+    assert {code: names[code] for code, _, _ in NAMES} == {code: new for code, _, new in NAMES}
+    # Also those that nobody sees yet.
+    assert names["FX_MODE_IMAGE"] == "L-Image"
+    assert all(names[effect.code] == shown(effect) for effect in load_effects())
+
+
+def test_no_two_effects_share_a_name_or_an_alias() -> None:
+    names = [entry.shown.casefold() for entry in ENTRIES]
+    plain = {entry.name.casefold() for entry in ENTRIES if entry.family == "wled"}
+
+    assert len(names) == len(set(names)) == 219 + len(NATIVES)
+    assert not plain & set(names)
+    assert {alias.casefold() for alias in ALIASES} <= plain
+
+
+def test_every_native_effect_is_there() -> None:
+    native = [(entry.status, entry.reason) for entry in ENTRIES if entry.family == "native"]
+
+    assert {*native} == {("implemented", None)}
+
+
+# --- how far FauxLed is with WLED's ---------------------------------------------------------------
 
 
 def test_implemented_is_what_is_registered_and_draws_its_golden_frames() -> None:
@@ -97,7 +144,7 @@ def test_the_status_goes_with_the_reason() -> None:
     ],
 )
 def test_an_effect_that_was_looked_up_by_hand(name: str, status: str, reason: str | None) -> None:
-    (entry,) = (entry for entry in load_parity() if entry.name == name)
+    (entry,) = (entry for entry in ENTRIES if entry.name == name)
 
     assert (entry.status, entry.reason) == (status, reason)
 
@@ -131,12 +178,23 @@ def test_the_tool_writes_both(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
 
     raw = manifest.read_text(encoding="utf-8")
     assert raw == json.dumps(json.loads(raw), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-    assert [entry["code"] for entry in json.loads(raw)["effects"]] == [*PARITY]
-    before, start, table, end, after = document.read_text(encoding="utf-8").split("\n\n")
+    assert [entry["code"] for entry in json.loads(raw)["effects"]] == [
+        entry.code for entry in ENTRIES
+    ]
+    before, start, families, table, end, after = document.read_text(encoding="utf-8").split("\n\n")
     assert (before, after) == ("Before", "After\n")
     assert (start, end) == (build_parity.START, build_parity.END)
+    # In the order of the list in Home Assistant.
+    rows = [[cell.strip() for cell in line.split("|")[1:-1]] for line in families.splitlines()[2:]]
+    assert [(row[0], row[1]) for row in rows] == [
+        ("`solid`", "1"),
+        ("`native`", str(len(NATIVES))),
+        ("`wled`", str(len(EFFECTS) - 1)),
+    ]
+    assert rows[1][2] == ", ".join(spec.name for spec in NATIVES.values())
     for name in ("Solid", "Image", "PS Fire 1D", "Matrix", "Flow Stripe"):
-        assert name in table
+        assert name in table  # by WLED's name
+    assert "L-" not in table
 
 
 def test_a_document_without_its_markers_is_refused() -> None:

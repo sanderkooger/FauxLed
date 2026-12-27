@@ -4,9 +4,9 @@
     uv run python tools/bench_lights.py --ssh root@homeassistant.local
 
 It installs FauxLed as it is in the working tree in your Home Assistant, and RESTARTS that. Then it
-plays every effect on your strip, measures the frame rate while the strip shows Rainbow, and writes
-the result into Benchmarks.md, which says what the numbers mean. Afterwards the lights are as they
-were. docs/guide.md has the details.
+plays every effect on your strip, measures the frame rate while the strip shows L-Rainbow, and
+writes the result into Benchmarks.md, which says what the numbers mean. Afterwards the lights are as
+they were. docs/guide.md has the details.
 """
 
 import argparse
@@ -39,6 +39,7 @@ from zipfile import ZipFile
 import build_bundle
 
 import fauxled
+from fauxled.catalogue import NAMES, find, named
 
 DOCUMENT = Path(__file__).parents[1] / "Benchmarks.md"
 START = "<!-- tools/bench_lights.py writes the table from here -->"
@@ -52,7 +53,7 @@ COLUMNS = (
 
 # The benchmark is the same for everybody, or the rows could not be compared. Rainbow gives every
 # bulb another colour in every frame, so none of them ever has a rest.
-EFFECT = "Rainbow"
+EFFECT = find("FX_MODE_RAINBOW_CYCLE").name
 SECONDS = 60
 
 # How long to wait, in seconds.
@@ -636,13 +637,15 @@ def _place(options: argparse.Namespace) -> Place:
 
 def _effects(hass: HomeAssistant, strip: Strip, wanted: Sequence[str] | None) -> list[str]:
     """Return the names of the effects to test, written the way the strip does."""
-    names: list[str] = hass.states()[strip.light]["attributes"]["effect_list"]
+    attributes = hass.states()[strip.light]["attributes"]
+    unsuitable: list[str] = attributes.get("unsuitable_effects", [])
     if wanted is None:
-        return names
-    known = {name.casefold(): name for name in names}
-    if missing := [name for name in wanted if name.casefold() not in known]:
+        if unsuitable:
+            print(f"Without {', '.join(unsuitable)}, which {strip.light} does not have lights for.")
+        return [name for name in attributes["effect_list"] if name not in unsuitable]
+    if missing := [name for name in wanted if name.casefold() not in NAMES]:
         raise BenchError(f"there is no effect {', '.join(missing)}")
-    return [known[name.casefold()] for name in wanted]
+    return [named(name).name for name in wanted]
 
 
 if __name__ == "__main__":

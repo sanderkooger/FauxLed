@@ -28,7 +28,7 @@ from fauxled.effect import Memory, Settings, controls, defaults, recall, render,
 from fauxled.effects import EFFECTS
 from fauxled.engine import Strip
 from fauxled.manifest import load_palettes
-from fauxled.native import DIRECTIONS, Course, Motion, NativeSpec, shortest_fade
+from fauxled.native import DIRECTIONS, Course, Motion, NativeSpec, seen, shortest_fade
 from fauxled.natives import NATIVES
 from fauxled.particles import STEP_MS, Particle
 
@@ -411,16 +411,25 @@ def test_as_many_lights_as_possible_do_not_flash_too_often_at_other_lengths(
 @pytest.mark.parametrize("spec", NATIVES.values(), ids=lambda spec: spec.name)
 def test_no_setting_makes_a_native_effect_flash_too_often(spec: NativeSpec) -> None:
     # As fast as it goes, on lights that answer at once.
-    looks = [("forward", 5, palette) for palette in PALETTES.values()]
-    looks += product(DIRECTIONS, [1, 2, 12], [PALETTES["* Color 1"], PALETTES["Rainbow Bands"]])
+    white, bands = PALETTES["* Color 1"], PALETTES["Rainbow Bands"]
+    looks = [(Motion(0.1), 5, palette) for palette in PALETTES.values()]
+    lengths = (length for length in (1, 2, 8, 12) if spec.least <= length <= spec.most)
+    looks += [
+        (Motion(0.1, direction), length, palette)
+        for direction, length, palette in product(DIRECTIONS, lengths, (white, bands))
+    ]
+    # And as harsh as it gets.
+    looks += [
+        (Motion(0.1, softness=softness, depth=100, width=width), 8, palette)
+        for softness, width, palette in product((0, 50, 100), (0, 1, 3), (white, bands))
+    ]
 
-    for direction, length, palette in looks:
-        look = Settings(palette=palette, color1=WHITE)
-        motion, shortest = Motion(0.1, direction), shortest_fade([0.01] * 10)
+    for motion, length, palette in looks:
+        look, shortest = Settings(palette=palette, color1=WHITE), shortest_fade([0.01] * 10)
         on = Course(spec, look, motion, length=length, speed=5, shortest=shortest)
         phases = [tick * 0.05 / on.seconds_per_spot for tick in range(100)]
         frames = [
-            tuple(spec.edge(on, lamp, phase).at(phase) for lamp in range(length))
+            tuple(seen(on.edge(lamp, phase).at(phase)) for lamp in range(length))
             for phase in phases
         ]
         assert most_flashes(frames) <= 2

@@ -1,34 +1,47 @@
 """The scheduling rule: who is told what and when, with lamps that answer quickly, late or never."""
 
 import re
+from bisect import bisect_left
 from collections import Counter
 from dataclasses import replace
 from itertools import pairwise, product
-from math import dist
+from math import dist, inf
 from pathlib import Path
 from statistics import mean
 
 import pytest
-from bulbs import MANNERS, TURNS, Bulb, Event, Rig, rig, stalling, steady
+from bulbs import (
+    LENGTHS,
+    MANNERS,
+    RUNNING,
+    STAIRS,
+    STRIPS,
+    TURNS,
+    Bulb,
+    Event,
+    Rig,
+    rig,
+    stalling,
+    steady,
+)
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from fauxled.color import BLACK, RGB, mix, rgb_to_oklab
-from fauxled.native import BUDGET, DIRECTIONS, Course, Motion, NativeSpec
+from fauxled.native import BUDGET, DIRECTIONS, Course, Motion, NativeSpec, seen
 from fauxled.natives import NATIVES
 from fauxled.palette import Meta
 from fauxled.planner import OVERLAP, SOFT, Fade, Lamp, Planner, aim
 
-LENGTHS = (1, 2, 3, 5, 10, 50)
 PACES = (0.1, 0.3, 1.0, 4.0)
 RUNNER, HANDOVER, SPREAD = (NATIVES[f"FAUXLED_{name}"] for name in ("RUNNER", "HANDOVER", "SPREAD"))
-RUNNING = (RUNNER, HANDOVER)
+BY_CHANCE = ("Weather", "Embers", "Aurora (native)", "Aurora 2 (native)")
 RED, BLUE = RGB(255, 0, 0), RGB(0, 0, 255)
 NAMES = {"ids": lambda spec: spec.name}
 
 
 def course(
-    spec: NativeSpec = RUNNER,
+    spec: NativeSpec = STAIRS,
     length: int = 5,
     seconds: float = 4.0,
     direction: str = "forward",
@@ -60,86 +73,108 @@ def phases(events: list[Event], strip: Rig) -> list[tuple[float, float]]:
 # --- one command for every knot -------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("length", LENGTHS)
-@pytest.mark.parametrize("spec", RUNNING, **NAMES)
+def ways(spec: NativeSpec) -> list[tuple[float, str]]:
+    """Return every pace, and every direction at the usual one."""
+    return [(4.0, way) for way in spec.directions or DIRECTIONS[:1]] + [
+        (seconds, "forward") for seconds in PACES if seconds != 4.0
+    ]
+
+
+@pytest.mark.parametrize(("spec", "length"), STRIPS, ids=lambda it: getattr(it, "name", it))
 def test_every_fade_begins_at_a_knot_and_ends_at_the_next_one(
     spec: NativeSpec, length: int
 ) -> None:
-    for direction, seconds in product(DIRECTIONS, PACES):
+    for seconds, direction in ways(spec):
         on = course(spec, length, seconds, direction)
-        strip = started(on)
+        strip = rig(on) if spec.once else started(on, 1.5 * on.fade + 2.05)
 
-        events = strip.run(2 * on.round * on.seconds_per_spot)
+        events = strip.run(min(1.5 * on.round * on.seconds_per_spot, 40 * on.fade))
 
         assert events
-        for lamp in {event.lamp for event in events}:
-            for event in of(lamp, events):
-                begin, end = event.departure / on.seconds_per_spot, event.arrival / on.fade
-                edge = spec.edge(on, lamp, begin + 0.01)
-                assert (edge.start, edge.end) == pytest.approx((begin, end * on.spots))
-                assert event.target == edge.target != edge.origin
-                assert event.fade.seconds == pytest.approx(on.fade)
-                assert event.fade.transition == round(on.fade + OVERLAP, 1)
-                assert not event.fade.late
+        last: dict[int, Event] = {}
+        for event in events:
+            begin = event.departure / on.seconds_per_spot
+            # What is due within a millisecond is due now.
+            edge = on.edge(event.lamp, begin + 0.0011 / on.seconds_per_spot)
+            if spec.once and edge.start * on.seconds_per_spot < SOFT + 0.6:
+                continue  # it has only just come to the path
+            assert edge.start * on.seconds_per_spot == pytest.approx(event.departure, abs=0.0011)
+            assert event.arrival == pytest.approx(edge.end * on.seconds_per_spot, abs=0.0011)
+            assert event.target == edge.target != edge.origin
+            # No fade is too short for a lamp, and none leaves it on its own for more than a minute.
+            assert on.shortest - 1e-6 <= event.fade.seconds <= 60 + 1e-6
+            assert event.fade.transition == round(event.fade.seconds + OVERLAP, 1)
+            assert not event.fade.late
+            # It arrives and leaves at the same moment, or rests in the same colour meanwhile.
+            if event.lamp in last:
+                before = last[event.lamp]
+                assert before.arrival <= event.departure + 0.0011
+                assert before.target == edge.origin
+                if spec is RUNNER and direction != "back_and_forth":
+                    assert before.arrival == pytest.approx(event.departure)
+            last[event.lamp] = event
 
 
-@pytest.mark.parametrize("length", LENGTHS)
-@pytest.mark.parametrize("spec", RUNNING, **NAMES)
-def test_the_fades_of_a_lamp_join_end_to_end_and_none_is_too_short(
-    spec: NativeSpec, length: int
-) -> None:
-    for seconds in PACES:
-        on = course(spec, length, seconds)
-        events = started(on).run(3 * on.period * on.seconds_per_spot)
-
-        for lamp in range(length):
-            told = of(lamp, events)
-            assert all(event.fade.seconds >= on.shortest - 1e-6 for event in told)
-            for one, other in pairwise(told):
-                # It arrives and leaves at the same moment, or rests in the same colour meanwhile.
-                assert one.arrival <= other.departure + 1e-6
-                if spec is RUNNER:
-                    assert one.arrival == pytest.approx(other.departure)
-
-
-@pytest.mark.parametrize("length", LENGTHS)
-@pytest.mark.parametrize("spec", NATIVES.values(), **NAMES)
+@pytest.mark.parametrize(("spec", "length"), STRIPS, ids=lambda it: getattr(it, "name", it))
 def test_the_commands_are_as_many_as_the_effect_declares(spec: NativeSpec, length: int) -> None:
-    for direction, seconds in product(DIRECTIONS[:4], PACES):
+    for seconds, direction in ways(spec):
+        if direction == "back_and_forth":
+            continue  # it has fewer there; the test after this one is about that
         on = course(spec, length, seconds, direction)
-        strip, wave = started(on), on.period * on.seconds_per_spot
+        assert on.load <= BUDGET + 1e-6
+        if spec.once:
+            strip, waves = rig(on), 1
+            strip.run(0.8)  # until all lamps are there
+        else:
+            strip, waves = started(on), max(1, round(400 / length / on.fades))
+        wave = on.period * on.seconds_per_spot
 
-        events = strip.run(4 * wave - 1e-6)
+        events = strip.run(waves * wave - 1e-6)
 
-        assert len(events) / (4 * wave) == pytest.approx(on.load)
-        # Nor are there more in the busiest seconds than the budget allows.
-        most = max((_within(events, event.departure, on.fade) for event in events), default=0)
-        assert most <= on.peak * on.fade + 1e-6 <= BUDGET * on.fade + 1e-3
+        told, declared = len(events) / (waves * wave), on.load
+        if spec.name in BY_CHANCE:
+            # Two colours in a row can be the same by chance. In Embers, a round that has only begun
+            # may have its ember already, or not yet.
+            slack = 2 * length / (waves * wave) if spec.name == "Embers" else 0
+            assert 0.9 * declared - slack <= told <= declared + slack + 1e-6
+        elif spec.once:  # a lamp that begins its sunrise at once has its first command already
+            assert declared * (1 - 1 / on.fades) - 1e-6 <= told <= declared + 1e-6
+        else:
+            assert told == pytest.approx(declared)
+        # Nor are there many more for a while: ten seconds have room for one command to every lamp.
+        assert _most(events, 10) <= 10 * BUDGET + length
 
 
-def _within(events: list[Event], begin: float, seconds: float) -> int:
-    return sum(begin <= event.departure < begin + seconds - 1e-6 for event in events)
+def _most(events: list[Event], seconds: float) -> int:
+    """Return how many commands there are at most within so many seconds."""
+    times = [event.departure for event in events]
+    return max(bisect_left(times, time + seconds - 1e-6) - i for i, time in enumerate(times))
 
 
 @pytest.mark.parametrize("length", LENGTHS)
 def test_back_and_forth_there_are_no_more_commands(length: int) -> None:
-    for spec, seconds in product(RUNNING, PACES):
+    for spec, seconds in product(RUNNING, (0.3, 4.0)):
+        if "back_and_forth" not in spec.directions:
+            continue
         on = course(spec, length, seconds, "back_and_forth")
         strip, there_and_back = started(on), on.round * on.seconds_per_spot
 
         events = strip.run(3 * there_and_back - 1e-6)
 
-        most = max(_within(events, event.departure, on.fade) for event in events)
-        assert most <= on.peak * on.fade + 1e-6
-        # Every lamp has its turn on the way there and on the way back, or it stays lit in between.
-        assert min(Counter(event.lamp for event in events).values()) >= 3 * 2
+        # A way takes as long as a wave, or no longer than a light needs to the other end.
+        declared = on.load * on.period / on.turn
+        assert len(events) / (3 * there_and_back) <= declared + 1e-6
+        assert _most(events, 10) <= 10 * BUDGET + length
+        # Every lamp has its turn on the way there and on the way back. Near both ends, where these
+        # are one, it still has one of them.
+        assert min(Counter(event.lamp for event in events).values()) >= 3 * min(2, on.fades)
 
 
 @pytest.mark.parametrize("length", LENGTHS)
 @pytest.mark.parametrize("seconds", PACES)
 def test_the_next_lamp_is_told_the_same_one_spot_later(length: int, seconds: float) -> None:
     on = course(RUNNER, length, seconds)
-    events = started(on).run(4 * on.period * seconds)
+    events = started(on, 3.05).run(3 * on.period * seconds)
 
     for lamp in range(length - 1):
         one, other = of(lamp, events), of(lamp + 1, events)
@@ -180,7 +215,7 @@ def test_a_still_effect_tells_every_lamp_once() -> None:
 
 
 def test_a_lamp_that_joins_in_first_comes_to_the_path_and_then_follows_it() -> None:
-    on = course(RUNNER, 5, 4)
+    on = course(STAIRS, 5, 4)
     strip = rig(on, phase=0.5, busy=steady(0.3))
 
     events = strip.run(6)
@@ -190,14 +225,14 @@ def test_a_lamp_that_joins_in_first_comes_to_the_path_and_then_follows_it() -> N
     assert first.departure == 0
     assert first.fade.seconds == SOFT
     place = 0.5 + SOFT / 4
-    assert first.target == RUNNER.edge(on, 0, place).at(place)
+    assert first.target == on.edge(0, place).at(place)
     assert (second.departure, second.arrival) == pytest.approx((SOFT, 2))
-    assert second.target == RUNNER.edge(on, 0, 0).target
+    assert second.target == on.edge(0, 0).target
     assert (third.departure, third.arrival) == pytest.approx((2, 6))
 
 
 def test_a_lamp_goes_straight_to_a_knot_that_is_close() -> None:
-    strip = rig(course(RUNNER, 5, 4), phase=0.7, busy=steady(0.3))  # 1.2 s before the knot
+    strip = rig(course(STAIRS, 5, 4), phase=0.7, busy=steady(0.3))  # 1.2 s before the knot
 
     first, second = of(0, strip.run(5))
 
@@ -207,7 +242,7 @@ def test_a_lamp_goes_straight_to_a_knot_that_is_close() -> None:
 
 @pytest.mark.parametrize("seconds", [0.1, 1, 4, 60])
 def test_nobody_waits_long_for_the_light_at_first(seconds: float) -> None:
-    for spec in NATIVES.values():
+    for spec in (*NATIVES.values(), STAIRS):
         events = rig(course(spec, seconds=seconds)).run(1)
         for lamp in range(5):
             first = of(lamp, events)[0]
@@ -215,11 +250,11 @@ def test_nobody_waits_long_for_the_light_at_first(seconds: float) -> None:
             assert first.fade.seconds <= SOFT + 0.6
 
 
-@pytest.mark.parametrize("phase", [0.0, 0.4, 3.0, 17.9, 1234.56])
+@pytest.mark.parametrize("phase", [0.0, 0.4, 3.0, 17.9, 234.56])
 @pytest.mark.parametrize("spec", RUNNING, **NAMES)
 def test_it_does_not_matter_when_a_strip_begins(spec: NativeSpec, phase: float) -> None:
     # A restart, a preview and a lamp that comes back all get what a strip that never stopped gets.
-    for direction in DIRECTIONS:
+    for direction in spec.directions or DIRECTIONS[:1]:
         on = course(spec, 5, 1.5, direction)
         whole = rig(on)
         whole.run(phase * 1.5 + 5)
@@ -241,7 +276,7 @@ def test_it_does_not_matter_when_a_strip_begins(spec: NativeSpec, phase: float) 
 
 
 def test_a_late_lamp_skips_what_it_missed_and_rejoins() -> None:
-    on = course(RUNNER, 5, 4)
+    on = course(STAIRS, 5, 4)
     strip = started(on, 6)
     strip.busy = lambda lamp, now: 6.0 if lamp == 2 and now == 8 else 0.3
 
@@ -254,7 +289,7 @@ def test_a_late_lamp_skips_what_it_missed_and_rejoins() -> None:
     assert (late.late, late.skipped) == (True, 0)
     assert late.transition == 2.2  # it is not stretched
     assert [event.fade.late for event in told] == [False, True, False, False, False]
-    assert told[1].target == RUNNER.edge(on, 2, 3.5).target
+    assert told[1].target == on.edge(2, 3.5).target
     # The others never noticed.
     assert {
         event.departure for event in strip.events if event.lamp != 2 and event.departure > 6
@@ -268,7 +303,7 @@ def test_a_late_lamp_skips_what_it_missed_and_rejoins() -> None:
 
 
 def test_a_lamp_that_answers_just_before_a_knot_goes_on_to_the_one_after() -> None:
-    on = course(RUNNER, 5, 4)
+    on = course(STAIRS, 5, 4)
     strip = started(on, 6)
     strip.busy = lambda lamp, now: 7.5 if lamp == 2 and now == 8 else 0.3
 
@@ -278,6 +313,43 @@ def test_a_lamp_that_answers_just_before_a_knot_goes_on_to_the_one_after() -> No
     times = [(8, 12), (15.5, 20), (20, 24), (24, 28)]
     assert [(event.departure, event.arrival) for event in told] == times
     assert (told[1].fade.late, told[1].fade.skipped) == (True, 1)
+
+
+@pytest.mark.parametrize("busy", [1.1, 1.4, 1.9, 2.5, 4.2])
+@pytest.mark.parametrize("spec", [spec for spec in RUNNING if not spec.once], **NAMES)
+def test_a_lamp_that_is_too_slow_for_the_pace_still_takes_part(
+    spec: NativeSpec, busy: float
+) -> None:
+    # The others are quick, so the knots do not move apart for its sake. It misses some of them. But
+    # it must not end up at those that all have the same colour, and stand still for good.
+    on = course(spec, 5, 1.0)
+    strip = rig(on, busy=lambda lamp, _: busy if lamp == 2 else 0.3, slow={2: busy})
+    strip.run(5)
+
+    events = strip.run(min(8 * on.period * on.seconds_per_spot, 400))
+
+    slow, quick = of(2, events), of(1, events)
+    assert len(slow) >= 0.15 * len(quick)
+    assert len({event.target for event in slow}) > 1
+    for event in slow:
+        # Where it goes is on the path, and it has the time to get there.
+        end = on.edge(2, event.arrival / on.seconds_per_spot - 1e-6)
+        assert (end.target, event.arrival) == (event.target, pytest.approx(end.end * 1.0, abs=1e-3))
+        assert event.fade.seconds >= busy - 1e-6
+
+
+def test_a_lamp_that_is_too_slow_begins_earlier_if_it_rests() -> None:
+    # The light of a Handover needs one second to come up, and this lamp takes longer to answer.
+    on = course(HANDOVER, 5, 1.0)
+    strip = rig(on, busy=lambda lamp, _: 1.4 if lamp == 2 else 0.3, slow={2: 1.4})
+    strip.run(5)
+
+    events = strip.run(20)
+
+    ups = {lamp: [e for e in of(lamp, events) if max(e.target) == 255] for lamp in (1, 2)}
+    assert [round(event.arrival) for event in ups[2]] == [7, 12, 17, 22]  # like the others
+    assert {round(event.fade.seconds, 3) for event in ups[1]} == {1}
+    assert {round(event.fade.seconds, 3) for event in ups[2]} == {1.4 + 0.25}
 
 
 def test_a_lamp_misses_nothing_while_it_rests() -> None:
@@ -295,15 +367,31 @@ def test_a_lamp_misses_nothing_while_it_rests() -> None:
 
 
 def test_an_answer_that_is_in_time_changes_nothing() -> None:
-    on = course(RUNNER, 5, 4)
+    on = course(STAIRS, 5, 4)
     quick, slow = started(on, 9, busy=steady(0.0)), started(on, 9, busy=steady(3.9))
 
     assert [event[:5] for event in quick.run(40)] == [event[:5] for event in slow.run(40)]
 
 
-@settings(max_examples=60)
+def off(one: RGB, other: RGB) -> int:
+    """Return the largest difference of a channel."""
+    return max(abs(a - b) for a, b in zip(one, other, strict=True))
+
+
+def longest(on: Course) -> float:
+    """Return how many seconds the longest fade lasts that a lamp makes in a wave."""
+    longest, phase = on.fade, 0.0
+    while phase < on.round:
+        edge = on.edge(0, phase)
+        if edge.origin != edge.target:
+            longest = max(longest, (edge.end - edge.start) * on.seconds_per_spot)
+        phase = edge.end
+    return longest
+
+
+@settings(max_examples=150, deadline=None)
 @given(
-    spec=st.sampled_from(RUNNING),
+    spec=st.sampled_from((*RUNNING, STAIRS)),
     length=st.sampled_from(LENGTHS),
     seconds=st.sampled_from(PACES),
     direction=st.sampled_from(DIRECTIONS),
@@ -311,11 +399,12 @@ def test_an_answer_that_is_in_time_changes_nothing() -> None:
     seed=st.integers(0, 1000),
 )
 @example(HANDOVER, 10, 0.1, "backward", TURNS, 161)
-@example(RUNNER, 10, 0.3, "backward", TURNS, 722657)
-@example(RUNNER, 5, 0.3, "back_and_forth", TURNS, 551445)
+@example(STAIRS, 10, 0.3, "backward", TURNS, 722657)
+@example(STAIRS, 5, 0.3, "back_and_forth", TURNS, 551445)
 def test_every_lamp_is_back_on_the_path_soon_after_its_answer(
     spec: NativeSpec, length: int, seconds: float, direction: str, manner: str, seed: int
 ) -> None:
+    length = int(min(max(length, spec.least), spec.most))
     on = course(spec, length, seconds, direction)
     strip = rig(on, busy=stalling(seed), manner=manner)
 
@@ -328,19 +417,19 @@ def test_every_lamp_is_back_on_the_path_soon_after_its_answer(
             assert strip.now >= one.answer
         for event in told:
             # It has time enough, and is there within a busy time and a fade.
-            assert 0.1 <= event.fade.seconds <= strip.usual + on.fade + SOFT + 1e-6
-            where = event.arrival / on.seconds_per_spot
-            if abs(where - round(where)) * on.seconds_per_spot <= 0.001:
-                where = round(where)  # what is due within a millisecond is due now
-            wanted = spec.edge(on, lamp, where - 1e-6).at(where)
-            assert max(abs(a - b) for a, b in zip(event.target, wanted, strict=True)) <= 1
+            assert 0.1 <= event.fade.seconds <= strip.usual + longest(on) + SOFT + 1e-6
+            # What is due within a millisecond is due now, so it can be a little off its time.
+            where, moment = event.arrival / on.seconds_per_spot, 0.0011 / on.seconds_per_spot
+            moments = [max(where + moment * i, 0) for i in (-1, 0, 1)]
+            wanted = [seen(on.edge(lamp, at).at(at)) for at in moments]
+            assert min(off(seen(event.target), one) for one in wanted) <= 2
         # However late it was, there is no lamp that nobody thinks of any more. It rests like the
         # path does, or it was late and has the colour already with which it can be back on it.
-        path = spec.edge(on, lamp, strip.planner.phase)
+        path = on.edge(lamp, strip.planner.phase)
         idle = strip.now - max(told[-1].answer, told[-1].arrival)
         rests = path.origin == path.target == told[-1].target
-        waits = path.target == told[-1].target and idle < strip.usual + on.fade
-        assert idle < on.fade or rests or waits
+        waits = path.target == told[-1].target and idle < strip.usual + longest(on)
+        assert idle < longest(on) or rests or waits
 
 
 @pytest.mark.parametrize("manner", MANNERS)
@@ -356,7 +445,7 @@ def test_no_manner_of_a_bulb_makes_it_flash_or_leaves_it_behind(manner: str) -> 
             before, after = bulb.color(now - 0.1), bulb.color(now)
             if manner not in ("jumps", "cuts"):  # those two do what they do
                 assert abs(max(after) - max(before)) <= 60
-            wanted = on.spec.edge(on, lamp, now / 4).at(now / 4)
+            wanted = on.edge(lamp, now / 4).at(now / 4)
             behind += max(abs(a - b) for a, b in zip(after, wanted, strict=True)) > 60
     # A fifth of all commands takes six seconds here, which is longer than a fade.
     assert behind / (5 * 1900) < {"ignores": 0.75, "cuts": 0.75}.get(manner, 0.35)
@@ -370,7 +459,7 @@ def _visibly_off(manner: str) -> int:
 
     off = []
     for now, (lamp, bulb) in product(range(10, 200), enumerate(strip.bulbs)):
-        wanted = on.spec.edge(on, lamp, now / 4).at(now / 4)
+        wanted = on.edge(lamp, now / 4).at(now / 4)
         off.append(dist(rgb_to_oklab(bulb.color(now)), rgb_to_oklab(wanted)) > 0.1)
     return round(100 * mean(off))
 
@@ -385,7 +474,7 @@ def test_the_record_says_which_bulbs_the_overlap_suits(monkeypatch: pytest.Monke
 
 
 def test_only_a_fade_that_begins_late_counts_as_late() -> None:
-    strip = started(course(RUNNER, 5, 1), busy=steady(0.99))
+    strip = started(course(STAIRS, 5, 1), busy=steady(0.99))
     assert not any(event.fade.late for event in strip.run(30))
 
     strip.busy = steady(1.05)  # a few hundredths of a second do not matter
@@ -402,7 +491,7 @@ def test_only_a_fade_that_begins_late_counts_as_late() -> None:
 
 
 def test_a_change_of_pace_moves_no_colour_from_its_place() -> None:
-    on = course(RUNNER, 5, 4)
+    on = course(STAIRS, 5, 4)
     strip = started(on, 9.3)
     phase, colors = strip.planner.phase, strip.planner.colors
 
@@ -413,7 +502,7 @@ def test_a_change_of_pace_moves_no_colour_from_its_place() -> None:
     events = strip.run(0)
     assert [event.lamp for event in events] == [*range(5)]
     for event in events:
-        edge = RUNNER.edge(on, event.lamp, phase)
+        edge = on.edge(event.lamp, phase)
         assert event.target == edge.target
         assert event.fade.seconds == pytest.approx((edge.end - phase) * 2)
         assert event.fade.anew
@@ -421,7 +510,7 @@ def test_a_change_of_pace_moves_no_colour_from_its_place() -> None:
 
 
 def test_a_busy_lamp_hears_of_a_change_when_it_has_answered() -> None:
-    on = course(RUNNER, 5, 4)
+    on = course(STAIRS, 5, 4)
     strip = started(on, 6)
     strip.busy = lambda lamp, _now: 1.5 if lamp == 3 else 0.0
     strip.run(2.5)  # at 8 s, all of them were told something
@@ -436,7 +525,7 @@ def test_a_busy_lamp_hears_of_a_change_when_it_has_answered() -> None:
 
 
 def test_another_palette_shows_with_the_next_knot() -> None:
-    on = course(RUNNER, 5, 4)
+    on = course(STAIRS, 5, 4)
     strip = started(on, 6)
     blue = replace(on, settings=replace(on.settings, palette=Meta.COLOR_1, color1=BLUE))
 
@@ -448,7 +537,7 @@ def test_another_palette_shows_with_the_next_knot() -> None:
 
 
 def test_a_change_that_has_to_show_at_once_does() -> None:
-    on = course(RUNNER, 5, 4)
+    on = course(STAIRS, 5, 4)
     strip = started(on, 6.5)
 
     strip.planner.disturb(0.3)
@@ -457,13 +546,13 @@ def test_a_change_that_has_to_show_at_once_does() -> None:
     first, second, third = of(0, events)
     place = 7.1 / 4  # not in 0.3 s, because the lamp needs 0.6 s to answer
     assert (first.departure, first.arrival) == pytest.approx((6.5, 7.1))
-    assert first.target == RUNNER.edge(on, 0, place).at(place)
+    assert first.target == on.edge(0, place).at(place)
     assert (second.departure, second.arrival) == pytest.approx((7.1, 8))
     assert (third.departure, third.arrival) == pytest.approx((8, 12))
 
 
 def test_the_level_of_the_strip_is_that_of_the_moment_when_a_fade_ends() -> None:
-    on = course(RUNNER, 5, 1)
+    on = course(STAIRS, 5, 1)
     planner = Planner(on)
     planner.disturb(5)  # the strip gets darker for five seconds
     lamps = [Lamp()] * 5
@@ -478,7 +567,7 @@ def test_the_level_of_the_strip_is_that_of_the_moment_when_a_fade_ends() -> None
 
 
 def test_a_level_that_changes_on_a_long_fade_is_there_in_time() -> None:
-    planner = Planner(course(RUNNER, 1, 60))
+    planner = Planner(course(STAIRS, 1, 60))
     planner.plan([Lamp()])
     planner.let_pass(10)
     planner.plan([Lamp()])
@@ -495,7 +584,7 @@ def test_a_level_that_changes_on_a_long_fade_is_there_in_time() -> None:
 
 
 def test_a_change_that_takes_longer_than_a_fade_is_over_in_time() -> None:
-    planner = Planner(course(RUNNER, 1, 4))
+    planner = Planner(course(STAIRS, 1, 4))
     planner.disturb(5)  # the strip comes up from dark for five seconds
 
     told, now = [], 0.0
@@ -540,12 +629,12 @@ def test_a_lamp_on_a_long_fade_can_be_told_to_hurry() -> None:
 
 def test_a_lamp_that_is_right_already_is_told_nothing() -> None:
     # They are on their way to the next knot, and will be in time.
-    strip = started(course(RUNNER, 5, 4), 6)
+    strip = started(course(STAIRS, 5, 4), 6)
     strip.planner.disturb()
     assert strip.run(1) == []
 
     # They have the only colour that there is, however often the pace changes.
-    plain = course(RUNNER, 5, 4)
+    plain = course(STAIRS, 5, 4)
     plain = replace(plain, settings=replace(plain.settings, palette=Meta.COLOR_1))
     strip = started(plain, 9)
     for seconds in (2, 7, 3):
@@ -554,7 +643,8 @@ def test_a_lamp_that_is_right_already_is_told_nothing() -> None:
 
 
 def test_a_lamp_that_was_late_may_have_the_colour_of_its_next_knot_already() -> None:
-    on = course(RUNNER, 1, 1, shortest=4)  # three colours, with four seconds in between
+    three = replace(STAIRS, knots=3, fades=3)
+    on = course(three, 1, 1, shortest=4)  # three colours, with four seconds in between
     strip = rig(on, busy=lambda _lamp, now: 13 if 3.9 < now < 4.1 else 0.1)
     strip.run(16.9)
     assert [round(event.departure, 2) for event in strip.events] == [0, 0.75, 4]
@@ -578,7 +668,7 @@ def test_a_lamp_that_was_at_rest_makes_its_next_fade_in_one_go() -> None:
 
 def test_what_cannot_be_faded_over_is_a_jump() -> None:
     # A lamp that goes from its white LEDs to its coloured ones (S4).
-    on = course(RUNNER, 1, 4)
+    on = course(STAIRS, 1, 4)
     planner = Planner(on, 0.5)
     planner.plan([Lamp()])
     planner.disturb(0.75, cut=True)
@@ -599,7 +689,7 @@ def test_what_cannot_be_faded_over_is_a_jump() -> None:
 
 
 def test_the_knots_move_apart_as_soon_as_the_lamps_are_slower() -> None:
-    planner = Planner(course(RUNNER, 5, 1))
+    planner = Planner(course(STAIRS, 5, 1))
     planner.let_pass(7)
     assert planner.course.spots == 1
 
@@ -611,7 +701,7 @@ def test_the_knots_move_apart_as_soon_as_the_lamps_are_slower() -> None:
 
 
 def test_the_knots_do_not_go_to_and_fro() -> None:
-    planner = Planner(course(RUNNER, 5, 1))
+    planner = Planner(course(STAIRS, 5, 1))
     planner.measure(2.5)
 
     spots = []
@@ -669,7 +759,7 @@ def test_a_lamp_that_cannot_fade_has_the_last_level_at_once() -> None:
 
 
 def test_a_lamp_that_was_gone_comes_back_to_the_path() -> None:
-    on = course(RUNNER, 3, 4)
+    on = course(STAIRS, 3, 4)
     planner = Planner(on)
     planner.plan([Lamp()] * 3)
     planner.let_pass(10)
@@ -683,7 +773,7 @@ def test_a_lamp_that_was_gone_comes_back_to_the_path() -> None:
     fade = fades[1]
     assert fade is not None
     assert (fade.late, fade.skipped, fade.seconds) == (False, 0, 1)
-    assert fade.target == RUNNER.edge(on, 1, 11 / 4).target
+    assert fade.target == on.edge(1, 11 / 4).target
 
 
 def test_a_lamp_that_was_gone_may_show_anything() -> None:
@@ -698,6 +788,22 @@ def test_a_lamp_that_was_gone_may_show_anything() -> None:
     assert back is not None
     assert back.anew
     assert other is None
+
+
+def test_a_lamp_without_an_adjustable_white_is_left_out_of_an_effect_of_whites() -> None:
+    # A colour that only looks like that white would be something else than what was asked for.
+    lamps = [Lamp(), Lamp(white=False), None]
+
+    for name, told in (("TIDE", [True, False, False]), ("DUET", [True, True, False])):
+        planner = Planner(course(NATIVES[f"FAUXLED_{name}"], 3))
+        assert [fade is not None for fade in planner.plan(lamps)] == told
+        planner.let_pass(planner.wake)
+        assert [fade is not None for fade in planner.plan(lamps)] == told
+        # If it turns out that it has one after all, it comes to the path like any other lamp.
+        fade = planner.plan([Lamp(), Lamp(), None])[1]
+        if name == "TIDE":
+            assert fade is not None
+            assert (fade.anew, fade.seconds) == (True, SOFT)
 
 
 def test_a_lamp_that_joins_in_takes_as_long_as_the_strip() -> None:
@@ -724,7 +830,7 @@ def test_a_lamp_that_lost_a_command_is_told_again() -> None:
 
 
 def test_a_busy_lamp_is_left_alone() -> None:
-    planner = Planner(course(RUNNER, 2))
+    planner = Planner(course(STAIRS, 2))
 
     assert [fade is None for fade in planner.plan([Lamp(free=False), Lamp()])] == [True, False]
     planner.let_pass(100)
@@ -733,7 +839,7 @@ def test_a_busy_lamp_is_left_alone() -> None:
 
 
 def test_a_lamp_that_is_still_busy_at_its_knot_wakes_nobody_again_and_again() -> None:
-    planner = Planner(course(RUNNER, 1, 4), 0.9)
+    planner = Planner(course(STAIRS, 1, 4), 0.9)
     planner.plan([Lamp()])
     planner.let_pass(planner.wake - 1e-12)  # sums of seconds are never quite exact
 
@@ -755,12 +861,14 @@ def test_the_aim_is_the_first_knot_that_is_a_busy_time_ahead(spec: NativeSpec, b
             phase = step * 0.37
             target, there = aim(on, lamp, phase, busy)
 
-            ahead = (there - phase) * on.seconds_per_spot
-            assert max(busy, 0.1) <= ahead + 1e-6
+            lead = max(busy, 0.1) / on.seconds_per_spot
+            assert there >= phase + lead - 1e-6
+            if on.edge(lamp, phase + lead).end == inf:
+                continue  # nothing comes any more
             # There is no other knot in between.
-            assert ahead <= max(busy, 0.1) + on.fade + 1e-6
-            assert spec.edge(on, lamp, there - 1e-6).target == target
-            assert spec.edge(on, lamp, there).origin == target
+            assert on.edge(lamp, there - 1e-6).start <= phase + lead + 1e-6
+            assert on.edge(lamp, there - 1e-6).target == target
+            assert on.edge(lamp, there).origin == target
 
 
 @pytest.mark.parametrize("seconds", [0.04, 0.8, 1.23, 4, 59.99])

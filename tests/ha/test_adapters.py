@@ -352,6 +352,13 @@ def test_the_level_of_the_strip_scales_the_brightness_only() -> None:
     assert (data["rgb_color"], data["brightness"]) == ((255, 128, 0), 50)
 
 
+@pytest.mark.parametrize("mode", ["rgb", "rgbw", "rgbww", "xy", "hs"])
+def test_a_full_colour_gets_exactly_the_brightness_of_the_strip(mode: str) -> None:
+    for brightness in range(1, 256):
+        data = sent(adapter(mode), ORANGE, level=brightness / 255)
+        assert data["brightness"] == brightness
+
+
 def test_black_switches_the_light_off() -> None:
     light = adapter("rgb")
 

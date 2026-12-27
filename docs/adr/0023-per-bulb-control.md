@@ -60,6 +60,15 @@ In every row, this ends when the strip has something new for the bulb:
 - the strip being switched off, or off and on again,
 - a bulb that was unavailable and comes back, or that has refused a command. It is told everything.
 
+## The low end
+
+**The brightness that a bulb is told is the one that was asked of the strip, from 1 to 255.** In plain
+light at full value, on a bulb without a calibration, 1 arrives as 1: there is no gamma, no floor and
+no other scale, just as if `light.turn_on` had been called for the bulb itself. While the strip fades
+there, the steps on the way have other values, and the last one has this. Only a dark colour, a
+colour on a white bulb, an effect or a calibration makes it less, and never less than 1, because 0
+would switch the bulb off ([ADR 0003](0003-driving-real-lights.md#darkness)).
+
 ## In the popup
 
 - **The slider is the thin one** of [the pace](0022-a-card-like-home-assistants-own.md#a-thin-slider),

@@ -90,6 +90,37 @@ async def test_the_list_stays_out_of_the_history(hass: HomeAssistant) -> None:
     assert "members" in strip.state_info["unrecorded_attributes"]
 
 
+# --- the low end ----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("mode", ["readback", "send_only"])
+@pytest.mark.parametrize("before", [None, 255], ids=["from_off", "from_full"])
+@pytest.mark.parametrize(
+    "look", [{"color_temp_kelvin": 3000}, {"rgb_color": (255, 160, 0)}], ids=["white", "colour"]
+)
+async def test_a_low_brightness_of_the_strip_is_that_of_a_lamp_told_directly(
+    hass: HomeAssistant, clock: FakeTime, look: dict[str, Any], before: int | None, mode: str
+) -> None:
+    kinds = [("color_temp", "xy"), ("rgb",), ("rgbw",), ("rgbww",), ("xy",), ("hs",)]
+    lamps = [FakeLight(f"lamp_{n}", clock, modes=kind) for n, kind in enumerate(kinds)]
+    alone = FakeLight("alone", clock, modes=("color_temp", "xy"))  # not a part of the strip
+    await add_lights(hass, *lamps, alone)
+    await add_strip(hass, *lamps, delivery_mode=mode)
+
+    for brightness in range(1, 6):
+        if before is not None:
+            await call(hass, "light.turn_on", effect="Solid", brightness=before, **look)
+            await clock.passes(5)
+        await call(hass, "light.turn_on", effect="Solid", brightness=brightness, **look)
+        await clock.passes(5)
+        await by_hand(hass, alone, brightness=brightness, **look)
+
+        assert alone.last["brightness"] == brightness
+        assert [lamp.last["brightness"] for lamp in lamps] == [brightness] * len(lamps)
+        assert [level(hass, lamp) for lamp in lamps] == [("on", brightness)] * len(lamps)
+        await stop(hass, clock)
+
+
 # --- who has the last word ------------------------------------------------------------------------
 
 

@@ -13,9 +13,10 @@ what the card is made of and how a browser gets it.
 3. **The popup is Home Assistant's dialog for a light, with the slider on its side.** It shows one
    control at a time: the brightness, the colour or the colour temperature. The dots below it choose
    which. Then come eight preset colours and the effect.
-4. **Palette, direction and the pace of the effect are all that we add.** The first two are lists
-   like the one of the effects. The pace is [a thin slider](#the-pace-of-the-effect), right below
-   the effect. *(Amended on 27 December 2026: up to 0.5.1, the popup had no pace.)*
+4. **Palette, direction, the pace of the effect and the bulbs are all that we add.** The first two
+   are lists like the one of the effects. The pace is [a thin slider](#the-pace-of-the-effect), right
+   below the effect. Each bulb has [one too](0023-per-bulb-control.md), below the palette.
+   *(Amended on 27 December 2026: up to 0.5.1, the popup had no pace and no bulbs.)*
 5. **Nothing was copied.** We measured in a browser what Home Assistant shows, looked at the actions
    that it sends, and drew and wrote all of it ourselves.
 

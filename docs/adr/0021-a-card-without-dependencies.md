@@ -50,8 +50,8 @@ hidden, and so are the wheel and the temperature on lights that have no such thi
 
 ### Which entities belong to a strip
 
-*Amended on 27 December 2026.* Besides the light, the popup changes up to four entities: the
-palette, the direction, the seconds per spot and the speed. At first, the card only knew their usual
+*Amended on 27 December 2026.* Besides the light and
+[its bulbs](0023-per-bulb-control.md), the popup changes up to four entities: the palette, the direction, the seconds per spot and the speed. At first, the card only knew their usual
 IDs, such as `select.shelf_palette` for `light.shelf`. But from 2026.8 on, Home Assistant puts the
 name of the room in front of the ID of a new entity, and leaves those alone that are there already.
 So a strip that has got a new entity with an update may have `select.living_spots_palette` and
@@ -99,6 +99,9 @@ All 73 palettes take less than 10,000 characters. Home Assistant only sends a br
 changed, and `gradients` does so only when `* Colors Only` gains or loses its third colour, because
 black does not count there. The history leaves the attribute out, and `unsuitable_reasons` too.
 These are the sentences that somebody gets who chooses such an effect anyway.
+
+*Added on 27 December 2026:* `light.shelf` also has `members`, the lights of the strip with their
+names. [ADR 0023](0023-per-bulb-control.md#what-the-strip-tells-the-card) says what for.
 
 An address of its own for the palettes would have been another request, and something that only this
 card knows. Any card or template can read an attribute.

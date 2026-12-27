@@ -25,6 +25,17 @@
         "depth": "How dark it gets between two swells",
         "width": "How many lamps a swell covers"
       },
+      "members": [
+        { "entity_id": "light.l0", "name": "l0" },
+        { "entity_id": "light.l1", "name": "l1" },
+        { "entity_id": "light.l2", "name": "l2" },
+        { "entity_id": "light.l3", "name": "l3" },
+        { "entity_id": "light.l4", "name": "l4" },
+        { "entity_id": "light.l5", "name": "l5" },
+        { "entity_id": "light.l6", "name": "l6" },
+        { "entity_id": "light.l7", "name": "l7" },
+        { "entity_id": "light.l8", "name": "l8" }
+      ],
       "colors": [[255, 160, 0], [0, 0, 0], [0, 0, 0]],
       "seconds_per_spot": 4.0,
       "master_speed": 1.0

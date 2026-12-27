@@ -148,6 +148,8 @@ The decisions behind it, each with its reasons and measurements:
   dependencies
 - [ADR 0022](docs/adr/0022-a-card-like-home-assistants-own.md): why it looks and works like Home
   Assistant's own
+- [ADR 0023](docs/adr/0023-per-bulb-control.md): the brightness of each bulb, without a service of our
+  own
 
 ## Contributing
 

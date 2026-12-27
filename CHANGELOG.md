@@ -20,6 +20,11 @@ break something that worked before, and this file says so.
   of them was missing in the popup if you had renamed it, or if Home Assistant had put the name of a
   room in front, as in `select.living_room_shelf_direction`. Should it ever miss one of the numbers
   for the pace, there are two new options for them, `seconds_entity` and `speed_entity`.
+- **The popup of the FauxLed card has a row for each bulb**, below the palette, with its name and a
+  slider for its own brightness. In plain light, a bulb stays as you have set it. An effect that
+  changes the brightness takes it back. [A single bulb](docs/guide.md#a-single-bulb)
+- **The strip says which lights it has**, in the new attribute `members`, for cards and templates of
+  your own.
 
 ## 0.5.1 — 27 December 2026
 

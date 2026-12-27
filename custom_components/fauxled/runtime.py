@@ -143,9 +143,13 @@ class Runtime:
 
         @callback
         def changed(event: Event[EventStateChangedData]) -> None:
-            if by_id[event.data["entity_id"]].observe(event.data["new_state"]):
+            fixture = by_id[event.data["entity_id"]]
+            name = fixture.name
+            if fixture.observe(event.data["new_state"]):
                 self._news.set()
                 self.async_tell()
+            elif fixture.name != name:
+                self.async_tell()  # and the light needs no command for that
 
         @callback
         def reported(event: Event[EventStateReportedData]) -> None:

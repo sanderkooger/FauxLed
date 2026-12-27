@@ -65,7 +65,14 @@ class StripLight(LightEntity, RestoreEntity):
     _attr_supported_features = LightEntityFeature.EFFECT | LightEntityFeature.TRANSITION
     _attr_effect_list = EFFECT_NAMES
     _unrecorded_attributes = frozenset(
-        {"controls", "palette_list", "playlist", "unsuitable_effects", "unsuitable_reasons"}
+        {
+            "controls",
+            "members",
+            "palette_list",
+            "playlist",
+            "unsuitable_effects",
+            "unsuitable_reasons",
+        }
     )
 
     def __init__(self, entry: FauxLedConfigEntry) -> None:
@@ -154,6 +161,7 @@ class StripLight(LightEntity, RestoreEntity):
             "palette_list": PALETTE_NAMES,
             "unsuitable_effects": [*refused],
             "unsuitable_reasons": refused,
+            "members": [{"entity_id": f.entity_id, "name": f.name} for f in runtime.fixtures],
         }
 
     def _in_range(self, kelvin: int) -> int:

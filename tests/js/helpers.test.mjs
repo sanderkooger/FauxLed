@@ -18,6 +18,7 @@ import {
   hsToRgb,
   kelvinToRgb,
   LOGARITHMIC,
+  membersOf,
   numberAt,
   paceOf,
   palettesOf,
@@ -42,6 +43,19 @@ const BLACK = [0, 0, 0];
 const light = (attributes, state = "on") => ({ state, attributes: { ...LIGHT.attributes, ...attributes } });
 
 // --- the entities of a strip ---------------------------------------------------------------------
+
+test("the bulbs of a strip are those that Home Assistant has, in the order of the strip", () => {
+  const [on, off] = [light({}), light({}, "off")];
+  const members = [{ entity_id: "light.b", name: "Left" }, { entity_id: "light.gone", name: "Gone" }, { entity_id: "light.a" }];
+
+  assert.deepEqual(membersOf(light({ members }), { "light.a": on, "light.b": off }), [
+    { id: "light.b", name: "Left", state: off },
+    { id: "light.a", name: "light.a", state: on },
+  ]);
+  for (const none of [undefined, light({ members: undefined }), light({ members: null })]) {
+    assert.deepEqual(membersOf(none, {}), []);
+  }
+});
 
 test("the other entities of a strip are found by its name", () => {
   assert.equal(companion("light.living_spots", "palette"), "select.living_spots_palette");

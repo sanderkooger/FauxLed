@@ -233,6 +233,15 @@ DOCUMENTS = {
         "`color_mode`",
         "Left open",
     ),
+    "docs/adr/0023-per-bulb-control.md": (
+        "This amends the popup of [ADR 0022]",
+        "`members`",
+        "`brightness_pct`",
+        "FauxLed has no new service",
+        "An effect has the last word",
+        "S5",
+        "Left open",
+    ),
     "tools/PARSE_NOTES.md": ("219", "Flow Stripe", "Undetermined"),
 }
 

@@ -1587,6 +1587,148 @@ test("the palettes can be those of an entity with another name", () => {
   assert.deepEqual(home.calls, [["select.select_option", { entity_id: "select.colours", option: "Party" }]]);
 });
 
+// --- the bulbs -----------------------------------------------------------------------------------
+
+/** Gives the strip these bulbs: a name, a state and a brightness for each. */
+function lamps(...all) {
+  const members = all.map(([name], i) => ({ entity_id: `light.spot_${i + 1}`, name }));
+  home.change(LIGHT, "on", { members });
+  all.forEach(([, state, brightness], i) => home.change(members[i].entity_id, state, { brightness }));
+}
+
+/** Returns the names and the values of the sliders for the bulbs, if there are any. */
+function bulbs(popup) {
+  const group = look(popup, "group", "Bulbs");
+  return group && every(group, "slider").map((slider) => [slider.getAttribute("aria-label"), says(slider)]);
+}
+
+const spot = (popup, name) => get(get(popup, "group", "Bulbs"), "slider", name);
+
+test("every bulb has a row below the palette, with its name and its own brightness", () => {
+  lamps(["Spot 1", "on", 255], ["Window", "on", 51], ["Spot 3", "off", null]);
+  const popup = opened(add());
+
+  assert.deepEqual(bulbs(popup), [["Spot 1", "100 %"], ["Window", "20 %"], ["Spot 3", "Off"]]);
+  assert.match(read(popup), /Palette\nDefault\nBulbs\nSpot 1\nWindow\nSpot 3\nDirection\nForward$/);
+  assert.deepEqual(values(spot(popup, "Window")), [0, 20, 100]);
+  assert.equal(spot(popup, "Window").getAttribute("tabindex"), "0");
+});
+
+test("a finger on the slider of a bulb tells that bulb alone, once", () => {
+  lamps(["Spot 1", "on", 255], ["Spot 2", "on", 51]);
+  const popup = opened(add());
+
+  drag(spot(popup, "Spot 2"), [40], [100], [150]);
+  mock.timers.tick(5000);
+  assert.equal(says(spot(popup, "Spot 2")), "75 %");
+  assert.deepEqual(home.calls, []);
+  lift(spot(popup, "Spot 2"), [150]);
+
+  assert.deepEqual(home.calls, [["light.turn_on", { entity_id: "light.spot_2", brightness_pct: 75 }]]);
+  assert.equal(says(spot(popup, "Spot 1")), "100 %");
+});
+
+test("a bulb that is off comes on at what one chooses, and the end of the slider switches it off", async () => {
+  lamps(["Spot 1", "off", null]);
+  const popup = opened(add());
+  const slider = spot(popup, "Spot 1");
+
+  drag(slider, [100]);
+  lift(slider, [100]);
+  await settled();
+  press(slider, "ArrowRight");
+  await settled();
+  drag(slider, [100], [0]);
+  lift(slider, [0]);
+
+  // For Home Assistant, a brightness of 0 means off. The slider for the whole strip does the same.
+  const told = (brightness_pct) => ["light.turn_on", { entity_id: "light.spot_1", brightness_pct }];
+  assert.deepEqual(home.calls, [told(50), told(1), told(0)]); // its state has said "off" all the time
+});
+
+test("the row of a bulb follows it, and another name and another list", () => {
+  lamps(["Spot 1", "on", 255], ["Spot 2", "on", 51]);
+  const card = add();
+  const popup = opened(card);
+
+  change(card, "light.spot_2", "on", { brightness: 128 });
+  assert.deepEqual(bulbs(popup), [["Spot 1", "100 %"], ["Spot 2", "50 %"]]);
+  change(card, "light.spot_2", "off", { brightness: null });
+  assert.deepEqual(bulbs(popup), [["Spot 1", "100 %"], ["Spot 2", "Off"]]);
+
+  change(card, LIGHT, "on", { members: [{ entity_id: "light.spot_2", name: "Window" }] });
+  assert.deepEqual(bulbs(popup), [["Window", "Off"]]);
+  press(spot(popup, "Window"), "End");
+  assert.deepEqual(home.calls, [["light.turn_on", { entity_id: "light.spot_2", brightness_pct: 100 }]]);
+});
+
+test("a bulb without a connection is there but does nothing, and one that is gone is not there", () => {
+  lamps(["Spot 1", "unavailable", undefined], ["Spot 2", "on", 51]);
+  const card = add();
+  const popup = opened(card);
+  const slider = spot(popup, "Spot 1");
+
+  assert.equal(slider.getAttribute("aria-disabled"), "true");
+  drag(slider, [20], [150]);
+  lift(slider, [150]);
+  press(slider, "ArrowRight");
+  assert.deepEqual(home.calls, []);
+
+  delete home.states["light.spot_1"];
+  card.hass = home.hass();
+  assert.deepEqual(bulbs(popup), [["Spot 2", "20 %"]]);
+  delete home.states["light.spot_2"];
+  card.hass = home.hass();
+  assert.equal(bulbs(popup), undefined);
+  change(card, "light.spot_2", "on", { brightness: 255 }); // it has come back
+  assert.deepEqual(bulbs(popup), [["Spot 2", "100 %"]]);
+});
+
+test("a strip that does not list its bulbs has no rows for them", () => {
+  lamps(["Spot 1", "on", 255]);
+  const card = add();
+  const popup = opened(card);
+
+  for (const members of [undefined, null, []]) { // as in FauxLed 0.5
+    change(card, LIGHT, "on", { members });
+    assert.equal(bulbs(popup), undefined);
+  }
+});
+
+test("a finger on a bulb changes nothing if the popup is closed or the bulb goes away", () => {
+  lamps(["Spot 1", "on", 255], ["Spot 2", "on", 51]);
+  const card = add();
+  const popup = opened(card);
+  const slider = spot(popup, "Spot 2");
+
+  drag(slider, [40], [150]);
+  click(get(popup, "button", "Close"));
+  lift(slider, [150]);
+  opened(card);
+  assert.equal(says(slider), "20 %");
+
+  drag(slider, [40], [150]);
+  change(card, LIGHT, "on", { members: [{ entity_id: "light.spot_1", name: "Spot 1" }] });
+  lift(slider, [150]);
+  assert.deepEqual(home.calls, []);
+});
+
+test("the slider of a bulb is a thin one, with a handle also while the bulb is off", () => {
+  lamps(["Spot 1", "off", null]);
+  const card = add();
+  const slider = spot(opened(card), "Spot 1");
+  const css = card.shadowRoot.childNodes[0].textContent;
+  const rules = rulesOf(css);
+
+  assert.equal(slider.getAttribute("class"), "slider thin");
+  assert.equal(slider.style.getPropertyValue("--at"), "0");
+  assert.equal(rules["[data-empty]:not(.thin) .bar"].display, "none");
+  assert.equal(rules["[data-empty] .bar"], undefined);
+  assert.deepEqual(measure(css)(".bulbs", "padding"), measure(css)(".pace", "padding"));
+  // The colour of the row is that of the bulb, and not that of the strip.
+  assert.deepEqual([rules[".bulb"]["--color"], rules[".bulb[data-on]"]["--color"]], ["var(--off)", "var(--on)"]);
+});
+
 // --- the direction -------------------------------------------------------------------------------
 
 test("the direction is there if the effect has one", () => {

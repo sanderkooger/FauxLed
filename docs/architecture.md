@@ -1,6 +1,6 @@
 # Architecture
 
-How FauxLed is built. The reasons and the measurements are in twenty-one decision records:
+How FauxLed is built. The reasons and the measurements are in twenty-three decision records:
 [ADR 0001](adr/0001-engine-design-and-language.md) about the engine,
 [ADR 0002](adr/0002-shipping-the-core.md) about packaging,
 [ADR 0003](adr/0003-driving-real-lights.md) about driving lights,
@@ -22,7 +22,8 @@ How FauxLed is built. The reasons and the measurements are in twenty-one decisio
 [ADR 0019](adr/0019-aurora-as-fades.md) about northern lights that are made of fades,
 [ADR 0020](adr/0020-the-legacy-prefix.md) about the names of effects, and old ones that stay valid,
 [ADR 0021](adr/0021-a-card-without-dependencies.md) about the card for dashboards,
-and [ADR 0022](adr/0022-a-card-like-home-assistants-own.md) about how it looks and works.
+[ADR 0022](adr/0022-a-card-like-home-assistants-own.md) about how it looks and works,
+and [ADR 0023](adr/0023-per-bulb-control.md) about the brightness of each bulb.
 Codes such as R2 refer to [requirements.md](requirements.md), the specification.
 
 ## Two packages, one direction
@@ -207,12 +208,14 @@ It looks and works like Home Assistant's own tile and dialog for a light, with s
 measured there ([ADR 0022](adr/0022-a-card-like-home-assistants-own.md)).
 
 It draws what the entities of a strip report, and does what somebody taps with ordinary actions. So
-it holds no state, and nothing in the integration knows whether there is a card. Two attributes are
-there for it: `gradients` of the list of palettes says where each palette has which colour, and
-`unsuitable_reasons` of the light why an effect is refused. The first comes from `gradient()` in the
-core's `palette.py`. The attribute `controls`, which is there for everybody, decides what the popup
-has for an effect: a direction or none, and seconds per spot, a speed or neither. The card finds the
-entities for these by the device of the strip
+it holds no state, and nothing in the integration knows whether there is a card. Three attributes
+are there for it: `gradients` of the list of palettes says where each palette has which colour,
+`unsuitable_reasons` of the light why an effect is refused, and `members` which lights the strip has.
+The first comes from `gradient()` in the core's `palette.py`. With the last, the card changes the
+brightness of a single light, and tells that light itself and not the strip
+([ADR 0023](adr/0023-per-bulb-control.md)). The attribute `controls`, which is there for everybody,
+decides what the popup has for an effect: a direction or none, and seconds per spot, a speed or
+neither. The card finds the entities for these by the device of the strip
 ([ADR 0021](adr/0021-a-card-without-dependencies.md#which-entities-belong-to-a-strip)).
 
 ## Effects and the manifest

@@ -78,6 +78,7 @@ change one of them by hand, it stays that way until the strip has something new 
 | `softness`, `depth`, `width` | [What else some of the native effects have](#softness-depth-and-width) |
 | `unsuitable_effects`, `unsuitable_reasons` | [The effects that cannot be chosen](#effects-that-do-not-suit-every-strip) on this strip, and why not |
 | `controls` | [The controls that the effect has](#the-controls-of-an-effect), and what WLED calls them |
+| `members` | The lights of the strip in their order, each with its `entity_id` and its `name` |
 | `playlist`, `playlist_entry` | [The playlist](#playlists) that plays, and the number of the entry that is on |
 | `delivery_mode` | Whether the strip waits until its lights have answered: [`readback` or `send_only`](#delivery-mode). While a native effect is on, it is always `readback`. |
 
@@ -225,7 +226,8 @@ This is in the popup, and all of it works with the keyboard too:
 | Effect | All effects, in the order of the list. Those that [do not suit the strip](#effects-that-do-not-suit-every-strip) are pale and say why. | Up and down, Home, End, the first letters of a name, and then Enter |
 | Seconds per spot, or Speed | How fast the effect is. A [native effect](#native-effects) has [seconds per spot](#seconds-per-spot), and a higher number is slower. One of WLED's has a speed from 0 to 255. One command when you let go. It is only there if the effect has one of the two. | Arrows for 0.1 seconds, or for 1 of the speed. Page Up and Page Down for ten times that, Home, End |
 | Palette | All palettes. The colours of the one that is on are larger, and also there while the list is closed. The four that are made of the strip's own colours, such as `* Color 1`, show those that it has now. | The same |
-| Direction | Where a [native effect](#native-effects) runs. It is only there if the effect has a direction. | The same |
+| Bulbs | A row for each light of the strip, with its name and a slider for [its own brightness](#a-single-bulb). One command when you let go. At the very left, the bulb switches off. | The same as for the brightness |
+| Direction | Where a [native effect](#native-effects) runs. It is only there if the effect has a direction. | The same as for the palette |
 
 A tap on Effect, Palette or Direction opens its list, and another one closes it. What your lights
 cannot show is not there, such as the dot for the colour on white lights. If the effect does not use
@@ -247,6 +249,22 @@ long one.
 
 So far, the card has only been tried on simulated lights, in Chromium and Firefox, and not in
 Safari.
+
+### A single bulb
+
+A slider below **Bulbs** does the same as the bulb's own dialog in Home Assistant: it calls
+`light.turn_on` for that bulb, and the strip is told nothing. How long that lasts depends on what
+the strip is doing:
+
+| The strip | The bulb |
+|---|---|
+| is off, or shows Solid or another effect that stands still | stays as you have set it |
+| runs an effect that changes the brightness, such as Swell or L-Breathe | goes back to the effect with its next command |
+| runs an effect that changes only colours | keeps its brightness, and goes on in the colours of the effect. If you have switched it off, it comes on again. |
+
+The brightness of the strip is for all of its bulbs, so moving that slider makes them equal again.
+If a bulb should always be darker than the others, use its [calibration](#options) instead.
+[Why it works like this](adr/0023-per-bulb-control.md#who-has-the-last-word)
 
 ### The preset colours
 

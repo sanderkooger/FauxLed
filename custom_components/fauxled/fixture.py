@@ -75,6 +75,7 @@ class Fixture:
         ``news`` is called when the light has taken a command, has answered or has failed.
         """
         self.entity_id = entity_id
+        self.name = entity_id  # what people call the light, as soon as that is known
         self.calibration = calibration
         self.capabilities: Capabilities | None = None
         self.sent = self.skipped = self.dropped = self.failed = 0
@@ -133,6 +134,7 @@ class Fixture:
         if self._available:
             self.confirm()  # getting lost is not an answer
         if state is not None:
+            self.name = state.name
             # A light reports a new state after every command, and almost never a new ability.
             abilities = tuple(map(state.attributes.get, ABILITIES))
             if abilities != self._abilities:

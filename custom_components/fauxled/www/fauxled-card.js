@@ -3,8 +3,8 @@
 // Dependencies: none. A browser loads this file as it is; there is nothing to build.
 //
 // The tile and the popup look and behave like Home Assistant's own tile and dialog for a light. The
-// popup adds what those lack: the pace of an effect, the palettes, the direction, and why an effect
-// does not suit a strip.
+// popup adds what those lack: the pace of an effect, the palettes, each bulb, the direction, and why
+// an effect does not suit a strip.
 // All of it is drawn here, with sizes that were measured on Home Assistant's (docs/adr/0022).
 //
 // docs/guide.md#the-fauxled-card says how to use it, and docs/adr/0021 why it is made like this. It
@@ -122,6 +122,13 @@ export function effectsOf(light) {
       ? (attributes.unsuitable_reasons?.[name] ?? "Does not suit the lights of this strip")
       : undefined,
   }));
+}
+
+/** Returns the bulbs of the strip in their order, each with its state. One that is gone is left out. */
+export function membersOf(light, states) {
+  return listed(light?.attributes.members)
+    .map(({ entity_id: id, name = id }) => ({ id, name, state: states[id] }))
+    .filter(({ state }) => state);
 }
 
 /** Returns the three colours of the strip. What the light does not say is white, or black. */
@@ -889,6 +896,50 @@ class Pace {
   }
 }
 
+/** A row for one bulb: its name, and a slider for its own brightness. */
+class Bulb {
+  constructor(id, send) {
+    this.id = id;
+    this.name = el("span", { class: "name" });
+    this.slider = brightness((service, data) => send(service, data, id), "thin");
+    this.element = el("div", { class: "bulb" }, this.name, this.slider.element);
+  }
+
+  show({ name, state }) {
+    write(this.name, name);
+    mark(this.element, "title", name); // a long one is cut off
+    mark(this.element, "data-on", isOn(state));
+    mark(this.slider.element, "aria-label", name);
+    this.slider.disable(!isUsable(state));
+    this.slider.show(percentOf(state));
+  }
+}
+
+/** The bulbs of the strip. Each is a light of Home Assistant, and is told so by itself (docs/adr/0023). */
+class Bulbs {
+  #rows = [];
+
+  constructor(send) {
+    this.send = send;
+    this.list = el("div");
+    this.element = el("section", { class: "bulbs", role: "group", "aria-label": "Bulbs" }, el("p", {}, "Bulbs"), this.list);
+  }
+
+  show(members) {
+    this.element.hidden = !members.length;
+    if (members.map(({ id }) => id).join() !== this.#rows.map(({ id }) => id).join()) {
+      this.drop(); // a finger may still be on one that goes away
+      this.#rows = members.map(({ id }) => new Bulb(id, this.send));
+      this.list.replaceChildren(...this.#rows.map((row) => row.element));
+    }
+    this.#rows.forEach((row, i) => row.show(members[i]));
+  }
+
+  drop() {
+    for (const { slider } of this.#rows) slider.drop();
+  }
+}
+
 /** A round button for one of Home Assistant's preset colours. */
 class Preset {
   constructor(choose) {
@@ -968,6 +1019,7 @@ class Popup {
     };
     const select = (option, { entity }) => send("select.select_option", { option }, entity);
     this.palette = new Choice("Palette", select);
+    this.bulbs = new Bulbs(send);
     this.direction = new Choice("Direction", select);
     this.choices = [this.effects, this.palette, this.direction];
     for (const choice of this.choices) {
@@ -993,6 +1045,7 @@ class Popup {
         this.effects.element,
         ...Object.values(this.paces).map((pace) => pace.element),
         this.palette.element,
+        this.bulbs.element,
         this.direction.element,
       ),
     );
@@ -1031,6 +1084,7 @@ class Popup {
   close() {
     this.#drop();
     for (const { slider } of Object.values(this.paces)) slider.drop();
+    this.bulbs.drop();
     this.element.close();
   }
 
@@ -1103,6 +1157,7 @@ class Popup {
     this.palette.entity = palette.id;
     const palettes = isUsable(palette.state) ? palettesOf(palette.state, light) : [];
     this.palette.show(palettes, matters("palette") ? "" : unused("the palette"));
+    this.bulbs.show(membersOf(light, hass.states));
     this.direction.entity = direction.id;
     const ways = isUsable(direction.state) && matters("direction") ? direction.state : undefined;
     this.direction.show(
@@ -1257,6 +1312,7 @@ export class FauxledCard extends (globalThis.HTMLElement ?? class {}) {
       companions[control] = { id, state: states[id] };
       this.#watched.push(id ?? companion(entity, control)); // one that is not there may still come
     }
+    this.#watched.push(...listed(light?.attributes.members).map((member) => member.entity_id));
     const seen = {
       hass: this.#hass,
       light,
@@ -1425,7 +1481,7 @@ svg { display: block; width: 24px; height: 24px; flex: none; }
 .thin:focus-visible { outline: none; }
 .thin:focus-visible .bar::after { outline: 2px solid var(--accent); outline-offset: 2px; }
 [data-held] .bar { transition: none; }
-[data-empty] .bar { display: none; }
+[data-empty]:not(.thin) .bar { display: none; } /* a thin one keeps its handle, at the very left */
 [aria-disabled="true"] { cursor: default; opacity: 0.5; }
 
 dialog {
@@ -1503,7 +1559,7 @@ canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
 .preset { position: relative; height: 40px; border-radius: 50%; background: var(--preset); box-shadow: inset 0 0 0 1px var(--line); }
 .preset[aria-pressed="true"]:focus-visible { outline-offset: 8px; }
 
-.choice, .pace { margin-top: 12px; border-radius: var(--corner); background: var(--soft); }
+.choice, .pace, .bulbs { margin-top: 12px; border-radius: var(--corner); background: var(--soft); }
 .choice { overflow: hidden; scroll-margin: 16px; }
 .choose { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 12px; border-radius: inherit; text-align: start; }
 .choose .value { overflow: hidden; margin-inline-start: auto; color: var(--faint); text-overflow: ellipsis; white-space: nowrap; }
@@ -1511,6 +1567,10 @@ canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
 .pace { padding: 10px 12px 0; }
 .pace p { display: flex; justify-content: space-between; gap: 12px; }
 .pace .value { color: var(--faint); }
+.bulbs { padding: 10px 12px 0; }
+.bulb { --color: var(--off); display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: 4px; }
+.bulb[data-on] { --color: var(--on); }
+.bulb .name { color: var(--faint); }
 .choose svg { transition: transform 180ms ease-in-out; }
 .choose[aria-expanded="true"] svg { transform: rotate(180deg); }
 .choose:focus-visible, .option:focus-visible { outline-offset: -2px; }

@@ -1,0 +1,256 @@
+// What the card works out, without a page around it. Run with: node --test tests/js/*.test.mjs
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import {
+  colorsOf,
+  companion,
+  effectsOf,
+  fractionOf,
+  gradientCss,
+  hsAt,
+  hsToRgb,
+  kelvinToRgb,
+  palettesOf,
+  percentOf,
+  placeOf,
+  rgbToHs,
+  statusOf,
+  temperatureCss,
+  valueAt,
+  wheelPixels,
+} from "../../custom_components/fauxled/www/fauxled-card.js";
+
+const STRIP = JSON.parse(readFileSync(new URL("strip.json", import.meta.url), "utf8"));
+const LIGHT = STRIP["light.shelf"];
+const PALETTE = STRIP["select.shelf_palette"];
+const ORANGE = [255, 160, 0];
+const BLACK = [0, 0, 0];
+
+const light = (attributes, state = "on") => ({ state, attributes: { ...LIGHT.attributes, ...attributes } });
+
+// --- the entities of a strip ---------------------------------------------------------------------
+
+test("the other entities of a strip are found by its name", () => {
+  assert.equal(companion("light.living_spots", "palette"), "select.living_spots_palette");
+  assert.equal(companion("light.living_spots", "direction"), "select.living_spots_direction");
+});
+
+test("the brightness is a percentage, and never 0 while the strip is on", () => {
+  assert.equal(percentOf(light({ brightness: 255 })), 100);
+  assert.equal(percentOf(light({ brightness: 158 })), 62);
+  assert.equal(percentOf(light({ brightness: 1 })), 1);
+  assert.equal(percentOf(light({ brightness: 255 }, "off")), 0);
+  assert.equal(percentOf({ state: "on", attributes: {} }), 100); // a light that cannot be dimmed
+  assert.equal(percentOf(undefined), 0);
+});
+
+test("the state says what is on, and how fast a native effect is", () => {
+  const status = (state) => statusOf({}, state).join(" · ");
+
+  assert.equal(status(LIGHT), "On · Aurora (native) · 4 s/spot");
+  assert.equal(status(light({ seconds_per_spot: 0.7 })), "On · Aurora (native) · 0.7 s/spot");
+  // Spread stands still, and WLED's effects have a speed instead.
+  assert.equal(status(light({ effect: "Spread", controls: { palette: "Its colors" } })), "On · Spread");
+  assert.equal(status(light({ effect: "L-Rainbow", controls: { speed: "Speed" } })), "On · L-Rainbow");
+  assert.equal(status(light({ effect: "Solid", controls: { color1: "Fx" } })), "On");
+  assert.equal(status(light({ effect: null }, "off")), "Off");
+  assert.equal(status({ state: "unavailable", attributes: {} }), "Unavailable");
+  assert.equal(status({ state: "on", attributes: {} }), "On");
+  assert.equal(status(undefined), "Not found");
+});
+
+test("the state is in the language and the numbers of the user", () => {
+  const hass = {
+    formatEntityState: (state) => ({ on: "Aan" })[state.state],
+    formatEntityAttributeValue: ({ attributes }, name) => String(attributes[name]).replace(".", ","),
+  };
+
+  assert.deepEqual(statusOf(hass, light({ seconds_per_spot: 0.7 })), ["Aan", "Aurora (native)", "0,7 s/spot"]);
+});
+
+// --- effects -------------------------------------------------------------------------------------
+
+test("the effects are those of the strip, in its order, with the one that is on", () => {
+  const effects = effectsOf(LIGHT);
+
+  assert.deepEqual(effects.map((effect) => effect.name), LIGHT.attributes.effect_list);
+  assert.deepEqual(effects.filter((effect) => effect.chosen).map((effect) => effect.name), ["Aurora (native)"]);
+});
+
+test("an effect that does not suit the strip says why", () => {
+  const refused = (state) => effectsOf(state).filter((effect) => effect.refused).map(({ name, refused }) => [name, refused]);
+
+  assert.deepEqual(refused(LIGHT), [["Duet", "Duet is for at most 8 lights, and this strip has 9"]]);
+  // An older FauxLed names the effect, but gives no reason.
+  assert.deepEqual(refused(light({ unsuitable_reasons: undefined })), [["Duet", "Does not suit the lights of this strip"]]);
+  assert.deepEqual(refused(light({ unsuitable_effects: undefined })), []);
+});
+
+test("a strip that says nothing has no effects", () => {
+  assert.deepEqual(effectsOf({ state: "unavailable", attributes: {} }), []);
+  assert.deepEqual(effectsOf(undefined), []);
+});
+
+// --- palettes ------------------------------------------------------------------------------------
+
+test("a gradient has every stop at its place", () => {
+  assert.equal(
+    gradientCss([[0, 255, 0, 0], [51, 0, 255, 0], [51, 1, 2, 3], [255, 0, 0, 255]], []),
+    "linear-gradient(to right, rgb(255, 0, 0) 0%, rgb(0, 255, 0) 20%, rgb(1, 2, 3) 20%, rgb(0, 0, 255) 100%)",
+  );
+});
+
+test("a stop can be one of the colours of the strip", () => {
+  const colors = [ORANGE, [0, 0, 255], [9, 9, 9]];
+
+  assert.equal(
+    gradientCss([[0, 3], [128, 2], [255, 1]], colors, "to right in oklab"),
+    "linear-gradient(to right in oklab, rgb(9, 9, 9) 0%, rgb(0, 0, 255) 50.2%, rgb(255, 160, 0) 100%)",
+  );
+  // A gradient of one stop is no CSS, so a single colour goes from one end to the other.
+  assert.equal(gradientCss([[0, 1]], colors), "linear-gradient(to right, rgb(255, 160, 0) 0%, rgb(255, 160, 0) 100%)");
+});
+
+test("the colours of the strip come from whatever the light says of them", () => {
+  assert.deepEqual(colorsOf(light({ colors: [[1, 2, 3], [4, 5, 6], [7, 8, 9]] })), [[1, 2, 3], [4, 5, 6], [7, 8, 9]]);
+  assert.deepEqual(colorsOf(light({ colors: undefined, rgb_color: [1, 2, 3] })), [[1, 2, 3], BLACK, BLACK]);
+  assert.deepEqual(colorsOf(light({ colors: undefined, hs_color: [240, 100] })), [[0, 0, 255], BLACK, BLACK]);
+  assert.deepEqual(colorsOf(light({ colors: undefined })), [[255, 255, 255], BLACK, BLACK]);
+  assert.deepEqual(colorsOf(undefined), [[255, 255, 255], BLACK, BLACK]);
+});
+
+test("every palette has a gradient, or says why there is none", () => {
+  const palettes = palettesOf(PALETTE, light({ colors: [[1, 2, 3], [4, 5, 6], [7, 8, 9]] }));
+  const { Party, ...others } = Object.fromEntries(palettes.map((palette) => [palette.name, palette]));
+
+  assert.deepEqual(palettes.map((palette) => palette.name), PALETTE.attributes.options);
+  assert.deepEqual(palettes.filter((palette) => palette.chosen).map((palette) => palette.name), ["Default"]);
+  assert.match(Party.css, /^linear-gradient\(.*rgb\(155, 0, 213\) 0%, rgb\(189, 0, 184\) 6\.7%, /);
+  assert.match(others["* Color 1"].css, /rgb\(1, 2, 3\) 0%/);
+  assert.match(others["* Colors 1&2"].css, /rgb\(1, 2, 3\) 33\.3%, rgb\(4, 5, 6\) 66\.7%/);
+  assert.match(others["* Color Gradient"].css, /rgb\(7, 8, 9\) 0%, rgb\(4, 5, 6\) 50\.2%, rgb\(1, 2, 3\) 100%/);
+  assert.deepEqual([others.Default.css, others.Default.note], [undefined, "Every effect has its own"]);
+  assert.deepEqual(
+    [others["* Random Cycle"].css, others["* Random Cycle"].note],
+    [undefined, "Random colors that keep changing"],
+  );
+});
+
+test("the palettes of an older FauxLed have names, but no gradients", () => {
+  const { gradients: _, ...attributes } = PALETTE.attributes;
+
+  const palettes = palettesOf({ state: "Party", attributes }, LIGHT);
+
+  assert.deepEqual(palettes.map((palette) => palette.name), PALETTE.attributes.options);
+  assert.ok(palettes.every((palette) => palette.css === undefined && palette.note === undefined));
+  assert.deepEqual(palettesOf(undefined, LIGHT), []);
+  assert.deepEqual(palettesOf({ state: "unavailable", attributes: {} }, undefined), []);
+});
+
+// --- sliders -------------------------------------------------------------------------------------
+
+test("a slider goes evenly from one end to the other", () => {
+  assert.equal(valueAt(0, 1801, 6535), 1801);
+  assert.equal(valueAt(0.5, 1801, 6535), 4168);
+  assert.equal(valueAt(1, 1801, 6535), 6535);
+  assert.equal(valueAt(-0.2, 1801, 6535), 1801); // a finger beyond the end
+  assert.equal(valueAt(7, 0, 100), 100);
+  for (const kelvin of [1801, 2700, 4000, 6535]) {
+    assert.equal(valueAt(fractionOf(kelvin, 1801, 6535), 1801, 6535), kelvin);
+  }
+  assert.equal(fractionOf(9000, 1801, 6535), 1);
+  assert.equal(fractionOf(undefined, 1801, 6535), 0);
+  assert.equal(fractionOf(2700, 2700, 2700), 0); // a lamp with only one white
+});
+
+// --- colours -------------------------------------------------------------------------------------
+
+test("hue and saturation become the brightest colour that has them", () => {
+  assert.deepEqual(hsToRgb([0, 100]), [255, 0, 0]);
+  assert.deepEqual(hsToRgb([60, 100]), [255, 255, 0]);
+  assert.deepEqual(hsToRgb([240, 50]), [128, 128, 255]);
+  assert.deepEqual(hsToRgb([123, 0]), [255, 255, 255]);
+  assert.deepEqual(hsToRgb([360, 100]), [255, 0, 0]);
+});
+
+test("a colour has the same hue and saturation at any brightness", () => {
+  assert.deepEqual(rgbToHs([255, 0, 0]), [0, 100]);
+  assert.deepEqual(rgbToHs([0, 0, 40]), [240, 100]);
+  assert.deepEqual(rgbToHs([255, 0, 255]), [300, 100]);
+  assert.deepEqual(rgbToHs([80, 80, 80]), [0, 0]);
+  assert.deepEqual(rgbToHs(BLACK), [0, 0]);
+});
+
+test("every hue and saturation comes back", () => {
+  for (let hue = 0; hue < 360; hue += 7) {
+    for (const saturation of [20, 55, 100]) {
+      const [back, purity] = rgbToHs(hsToRgb([hue, saturation]));
+      const away = Math.abs(back - hue) % 360;
+      assert.ok(Math.min(away, 360 - away) < 1.5, `${hue} became ${back}`);
+      assert.ok(Math.abs(purity - saturation) < 0.5, `${saturation} became ${purity}`);
+    }
+  }
+});
+
+test("a white has the colour that the core gives it", () => {
+  // From temperature_to_rgb() in src/fauxled/color.py.
+  const whites = [
+    [1801, [255, 126, 0]],
+    [2200, [255, 150, 47]],
+    [2700, [255, 173, 88]],
+    [4000, [255, 211, 165]],
+    [5000, [255, 230, 208]],
+    [6535, [255, 249, 255]],
+    [9000, [214, 223, 255]],
+  ];
+
+  for (const [kelvin, expected] of whites) {
+    const color = kelvinToRgb(kelvin);
+    const off = color.map((channel, i) => Math.abs(channel - expected[i]));
+    assert.ok(Math.max(...off) <= 1, `${kelvin} K is ${color} instead of ${expected}`);
+  }
+});
+
+test("the temperatures of a slider are those of the light", () => {
+  const css = temperatureCss(1801, 6535);
+
+  assert.ok(css.startsWith(`linear-gradient(to right, rgb(${kelvinToRgb(1801).join(", ")}) 0%, `));
+  assert.ok(css.endsWith(`, rgb(${kelvinToRgb(6535).join(", ")}) 100%)`));
+});
+
+// --- the colour wheel ----------------------------------------------------------------------------
+
+test("the wheel has hues round about and white in the middle", () => {
+  assert.deepEqual(hsAt(0, 0), [0, 0]);
+  assert.deepEqual(hsAt(1, 0), [0, 100]);
+  assert.deepEqual(hsAt(0, 1), [90, 100]);
+  assert.deepEqual(hsAt(-0.5, 0), [180, 50]);
+  assert.deepEqual(hsAt(0, -0.25), [270, 25]);
+  assert.deepEqual(hsAt(3, 0), [0, 100]); // a finger outside picks the edge
+  assert.deepEqual(hsAt(1, -0.0001), [0, 100]); // and never a hue of 360
+});
+
+test("the place of a colour on the wheel is where it is picked", () => {
+  for (const color of [[0, 100], [45, 30], [200, 80], [359, 100], [0, 0]]) {
+    const { x, y } = placeOf(color);
+    assert.deepEqual(hsAt(x, y), color);
+  }
+});
+
+test("the wheel shows at every place the colour that one picks there", () => {
+  const size = 41;
+  const pixels = wheelPixels(size);
+
+  assert.equal(pixels.length, 4 * size * size);
+  for (const [column, row] of [[20, 20], [40, 20], [20, 0], [30, 25], [3, 18]]) {
+    const at = 4 * (row * size + column);
+    const [x, y] = [column, row].map((place) => ((place + 0.5) / size) * 2 - 1);
+    const picked = hsToRgb(hsAt(x, y));
+    const drawn = [...pixels.slice(at, at + 3)];
+    assert.ok(drawn.every((channel, i) => Math.abs(channel - picked[i]) <= 3), `${drawn} is not ${picked}`);
+    assert.equal(pixels[at + 3], 255);
+  }
+});

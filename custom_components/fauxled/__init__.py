@@ -13,6 +13,7 @@ from homeassistant.helpers.entity_registry import EventEntityRegistryUpdatedData
 from homeassistant.helpers.event import async_track_entity_registry_updated_event
 from homeassistant.helpers.typing import ConfigType
 
+from .card import async_setup_card
 from .const import CONF_CALIBRATION, CONF_FIXTURES, DOMAIN
 from .runtime import FauxLedConfigEntry, Runtime
 from .services import async_setup_services
@@ -22,8 +23,9 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up what all strips share: the services."""
+    """Set up what all strips share: the services and the card."""
     async_setup_services(hass)
+    await async_setup_card(hass)
     return True
 
 

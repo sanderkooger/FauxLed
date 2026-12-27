@@ -212,7 +212,7 @@ class Runtime:
             return err
         return None
 
-    def _refusal(self, err: UnfitError) -> ServiceValidationError:
+    def refusal(self, err: UnfitError) -> ServiceValidationError:
         """Say in the words of the user why the strip cannot show an effect."""
         only_one = [
             f.entity_id for f in self.fixtures if f.capabilities and not f.capabilities.white
@@ -269,7 +269,7 @@ class Runtime:
         try:
             self.look = await self._change(change, seconds * 1000, now)
         except UnfitError as err:
-            raise self._refusal(err) from err
+            raise self.refusal(err) from err
         self._news.set()
 
     async def async_set(self, *, master_speed: float | None = None, **controls: Any) -> None:
@@ -507,7 +507,7 @@ class Runtime:
         if self._testing:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="test_running")
         for err in filter(None, map(self.unfit, codes)):
-            raise self._refusal(err) from err
+            raise self.refusal(err) from err
         self._testing = True
         test = SelfTest(self.fixtures, self.delivery_mode)
         try:

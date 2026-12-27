@@ -20,8 +20,10 @@ Never paste or translate WLED's code. FauxLed is written from how WLED looks and
 documentation; [docs/provenance.md](docs/provenance.md) says what may be used.
 
 Run every gate with `uvx pre-commit run --all-files`, or install the hooks once with
-`uvx pre-commit install`. CI runs the same checks on Python 3.13 and 3.14. The next version depends
-on your commit messages, so they have [rules](#commit-messages) too. The form for pull requests has
+`uvx pre-commit install`. CI runs the same checks on Python 3.13 and 3.14. If you change the card,
+or what a strip reports, run `node --test tests/js/*.test.mjs` as well. That needs Node 20 or later,
+and no packages. The next version depends on your commit messages, so they have
+[rules](#commit-messages) too. The form for pull requests has
 [a checklist](.github/PULL_REQUEST_TEMPLATE.md).
 
 ### Try it on your lights

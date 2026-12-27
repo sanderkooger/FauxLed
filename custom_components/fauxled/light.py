@@ -65,7 +65,7 @@ class StripLight(LightEntity, RestoreEntity):
     _attr_supported_features = LightEntityFeature.EFFECT | LightEntityFeature.TRANSITION
     _attr_effect_list = EFFECT_NAMES
     _unrecorded_attributes = frozenset(
-        {"controls", "palette_list", "playlist", "unsuitable_effects"}
+        {"controls", "palette_list", "playlist", "unsuitable_effects", "unsuitable_reasons"}
     )
 
     def __init__(self, entry: FauxLedConfigEntry) -> None:
@@ -127,6 +127,8 @@ class StripLight(LightEntity, RestoreEntity):
         else:
             mode = ColorMode.RGB if ColorMode.RGB in modes else ColorMode.BRIGHTNESS
         playlist = look["playlist"]
+        unfit = {native.name: runtime.unfit(native.code) for native in NATIVES.values()}
+        refused = {name: str(runtime.refusal(err)) for name, err in unfit.items() if err}
 
         self._attr_available = any(fixture.ready for fixture in runtime.fixtures)
         self._attr_is_on = runtime.on
@@ -150,9 +152,8 @@ class StripLight(LightEntity, RestoreEntity):
             "playlist_entry": playlist and playlist["entry"] % len(playlist["entries"]) + 1,
             "delivery_mode": runtime.delivery_mode_now,
             "palette_list": PALETTE_NAMES,
-            "unsuitable_effects": [
-                spec.name for spec in NATIVES.values() if runtime.unfit(spec.code)
-            ],
+            "unsuitable_effects": [*refused],
+            "unsuitable_reasons": refused,
         }
 
     def _in_range(self, kelvin: int) -> int:

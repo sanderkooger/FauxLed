@@ -50,6 +50,18 @@ jobs:
       - run: uv run pytest -q --ignore=tests/ha --cov=fauxled --cov-fail-under=90
       - run: uv run pytest -q tests/ha --cov=custom_components.fauxled --cov-fail-under=90
 
+  card:
+    name: Card
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - *download
+      - *switch
+      # The runner comes with Node, and these tests need no packages (docs/adr/0021).
+      - run: node --test tests/js/*.test.mjs
+
   hassfest:
     name: hassfest
     runs-on: ubuntu-latest

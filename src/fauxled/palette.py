@@ -24,6 +24,7 @@ from fauxled.rng import Random
 
 type Colors = tuple[RGB, RGB, RGB]
 type Stops = list[tuple[float, RGB]]
+type Layout = list[tuple[float, int]]  # which of the strip's own colours is where, counted from 1
 
 
 class Wrap(Enum):
@@ -112,6 +113,20 @@ def sampler(palette: int, colors: Colors, random: Random, strip_ms: float, wrap:
     return _stored(palette, wrap)
 
 
+def gradient(palette: int, third: RGB) -> Stops | Layout | None:
+    """Return the stops of a palette for somebody who wants to draw it.
+
+    One that is made of the strip's own colours has their numbers, so that the drawing can follow
+    them. ``third`` is the last of them, which "* Colors Only" leaves out while it is black. There
+    is nothing to draw if a palette changes by itself or depends on the effect.
+    """
+    if palette in (Meta.DEFAULT, Meta.RANDOM_CYCLE):
+        return None
+    if palette <= Meta.COLORS_ONLY:
+        return _layout(Meta(palette), third)
+    return _stored(palette, Wrap.NEVER).stops(moving=False)
+
+
 @cache
 def _stored(palette: int, wrap: Wrap) -> Sampler:
     palettes = load_palettes()
@@ -130,27 +145,30 @@ def _stored(palette: int, wrap: Wrap) -> Sampler:
 
 @lru_cache(maxsize=32)
 def _from_colors(palette: Meta, colors: Colors, wrap: Wrap) -> Sampler:
+    layout = _layout(palette, colors[2])
+    return Sampler([(place, colors[number - 1]) for place, number in layout], wrap)
+
+
+def _layout(palette: Meta, third: RGB) -> Layout:
     """Lay out the colour selectors the way the previews in WLED's documentation show them."""
-    first, second, third = colors
     match palette:
         case Meta.COLORS_1_AND_2:
-            stops = [(0.0, first), (1 / 3, first), (2 / 3, second), (1.0, second)]
+            return [(0.0, 1), (1 / 3, 1), (2 / 3, 2), (1.0, 2)]
         case Meta.COLOR_GRADIENT:
-            stops = [(0.0, third), (0.5, second), (1.0, first)]
+            return [(0.0, 3), (0.5, 2), (1.0, 1)]
         case Meta.COLORS_ONLY:
-            stops = _bands((first, second) if third == BLACK else colors)
+            return _bands(2 if third == BLACK else 3)
         case _:
-            stops = [(0.0, first)]
-    return Sampler(stops, wrap)
+            return [(0.0, 1)]
 
 
-def _bands(colors: tuple[RGB, ...]) -> Stops:
+def _bands(count: int) -> Layout:
     """Give each colour an equal part, with a blend of one sixteenth between two of them."""
-    stops: Stops = [(0.0, colors[0])]
-    for i in range(1, len(colors)):
-        border = i / len(colors)
-        stops += [(border - 1 / 32, colors[i - 1]), (border + 1 / 32, colors[i])]
-    return [*stops, (1.0, colors[-1])]
+    layout: Layout = [(0.0, 1)]
+    for number in range(1, count):
+        border = number / count
+        layout += [(border - 1 / 32, number), (border + 1 / 32, number + 1)]
+    return [*layout, (1.0, count)]
 
 
 # --- "* Random Cycle" -----------------------------------------------------------------------------

@@ -8,7 +8,7 @@ from hypothesis import strategies as st
 
 from fauxled.color import BLACK, RGB, mix, rgb_to_hsv
 from fauxled.manifest import Palette, load_palettes
-from fauxled.palette import CYCLE_MS, Meta, Sampler, Wrap, sampler
+from fauxled.palette import CYCLE_MS, Meta, Sampler, Wrap, gradient, sampler
 from fauxled.rng import Random
 
 ORANGE, TEAL, PINK = RGB(255, 160, 0), RGB(0, 120, 140), RGB(255, 60, 120)
@@ -204,6 +204,45 @@ def test_meta_palettes_follow_the_colour_selectors(palette: Meta) -> None:
     after = sampled(palette, 0, 0.25, 0.5, 0.75, 1, colors=(PINK, ORANGE, TEAL))
 
     assert all(one != other for one, other in zip(before, after, strict=True))
+
+
+# --- the stops, for who draws a palette -----------------------------------------------------------
+
+
+@pytest.mark.parametrize("palette", STORED, ids=lambda palette: palette.name)
+def test_the_gradient_of_a_stored_palette_has_its_stops(palette: Palette) -> None:
+    assert gradient(palette.index, PINK) == stops_of(palette)
+
+
+def test_the_gradient_of_a_computed_palette_names_the_colours_of_the_strip() -> None:
+    assert gradient(Meta.COLOR_1, PINK) == [(0, 1)]
+    assert gradient(Meta.COLORS_1_AND_2, PINK) == [(0, 1), (1 / 3, 1), (2 / 3, 2), (1, 2)]
+    assert gradient(Meta.COLOR_GRADIENT, PINK) == [(0, 3), (0.5, 2), (1, 1)]
+    three, two = gradient(Meta.COLORS_ONLY, PINK), gradient(Meta.COLORS_ONLY, BLACK)
+    assert three is not None
+    assert two is not None
+    assert [color for _, color in three] == [1, 1, 2, 2, 3, 3]
+    assert [color for _, color in two] == [1, 1, 2, 2]
+
+
+@pytest.mark.parametrize("third", [PINK, BLACK])
+@pytest.mark.parametrize("palette", range(Meta.COLOR_1, len(BY_NAME)))
+def test_a_palette_can_be_drawn_from_its_gradient(palette: int, third: RGB) -> None:
+    colors = (ORANGE, TEAL, third)
+    stops = gradient(palette, third)
+    assert stops is not None
+
+    drawn = Sampler(
+        [(at, color if isinstance(color, RGB) else colors[color - 1]) for at, color in stops],
+        Wrap.IF_MOVING,
+    )
+
+    places = [i / 32 for i in range(33)]
+    assert [*map(drawn, places)] == [*map(build(palette, colors), places)]
+
+
+def test_what_changes_by_itself_or_with_the_effect_has_no_gradient() -> None:
+    assert [gradient(palette, PINK) for palette in (Meta.DEFAULT, Meta.RANDOM_CYCLE)] == [None] * 2
 
 
 # --- random cycle ---------------------------------------------------------------------------------

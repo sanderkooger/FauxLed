@@ -155,7 +155,9 @@ S6, H2 and §10. WLED's effects, and everything else in this document, stay as t
 - **H5** Works in HA scenes, scripts, automations; scene snapshot/restore of the virtual state.
 - **H6** Diagnostics: per-fixture latency, dropped frames, last error — as diagnostic sensors and
   one-shot diagnostics download.
-- **H7** A Lovelace card is out of v1.
+- **H7** A Lovelace card is out of v1. *(Amended 27-12-2026: FauxLed has a card of its own, without
+  dependencies, for what one changes often: brightness, colour, effect and palette. It uses ordinary
+  actions, and a strip works without it, [ADR 0021](adr/0021-a-card-without-dependencies.md).)*
 - **H8** In-situ self-test service: callable from HA, runs a scripted effect sweep across the
   configured fixture kinds and writes a pass/fail report with measured per-fixture latency
   (Sander's "testing on Home Assistant itself").
@@ -178,6 +180,7 @@ S6, H2 and §10. WLED's effects, and everything else in this document, stay as t
 - **D7** `CONTRIBUTING.md`: no CLA; DCO sign-off optional; conventional commits; issue/PR templates;
   PR checklist.
 - **D8** CI gates: ruff, mypy --strict, pytest with coverage threshold, HA hassfest + HACS validation.
+  *(Since 27-12-2026 also the tests of the card, with Node's own test runner.)*
 - **D9** SemVer that follows from the commit messages (B6); a changelog that people write;
   deprecation policy: as long as the version begins with 0, a minor version may break something, and
   the changelog says so.

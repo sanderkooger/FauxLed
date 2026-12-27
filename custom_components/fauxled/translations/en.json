@@ -153,6 +153,9 @@
           },
           "unsuitable_effects": {
             "name": "Effects that do not suit these lights"
+          },
+          "unsuitable_reasons": {
+            "name": "Why they do not suit these lights"
           }
         }
       }
@@ -202,7 +205,12 @@
         }
       },
       "palette": {
-        "name": "Palette"
+        "name": "Palette",
+        "state_attributes": {
+          "gradients": {
+            "name": "Colors of each palette"
+          }
+        }
       }
     },
     "sensor": {

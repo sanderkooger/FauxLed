@@ -1,6 +1,6 @@
 # Architecture
 
-How FauxLed is built. The reasons and the measurements are in twenty decision records:
+How FauxLed is built. The reasons and the measurements are in twenty-one decision records:
 [ADR 0001](adr/0001-engine-design-and-language.md) about the engine,
 [ADR 0002](adr/0002-shipping-the-core.md) about packaging,
 [ADR 0003](adr/0003-driving-real-lights.md) about driving lights,
@@ -20,8 +20,8 @@ How FauxLed is built. The reasons and the measurements are in twenty decision re
 [ADR 0017](adr/0017-the-palette-compiler.md) about how a palette becomes a few knots,
 [ADR 0018](adr/0018-the-native-catalogue.md) about all native effects, and what they cost,
 [ADR 0019](adr/0019-aurora-as-fades.md) about northern lights that are made of fades,
-and [ADR 0020](adr/0020-the-legacy-prefix.md) about the names of effects, and old ones that stay
-valid.
+[ADR 0020](adr/0020-the-legacy-prefix.md) about the names of effects, and old ones that stay valid,
+and [ADR 0021](adr/0021-a-card-without-dependencies.md) about the card for dashboards.
 Codes such as R2 refer to [requirements.md](requirements.md), the specification.
 
 ## Two packages, one direction
@@ -71,9 +71,10 @@ the core inside the integration. In a checkout, the integration uses the install
 | Services (H3) and the self-test (H8) | `services.py`, `self_test.py` | built |
 | Setting up and changing a strip (H1, H4) | `config_flow.py` | built |
 | Sensors and the file for bug reports (H6) | `sensor.py`, `diagnostics.py` | built |
+| The card for dashboards, and how a page gets it (H7) | `www/fauxled-card.js`, `card.py` | built |
 
-CI runs the tests of both, hassfest and the HACS validation. If they pass on `main`, the commit
-messages decide whether there is a release and which version it gets
+CI runs the tests of both and of the card, hassfest and the HACS validation. If they pass on `main`,
+the commit messages decide whether there is a release and which version it gets
 ([ADR 0009](adr/0009-releases-from-commit-messages.md)). [CHANGELOG.md](../CHANGELOG.md) says what
 each one brings.
 
@@ -187,6 +188,25 @@ worker thread                  └─► Strip.let_pass ─► Strip.plan ─►
 - **Not every effect suits every strip.** `Strip.select`, `Strip.play` and `Strip.restore` raise an
   `UnfitError` for one that does not, and change nothing. The integration turns that into a message
   ([ADR 0018](adr/0018-the-native-catalogue.md#what-does-not-suit-a-strip)).
+
+## The card
+
+`www/fauxled-card.js` is the only part that runs in a browser. It is plain JavaScript without
+dependencies, and is not built from anything
+([ADR 0021](adr/0021-a-card-without-dependencies.md)):
+
+```text
+server     card.py: every page loads the file        the entities of the strip: states, actions
+                         │                                       │                  ▲
+browser                  └─► FauxledCard ◄── hass.states ────────┘                  │
+                             the tile, the popup ─────────── hass.callService() ────┘
+```
+
+It draws what the entities of a strip report, and does what somebody taps with ordinary actions. So
+it holds no state, and nothing in the integration knows whether there is a card. Two attributes are
+there for it: `gradients` of the list of palettes says where each palette has which colour, and
+`unsuitable_reasons` of the light why an effect is refused. The first comes from `gradient()` in the
+core's `palette.py`.
 
 ## Effects and the manifest
 

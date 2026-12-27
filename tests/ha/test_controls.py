@@ -6,6 +6,7 @@ import pytest
 from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.json import json_bytes
 from homeassistant.setup import async_setup_component
 
 from fakes import FakeLight, FakeTime, add_strip, call, control
@@ -75,6 +76,52 @@ async def test_the_palette_list_has_all_palettes(hass: HomeAssistant) -> None:
 
     options = hass.states.get(PALETTE).attributes["options"]
     assert options == [palette.name for palette in load_palettes()]
+
+
+async def test_the_palette_list_says_what_each_palette_looks_like(hass: HomeAssistant) -> None:
+    await add_strip(hass, FakeLight("a"))
+
+    attributes = hass.states.get(PALETTE).attributes
+    gradients = attributes["gradients"]
+    assert [*gradients] == attributes["options"]
+    # A stop is its position and its colour, on WLED's scale, as in the manifest.
+    stored = {palette.name: palette.stops or () for palette in load_palettes()}
+    assert gradients["Sunset"] == [[stop.position, *stop.rgb] for stop in stored["Sunset"]]
+    # One without positions is spread evenly.
+    assert gradients["Party"][:2] == [[0, *stored["Party"][0].rgb], [17, *stored["Party"][1].rgb]]
+    assert len(gradients["Party"]) == 16
+    # A colour of the strip is its number, so that whoever draws the palette can follow it.
+    assert gradients["* Color 1"] == [[0, 1]]
+    assert gradients["* Colors 1&2"] == [[0, 1], [85, 1], [170, 2], [255, 2]]
+    assert gradients["* Color Gradient"] == [[0, 3], [128, 2], [255, 1]]
+    # These two have no colours of their own.
+    assert {name for name, stops in gradients.items() if stops is None} == {
+        "Default",
+        "* Random Cycle",
+    }
+
+
+async def test_the_gradients_follow_the_third_colour(hass: HomeAssistant, clock: FakeTime) -> None:
+    await add_strip(hass, FakeLight("a", clock))
+
+    def bands() -> list[int]:
+        gradients = hass.states.get(PALETTE).attributes["gradients"]
+        return [number for _, number in gradients["* Colors Only"]]
+
+    assert bands() == [1, 1, 2, 2]  # the third colour is black at first, and then it is left out
+
+    await call(hass, "fauxled.set_colors", color3=[0, 0, 255])
+
+    assert bands() == [1, 1, 2, 2, 3, 3]
+
+
+async def test_the_gradients_are_small_and_stay_out_of_the_history(hass: HomeAssistant) -> None:
+    await add_strip(hass, FakeLight("a"))
+
+    state = hass.states.get(PALETTE)
+    assert len(json_bytes(state.attributes["gradients"])) < 12_000
+    # The recorder leaves these out, and stores no attributes at all of more than 16 kB.
+    assert {"gradients", "options"} <= state.state_info["unrecorded_attributes"]
 
 
 async def test_a_control_changes_the_strip(hass: HomeAssistant, clock: FakeTime) -> None:

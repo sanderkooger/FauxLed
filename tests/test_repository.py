@@ -23,6 +23,7 @@ WORKFLOWS = sorted(path.stem for path in (ROOT / ".github/workflows").iterdir())
 PACKAGE = ROOT / "src" / "fauxled"
 INTEGRATION = ROOT / "custom_components" / "fauxled"
 GATES = ("ruff check", "ruff format --check", "mypy src custom_components", "pytest -q")
+CARD_GATE = "node --test tests/js/*.test.mjs"
 EFFECT_COUNT = f"{len(EFFECTS)} of WLED's 165"
 ARCHITECTURE = "docs/architecture.md"
 DOCUMENTS = {
@@ -144,6 +145,9 @@ DOCUMENTS = {
         "Seconds per spot",
         "Softness",
         "`unsuitable_effects`",
+        "`unsuitable_reasons`",
+        "## The FauxLed card",
+        "`gradients`",
         "Fades on time",
         "only been tried on simulated lights",
         "recorder",
@@ -210,6 +214,14 @@ DOCUMENTS = {
         "stay valid for ever",
         "What an alias cannot do",
         '"Aurora (native)"',
+        "Left open",
+    ),
+    "docs/adr/0021-a-card-without-dependencies.md": (
+        "This amends H7",
+        "`gradients`",
+        "`unsuitable_reasons`",
+        "`add_extra_js_url()`",
+        "`node --test tests/js/*.test.mjs`",
         "Left open",
     ),
     "tools/PARSE_NOTES.md": ("219", "Flow Stripe", "Undetermined"),
@@ -295,6 +307,32 @@ def test_the_integration_holds_no_copy_of_the_core() -> None:
     assert not (INTEGRATION / "core").exists()
 
 
+def test_the_card_needs_nothing_but_a_browser_and_home_assistant() -> None:
+    card = (INTEGRATION / "www" / "fauxled-card.js").read_text(encoding="utf-8")
+    header = card.partition("\n\n")[0]
+
+    assert all(part in header for part in ("FauxLed card", "MITNC-1.1", "Dependencies: none"))
+    assert not re.search(r"^\s*import\b|\bimport\(|\bfrom \"|\brequire\(", card, re.MULTILINE)
+    assert not re.search(r"\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon)\b", card)
+    assert set(re.findall(r"https?://[^\s\"]+", card)) == {
+        "http://www.w3.org/2000/svg",  # a name, which nobody asks for
+        "https://github.com/sanderkooger/FauxLed/blob/main/docs/guide.md#the-fauxled-card",
+    }
+    # An element with a hyphen would be one of Home Assistant's, and those change without notice.
+    assert not [tag for tag in re.findall(r"\bel\(\s*\"(.+?)\"", card) if "-" in tag]
+    # Somebody else may choose the names of lights, so they must never be read as HTML.
+    assert not re.search(r"(inner|outer)HTML|insertAdjacentHTML|document\.write|\beval\b", card)
+
+
+def test_the_tests_of_the_card_need_nothing_but_node() -> None:
+    imported = re.compile(r"(?:\bfrom |^import |\bimport\()\"(.+?)\"", re.MULTILINE)
+
+    assert not list(ROOT.glob("package*.json"))
+    for path in (ROOT / "tests" / "js").glob("*.mjs"):
+        sources = imported.findall(path.read_text(encoding="utf-8"))
+        assert all(source.startswith(("node:", "./", "../")) for source in sources), path
+
+
 def test_the_texts_are_the_same_in_both_places() -> None:
     texts = (INTEGRATION / "strings.json").read_bytes()
 
@@ -330,6 +368,15 @@ def test_ci_runs_every_gate_on_every_supported_python() -> None:
     ]
     for gate in ("uv sync --all-extras", *GATES, *coverage):
         assert any(gate in command for command in commands), gate
+
+
+def test_ci_runs_the_tests_of_the_card() -> None:
+    job = load_yaml(".github/workflows/ci.yml")["jobs"]["card"]
+
+    assert job["runs-on"] == "ubuntu-latest"  # it comes with Node
+    assert job["steps"][-1]["run"] == CARD_GATE
+    # Like all others, it looks at the commit of a release, and not at what is pushed already.
+    assert [step["if"] for step in job["steps"] if "if" in step] == ["inputs.tag", "inputs.tag"]
 
 
 def test_ci_has_the_integration_validated() -> None:

@@ -181,6 +181,25 @@ async def test_the_next_effect_is_one_that_suits_the_strip(
     assert attribute(hass, "unsuitable_effects") == ["Duet", "Tide"]
 
 
+async def test_the_strip_says_why_an_effect_does_not_suit_it(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    await add_strip(hass, *lights_of(clock, 9))
+
+    reasons = attribute(hass, "unsuitable_reasons")
+
+    assert [*reasons] == attribute(hass, "unsuitable_effects")
+    assert reasons["Duet"] == "Duet is for at most 8 lights, and this strip has 9"
+    assert reasons["Tide"].startswith("Tide needs an adjustable white, which these lights do not")
+    # It is what somebody is told who chooses the effect all the same.
+    for effect, reason in reasons.items():
+        with pytest.raises(ServiceValidationError) as refused:
+            await call(hass, "light.turn_on", effect=effect)
+        assert str(refused.value) == reason
+    unrecorded = hass.states.get("light.shelf").state_info["unrecorded_attributes"]
+    assert {"unsuitable_effects", "unsuitable_reasons"} <= unrecorded
+
+
 def restored(hass: HomeAssistant, count: int, change: Any) -> None:
     """Let a strip have been on, with so many lights, before Home Assistant was restarted."""
     strip = Strip([f"light.l{i}" for i in range(count)])

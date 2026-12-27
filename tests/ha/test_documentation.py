@@ -43,6 +43,10 @@ async def test_the_example_works(
     if isinstance(example, list):
         example = {"alias": "The actions by themselves", "triggers": [], "actions": example}
     await add_strip(hass, FakeLight("a", clock), FakeLight("b", clock, modes=("color_temp",)))
+    if example.get("type") == "custom:fauxled-card":
+        # tests/js has the card itself use these examples.
+        assert hass.states.get(example["entity"]) is not None
+        return
     changes = async_capture_events(hass, "state_changed")
 
     assert await async_setup_component(hass, "automation", {"automation": example})

@@ -21,6 +21,13 @@ break something that worked before, and this file says so.
 
 ### Added
 
+- **The FauxLed card**, for dashboards. The tile says what a strip is doing, and has a slider for
+  its brightness. A tap on it opens the colour, the colour temperature, all effects, and **all
+  palettes with their colours**. It comes with FauxLed, so there is nothing else to install: edit a
+  dashboard, and search for FauxLed under **Add card**. So far, it has only been tried on simulated
+  lights. [How to use it](docs/guide.md#the-fauxled-card)
+- **Two attributes for cards and templates**: `gradients` of the list of palettes has the colours of
+  every palette, and `unsuitable_reasons` of a strip says why an effect does not suit its lights.
 - **Thirteen native effects**, for bulbs that answer slowly. They are FauxLed's own, and made of
   fades instead of frames: a light is told a colour and how long to take, and does the rest by
   itself. Eight lights get 1.5 commands a second in Runner, and 80 in L-Rainbow. They come right

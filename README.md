@@ -43,6 +43,9 @@ whiten, that works in scenes, scripts, automations and voice, like any other lig
   embers, a sunrise and northern lights. They tell a bulb where to fade and how long to take, once
   every few seconds instead of ten times in one. So far, they have only been tried on simulated
   lights. [Native effects](docs/guide.md#native-effects)
+- **A card for dashboards**, with nothing else to install: what the strip is doing, its brightness,
+  and one tap away all effects, and all palettes with their colours.
+  [The FauxLed card](docs/guide.md#the-fauxled-card)
 - **A self-test** that plays every effect and reports how many commands each light answered — so
   you know whether your bulbs keep up.
 - **It tells the truth.** Where a light is slow, the strip slows with it; numbers mean what they
@@ -108,8 +111,8 @@ A `.gif` plays in real time; a `.png` shows the whole run at once, as above.
 
 The README is the short tour. The rest lives in its own files:
 
-- [docs/guide.md](docs/guide.md) — using FauxLed in Home Assistant: lights that work, options,
-  controls, services, playlists, the self-test, limitations, troubleshooting
+- [docs/guide.md](docs/guide.md) — using FauxLed in Home Assistant: lights that work, options, the
+  card, controls, services, playlists, the self-test, limitations, troubleshooting
 - [docs/parity.md](docs/parity.md) — every WLED effect, and whether FauxLed has it
 - [Benchmarks.md](Benchmarks.md) — how many frames a second real bulbs reach
 - [CHANGELOG.md](CHANGELOG.md) — what changes from one version to the next
@@ -141,6 +144,8 @@ The decisions behind it, each with its reasons and measurements:
 - [ADR 0018](docs/adr/0018-the-native-catalogue.md): all native effects, and what they cost
 - [ADR 0019](docs/adr/0019-aurora-as-fades.md): northern lights, made of fades
 - [ADR 0020](docs/adr/0020-the-legacy-prefix.md): the prefix `L-`, and old names that stay valid
+- [ADR 0021](docs/adr/0021-a-card-without-dependencies.md): the card for dashboards, without
+  dependencies
 
 ## Contributing
 

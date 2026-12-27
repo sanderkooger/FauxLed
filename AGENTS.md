@@ -31,6 +31,8 @@ open. Next to them it has thirteen [native effects](#adding-a-native-effect), wh
 | `…/fixture.py` | `Fixture`: pace, latency and failures of one light |
 | `…/adapters.py` | `Adapter`: turns a colour, or plain white light, into a command for one light |
 | `…/light.py`, `services.py` | The strip as a light, and the services that act on it |
+| `…/www/fauxled-card.js` | The card for dashboards: one file of plain JavaScript, which nothing builds |
+| `…/card.py` | Serves the card, and has every page of Home Assistant load it |
 | `…/number.py`, `select.py`, `sensor.py` | The numbers, the lists of palettes, directions and delivery modes, and the sensors; `entity.py` has what they share |
 | `…/config_flow.py`, `diagnostics.py`, `self_test.py` | Setting up, the file for bug reports, the self-test |
 | `…/strings.json`, `translations/en.json` | All texts. The two files are the same. |
@@ -47,6 +49,7 @@ open. Next to them it has thirteen [native effects](#adding-a-native-effect), wh
 | `.github/workflows/` | `ci.yml` runs all checks, `commits.yml` checks the messages of a pull request, and `release.yml` makes the releases |
 | `tests/` | The tests of the core. `golden_frames.json` holds a hash of what each of WLED's effects draws, and `golden_traces.json` who is told what and when in a native one. `bulbs.py` has simulated bulbs that fade, `courses.py` puts a native effect on a strip, and `old_names.py` has the names that WLED's effects had before their prefix. |
 | `tests/ha/` | The tests of the integration, with fake lights and fake time in `fakes.py` |
+| `tests/js/` | The tests of the card. `dom.mjs` is a page that is made up, and `strip.json` has what a real strip reports. |
 | `docs/guide.md` | How to use FauxLed in Home Assistant. Tests run its examples and those in the README. |
 | `docs/parity.md` | Which WLED effects are implemented, planned, partial or out of scope, and why |
 | `docs/architecture.md` | How it is built, and what is still open |
@@ -67,7 +70,8 @@ uv run mypy src custom_components                     # strict typing
 uv run pytest -q                                      # all tests
 uv run pytest -q --ignore=tests/ha                    # only the core
 uv run pytest -q tests/ha                             # only the integration
-uvx pre-commit run --all-files                        # all gates at once
+node --test tests/js/*.test.mjs                       # the card; needs Node 20, and no packages
+uvx pre-commit run --all-files                        # all gates for Python at once
 
 uv run fauxled list                                   # effects (* marks the built ones), palettes
 uv run fauxled preview --effect "L-Wipe" --out a.png  # a row for each frame; .gif for an animation
@@ -330,6 +334,29 @@ must not keep one ([ADR 0006](docs/adr/0006-wleds-controls-in-home-assistant.md)
 `sensor.py`, to `icons.json`, to both files with texts and to the guide. **Another kind of entity**
 needs a file of its own, named after the platform, and a place in `PLATFORMS` in `__init__.py`.
 
+## Changing the card
+
+`www/fauxled-card.js` is what a browser loads: there is nothing to build.
+[ADR 0021](docs/adr/0021-a-card-without-dependencies.md) has the reasons for all of this.
+
+- **No dependencies.** No package, nothing from another address, and none of Home Assistant's
+  elements, such as `ha-card`. A test looks for these. Never copy code from its frontend or from a
+  library.
+- **It only knows what Home Assistant documents for cards**: `setConfig()`, `hass.states`,
+  `hass.callService()` and the few others that the ADR lists. If it has to know something about a
+  strip, make that an attribute of the entity.
+- **Never fail because something is missing.** An older FauxLed has fewer attributes, and a light
+  that is not there has none. Hide what cannot be shown.
+- **Write the test first**, in `tests/js/card.test.mjs`: find a control by its role and its name,
+  like a screen reader does, use it, and look at `home.calls`. What needs no page is a plain
+  function, with its test in `helpers.test.mjs`.
+- **If a strip reports something new**, add it to `tests/js/strip.json`. A test in
+  `tests/ha/test_card.py` compares that file with a real strip.
+- **Look at it in a real Home Assistant**, in the newest version and in 2026.2.3. The page of the
+  tests has no sizes, no colours and no fingers, and older frontends
+  [do some things differently](docs/adr/0021-a-card-without-dependencies.md#home-assistant-before-202611).
+- **Describe it** in [the guide](docs/guide.md#the-fauxled-card). The examples there are tests too.
+
 ## Commit messages and releases
 
 <!-- The same in CONTRIBUTING.md and AGENTS.md, from here -->
@@ -428,7 +455,8 @@ commit on `main` without one of the types above does not count, and the workflow
 
 ## Definition of done
 
-- `ruff check`, `ruff format --check`, `mypy src custom_components` and `pytest -q` all pass.
+- `ruff check`, `ruff format --check`, `mypy src custom_components`, `pytest -q` and
+  `node --test tests/js/*.test.mjs` all pass.
 - New behaviour has a test that failed before the change.
 - What changes how lights are driven was tried on real ones with `tools/bench_lights.py`, and
   `Benchmarks.md` has the row. If that was not possible, say so.

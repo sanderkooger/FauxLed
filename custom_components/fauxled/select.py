@@ -1,11 +1,16 @@
 """The palette, the direction and the delivery mode as lists to choose from (H2, S6)."""
 
+from functools import lru_cache
+from typing import Any
+
 from homeassistant.components.select import SelectEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from fauxled.color import RGB
 from fauxled.native import DIRECTIONS
+from fauxled.palette import Layout, Stops, gradient
 
 from .const import DELIVERY_MODES, PALETTE_NAMES
 from .entity import StripControl
@@ -28,6 +33,7 @@ class StripPalette(StripControl, SelectEntity):
 
     _attr_translation_key = "palette"
     _attr_options = PALETTE_NAMES
+    _unrecorded_attributes = frozenset({"gradients"})
 
     def __init__(self, entry: FauxLedConfigEntry) -> None:
         """Describe the list."""
@@ -42,6 +48,31 @@ class StripPalette(StripControl, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         """Give the strip another palette."""
         await self._runtime.async_set(palette=PALETTE_NAMES.index(option))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return what every palette looks like, for the card (docs/adr/0021)."""
+        return {"gradients": _gradients(RGB(*self._runtime.look["color3"]))}
+
+
+@lru_cache(maxsize=8)
+def _gradients(third: RGB) -> dict[str, list[list[int]] | None]:
+    """Return the stops of every palette, or None for one that has nothing to draw.
+
+    A stop is its position, 0-255, and then either red, green and blue or the number of one of the
+    strip's own colours, 1-3. ``third`` is the last of these.
+    """
+    return {name: _drawn(gradient(i, third)) for i, name in enumerate(PALETTE_NAMES)}
+
+
+def _drawn(stops: Stops | Layout | None) -> list[list[int]] | None:
+    if stops is None:
+        return None
+    return [[round(place * 255), *_channels(color)] for place, color in stops]
+
+
+def _channels(color: RGB | int) -> tuple[int, ...]:
+    return color if isinstance(color, RGB) else (color,)
 
 
 class StripDirection(StripControl, SelectEntity):

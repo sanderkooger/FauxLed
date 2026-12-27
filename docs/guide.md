@@ -76,7 +76,7 @@ change one of them by hand, it stays that way until the strip has something new 
 | `check1`, `check2`, `check3` | The checkboxes, `true` or `false` |
 | `seconds_per_spot`, `direction` | How fast and where a [native effect](#native-effects) runs |
 | `softness`, `depth`, `width` | [What else some of the native effects have](#softness-depth-and-width) |
-| `unsuitable_effects` | [The effects that cannot be chosen](#effects-that-do-not-suit-every-strip) on this strip |
+| `unsuitable_effects`, `unsuitable_reasons` | [The effects that cannot be chosen](#effects-that-do-not-suit-every-strip) on this strip, and why not |
 | `controls` | [The controls that the effect has](#the-controls-of-an-effect), and what WLED calls them |
 | `playlist`, `playlist_entry` | [The playlist](#playlists) that plays, and the number of the entry that is on |
 | `delivery_mode` | Whether the strip waits until its lights have answered: [`readback` or `send_only`](#delivery-mode). While a native effect is on, it is always `readback`. |
@@ -168,6 +168,64 @@ a colour, the strip is back in colour. A warm evening, in a script or an automat
   warmer than their own white.
 - **If no light has colour**, a temperature does not end the effect. It is the first colour of the
   effect then, as a colour is on other strips.
+
+## The FauxLed card
+
+FauxLed comes with a card for dashboards. The tile says what the strip is doing, and has a slider
+for its brightness. **A tap on it opens everything else:** the colour, the colour temperature, all
+effects, and all palettes with the colours that are in them.
+
+There is nothing else to install. Edit a dashboard, choose **Add card**, search for FauxLed and
+choose your strip. In YAML, that is:
+
+```yaml
+type: custom:fauxled-card
+entity: light.shelf
+```
+
+Only the first of these options is needed:
+
+| Option | Meaning |
+|---|---|
+| `entity` | The light of the strip |
+| `name` | What to write on the tile instead of the name of the strip |
+| `icon` | `bulb`, `spot` or `strip`. The card draws them itself, so it does not know the `mdi:` icons. |
+| `palette_entity` | The list of palettes, if you have renamed it. Otherwise, the card looks for `select.shelf_palette`. |
+| `direction_entity` | The same for the list of directions, `select.shelf_direction` |
+
+```yaml
+type: custom:fauxled-card
+entity: light.shelf
+name: Bookcase
+icon: strip
+```
+
+This is in the popup, and all of it works with the keyboard too:
+
+| Part | What it does | Keys |
+|---|---|---|
+| The button at the top | Switches the strip on and off | Space, Enter |
+| Brightness | One command when you let go, on the tile as well. At the very left, the strip switches off. | Arrows for 1 %, Page Up and Page Down for 10 %, Home, End |
+| Colour | The first colour of the strip. It follows your finger, twice a second. | Left and right, or Page Up and Page Down, for another hue. Up and down, or Home and End, for less or more white in it |
+| Colour temperature | [White light](#white-light), from the warmest to the coolest that the lights have. It follows your finger too. | Arrows for 50 K, Page Up and Page Down for 500 K, Home, End |
+| Effect | All effects, in the order of the list. Those that [do not suit the strip](#effects-that-do-not-suit-every-strip) are pale and say why. | Up and down, Home, End, the first letters of a name, and then Enter |
+| Palette | All palettes. The one that is on is larger. The four that are made of the strip's own colours, such as `* Color 1`, show those that it has now. | The same |
+| Direction | Where a [native effect](#native-effects) runs. It is only there if the effect has a direction. | The same |
+
+What your lights cannot show is not there, such as the wheel on white lights. If the effect does not
+use the colour or the palette, the popup says so. Speeds and all other controls are on
+[the page of the strip](#the-controls-of-an-effect).
+
+- **After an update of FauxLed**, and after you have added your first strip, reload the dashboard.
+  If your Home Assistant is older than 2026.11, do it twice.
+- **On a Google Cast device**, a dashboard only has the cards that are in its resources. So add
+  `/api/fauxled/fauxled-card.js` there, as a **JavaScript module**: **Settings → Dashboards**, and
+  then **Resources** in the menu at the top right. We have not tried that.
+- **For a card or a template of your own**, the list of palettes has the attribute `gradients`, with
+  the colours of every palette. [What is in it](adr/0021-a-card-without-dependencies.md#what-the-strip-tells-the-card)
+
+So far, the card has only been tried on simulated lights, in Chromium and Firefox, and not in
+Safari.
 
 ## The controls of an effect
 
@@ -324,8 +382,9 @@ moment.
 
 On other strips, choosing one of them is an error, which says why. For Tide, it names the lights
 that cannot do it. The strip goes on as it was. `fauxled.next_effect`, `fauxled.previous_effect` and
-the self-test leave such effects out, and the attribute `unsuitable_effects` has their names. If you
-change the lights of a strip while one of them is on, the strip goes on with Solid.
+the self-test leave such effects out. The attribute `unsuitable_effects` has their names, and
+`unsuitable_reasons` says why for each of them. If you change the lights of a strip while one of
+them is on, the strip goes on with Solid.
 
 ### Do the lights keep up?
 
@@ -826,6 +885,7 @@ FauxLed warns, but does not stop you. In the self-test, no effect passes the lim
 | A light flickers or lags behind | Turn off **Fade between frames** for it. |
 | A light goes on changing after the strip was switched off | It has fallen behind in the [delivery mode](#delivery-mode) Send only. Choose Readback, or a lower frame rate. |
 | A light moves in steps | It answers slowly. The sensor "Highest latency" shows how slowly. [Native effects](#native-effects) are made for such lights. |
+| "Custom element doesn't exist: fauxled-card" | The dashboard was open before FauxLed was there. [Reload it.](#the-fauxled-card) In safe mode, Home Assistant loads no cards of integrations. |
 | Frame rate and Delivery mode are unavailable | A [native effect](#native-effects) is on, and has no use for them. |
 | Softness, Depth or Width is unavailable | The effect that is on [has no use for it](#softness-depth-and-width). |
 | "… needs an adjustable white …", "… is for at most … lights …" | [The effect does not suit the strip.](#effects-that-do-not-suit-every-strip) |

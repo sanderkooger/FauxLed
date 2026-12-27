@@ -10,6 +10,8 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+## 0.5.1 — 27 December 2026
+
 ### Changed
 
 - **The FauxLed card looks and works like Home Assistant's own for a light.** The tile is as tall as

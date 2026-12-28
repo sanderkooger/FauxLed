@@ -5,7 +5,7 @@
 **A row of ordinary smart bulbs, turned into one programmable light strip, with effects that are
 made for bulbs — inside Home Assistant.**
 
-![Solid and the four effects on a strip of eight bulbs, a minute from top to bottom](docs/images/gallery.png)
+![Solid and the five effects on a strip of eight bulbs, a minute from top to bottom](docs/images/gallery.png)
 
 ## The problem
 
@@ -19,10 +19,11 @@ somewhere. For a ceiling full of bulbs, that is a second lighting installation.
 
 ## The answer
 
-FauxLed treats every bulb as one pixel. Pick the lights in Home Assistant, put them in the order
-in which they hang, and a wave of colours or northern lights run across them, in any of WLED's 73
-palettes. An LED strip gets a new colour many times a second, which is too fast for a smart bulb. So
-FauxLed tells a bulb where to fade and how long to take, and the bulb does the rest by itself.
+FauxLed treats every bulb as one pixel. Pick the lights in Home Assistant, put them in the order in
+which they hang, and a wave of colours or northern lights run across them, in any of 74 palettes, 73
+of which are WLED's. An LED strip gets a new colour many times a second, which is too fast for a
+smart bulb. So FauxLed tells a bulb where to fade and how long to take, and the bulb does the rest
+by itself.
 
 No extra hardware, no second controller, no cloud: it is a custom integration that runs in your own
 Home Assistant, and the strip is a normal light there — one entity to switch, dim, colour, warm or
@@ -35,13 +36,17 @@ whiten, that works in scenes, scripts, automations and voice, like any other lig
 - **Colours and white that suit the fixtures.** Brightness and colour always; colour temperature
   too where the bulbs have a white channel, as IKEA's colour bulbs do. **Solid** is the first
   effect in the list, as plain light should be.
-- **Four effects for bulbs that answer slowly**: **Runner**, a wave of colours, **Candle**, which
-  flickers, and the two auroras **Aurora (native)** and **Aurora 2 (native)**. A bulb gets one
-  command a second instead of ten, and fades until the next one. On five real bulbs, a wave that was
-  sent like that by hand was completely smooth. As they are now, FauxLed itself has only played
-  these effects on simulated lights. [Native effects](docs/guide.md#native-effects)
-- **WLED's 73 palettes**, five directions, and sliders for the pace, the intensity, the softness,
-  the depth and the width. Playlists play effects one after another.
+- **Five effects for bulbs that answer slowly**: **Runner**, a wave of colours, **Dark Runner**, a
+  single spot of light that runs along a dark strip, **Candle**, which flickers, and the two auroras
+  **Aurora (native)** and **Aurora 2 (native)**. A bulb gets one command a second instead of ten,
+  and fades until the next one. On five real bulbs, a wave that was sent like that by hand was
+  completely smooth, and version 0.7.0 has run on them too. What is newer has only been tried on
+  simulated lights. [Native effects](docs/guide.md#native-effects)
+- **The pace that you set is the pace that you get**, down to half a second from bulb to bulb.
+  FauxLed does not wait until a slow bulb has answered.
+  [Seconds per spot](docs/guide.md#seconds-per-spot)
+- **WLED's 73 palettes, and one for Christmas**, five directions, and sliders for the pace, the
+  intensity, the softness, the depth and the width. Playlists play effects one after another.
 - **Earlier versions had more effects**, 134 of them from WLED. They asked too much of most bulbs,
   and are gone. [What they did](docs/removed-effects.md), and
   [what becomes of a strip that had one](docs/guide.md#effects-of-earlier-versions)
@@ -50,8 +55,8 @@ whiten, that works in scenes, scripts, automations and voice, like any other lig
   [The FauxLed card](docs/guide.md#the-fauxled-card)
 - **A self-test** that plays every effect and reports how many commands each light answered — so
   you know whether your bulbs keep up.
-- **It tells the truth.** Where a light is slow, the strip slows with it; numbers mean what they
-  say.
+- **It tells the truth.** Where a light cannot keep up, it misses a step, and a sensor says so;
+  numbers mean what they say.
 
 Status: **Phase 4 — the first release is out.** Tested on simulated lights and on five real
 bulbs. [Benchmarks.md](Benchmarks.md) collects the frame rates real bulbs reach.
@@ -79,7 +84,8 @@ of the working tree, `uv run --no-dev python tools/build_bundle.py` writes the z
 1. **Settings → Devices & services → Add integration**, and choose FauxLed.
 2. Name the strip, pick its lights, and drag them into the order in which they hang.
 3. Switch on the new light and choose an effect. After **Solid**, which is plain light, the list has
-   the two auroras, **Candle** and **Runner**. [More about them](docs/guide.md#native-effects)
+   the two auroras, **Candle**, **Dark Runner** and **Runner**.
+   [More about them](docs/guide.md#native-effects)
 
 A strip called Shelf is `light.shelf`. It works in scenes, scripts and automations like any other
 light; the strip's own page has its sliders, and [the guide](docs/guide.md) has the services, an
@@ -159,6 +165,8 @@ The decisions behind it, each with its reasons and measurements:
 - [ADR 0025](docs/adr/0025-the-tick-model.md): one command for each light in each tick
 - [ADR 0026](docs/adr/0026-the-engine-and-its-backends.md): the engine, and how it reaches lights of
   any brand
+- [ADR 0027](docs/adr/0027-the-pace-you-set.md): why no effect waits for a slow light, and how
+  lights go dark
 
 ## Contributing
 

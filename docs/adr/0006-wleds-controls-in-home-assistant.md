@@ -45,7 +45,7 @@ stay as they are, as in `set_speed`. The fields are called `color1` to `color3`,
 | `number.…_effect_speed` | the speed slider of the effect, 0–255 |
 | `number.…_effect_intensity` | the intensity slider of the effect, 0–255 |
 | `number.…_master_speed` | the speed of the whole strip, 0.1–5 |
-| `select.…_palette` | the palette, one of 73 |
+| `select.…_palette` | the palette, one of 73 *(74 since 28 December 2026: Christmas is FauxLed's own)* |
 
 The strip also has a slider for the [frame rate](0008-frame-rate-and-load.md), which is a setting
 and not part of the look.

@@ -12,7 +12,7 @@
       "min_color_temp_kelvin": 1801,
       "max_color_temp_kelvin": 6535,
       "effect": "Aurora (native)",
-      "effect_list": ["Solid", "Aurora (native)", "Aurora 2 (native)", "Candle", "Runner"],
+      "effect_list": ["Solid", "Aurora (native)", "Aurora 2 (native)", "Candle", "Dark Runner", "Runner"],
       "controls": {
         "palette": "The colors of the sky",
         "seconds_per_spot": "How long a lamp takes for a step",
@@ -42,7 +42,7 @@
     "state": "Default",
     "attributes": {
       "friendly_name": "Shelf Palette",
-      "options": ["Default", "* Random Cycle", "* Color 1", "* Colors 1&2", "* Color Gradient", "* Colors Only", "Party", "Sunset"],
+      "options": ["Default", "* Random Cycle", "* Color 1", "* Colors 1&2", "* Color Gradient", "* Colors Only", "Party", "Sunset", "Christmas"],
       "gradients": {
         "Default": null,
         "* Random Cycle": null,
@@ -51,7 +51,8 @@
         "* Color Gradient": [[0, 3], [128, 2], [255, 1]],
         "* Colors Only": [[0, 1], [120, 1], [135, 2], [255, 2]],
         "Party": [[0, 155, 0, 213], [17, 189, 0, 184], [34, 218, 0, 146], [51, 243, 0, 92], [68, 244, 85, 0], [85, 220, 143, 0], [102, 213, 180, 0], [119, 213, 213, 0], [136, 213, 155, 0], [153, 239, 102, 0], [170, 249, 0, 68], [187, 225, 0, 134], [204, 196, 0, 176], [221, 163, 0, 207], [238, 118, 0, 232], [255, 0, 50, 252]],
-        "Sunset": [[0, 181, 0, 0], [22, 218, 85, 0], [51, 255, 170, 0], [85, 211, 85, 77], [135, 167, 0, 169], [198, 73, 0, 188], [255, 0, 0, 207]]
+        "Sunset": [[0, 181, 0, 0], [22, 218, 85, 0], [51, 255, 170, 0], [85, 211, 85, 77], [135, 167, 0, 169], [198, 73, 0, 188], [255, 0, 0, 207]],
+        "Christmas": [[0, 255, 0, 0], [51, 0, 128, 0], [102, 255, 0, 0], [153, 0, 128, 0], [204, 255, 0, 0], [255, 0, 128, 0]]
       }
     }
   },

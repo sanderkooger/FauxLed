@@ -5,8 +5,10 @@ Date: 25 December 2026 · Status: accepted · Scope: Phase 4, the integration an
 
 *Amended on 28 December 2026:* To compare both modes, the self-test now plays Solid, which fades
 from colour to colour in it. Rainbow is removed ([ADR 0024](0024-the-legacy-family-is-removed.md)).
-While a native effect is on, a light that does not report is given up on after 0.9 seconds
-([ADR 0025](0025-the-tick-model.md)).
+While a native effect is on, nobody waits for the lights any more, in either mode. A light gets its
+next command as long as it has answered one of its last three
+([ADR 0027](0027-the-pace-you-set.md#when-the-lights-cannot-keep-up)). That is much like the mode
+that this record [leaves open](#left-open) at its end.
 
 ## Decision
 
@@ -20,8 +22,9 @@ While a native effect is on, a light that does not report is given up on after 0
    Assistant `accepted`, and what the light `answered`.
 
 *Added on 26 December 2026:* native effects always wait, because the answer of a light tells them
-when to go on. While one is on, the list is unavailable
-([ADR 0013](0013-fades-next-to-frames.md)).
+when to go on. While one is on, the list is unavailable ([ADR 0013](0013-fades-next-to-frames.md)).
+*(Since 28 December 2026, they never wait. The list is still unavailable, because it would make no
+difference.)*
 
 Codes such as S6 refer to [requirements.md](../requirements.md).
 

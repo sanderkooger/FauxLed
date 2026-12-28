@@ -73,7 +73,7 @@ def test_the_list_has_every_effect_with_its_controls_and_every_palette(
     runner = ["Runner", "palette,", "seconds_per_spot,", "direction,", "intensity"]
     assert lines[-1].split() == runner
     assert title == "Palettes"
-    assert len(palettes.splitlines()) == 73
+    assert len(palettes.splitlines()) == 74
     assert any(line.split() == ["11", "Rainbow"] for line in palettes.splitlines())
 
 
@@ -99,7 +99,7 @@ def test_list_as_json_has_all_details(capsys: pytest.CaptureFixture[str]) -> Non
     }
     assert last["directions"][0] == "forward"
     assert len(last["directions"]) == 5
-    assert len(listed["palettes"]) == 73
+    assert len(listed["palettes"]) == 74
     assert listed["palettes"][11] == {"id": 11, "name": "Rainbow"}
 
 
@@ -207,7 +207,7 @@ def test_only_the_seed_changes_a_picture(tmp_path: Path, suffix: str) -> None:
         ("--effect Runner --out nowhere/a.png", "nowhere"),
         ("--effect Runner --out a.png --fixtures 0", "from 1 to 256"),
         ("--effect Runner --out a.png --fps 51", "from 1 to 50"),
-        ("--effect Runner --out a.png --palette 73", "from 0 to 72"),
+        ("--effect Runner --out a.png --palette 74", "from 0 to 73"),
         ("--effect Runner --out a.png --speed 9", "from 0.1 to 5"),
         ("--effect Runner --out a.png --seconds-per-spot 0", "from 0.1 to 60"),
         ("--effect Runner --out a.png --direction up", "back_and_forth"),

@@ -26,7 +26,7 @@ def test_settings_start_at_wleds_defaults() -> None:
 @pytest.mark.parametrize(
     ("name", "value"),
     [
-        ("palette", 73),
+        ("palette", 74),
         ("palette", -1),
         ("palette", 12.5),
         ("palette", "Party"),

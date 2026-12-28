@@ -19,6 +19,7 @@ EFFECTS = {
     "FAUXLED_AURORA": "Aurora (native)",
     "FAUXLED_AURORA_2": "Aurora 2 (native)",
     "FAUXLED_CANDLE": "Candle",
+    "FAUXLED_DARK_RUNNER": "Dark Runner",
     "FAUXLED_RUNNER": "Runner",
 }
 # How strips have saved an effect that is gone: always with its code, but any name was fine too.

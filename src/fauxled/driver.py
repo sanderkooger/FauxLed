@@ -9,7 +9,6 @@ nothing on the other side knows an effect. So a new brand is a new backend, and 
 change for it. docs/adr/0026 has the reasons, and what a new backend has to do.
 """
 
-from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from math import floor
@@ -55,8 +54,9 @@ class Abilities:
     modes: frozenset[Mode]
     fading: Fading | None  # None if it cannot fade, and only jumps
     levels: int  # the steps of its brightness, from the faintest light to the brightest
-    reports: bool  # it says when it has taken a command; if not, nobody can tell its pace
-    airtime: float  # the seconds for which a command keeps the network that the lamps share
+    # The seconds for which a command keeps the network that the lamps share. It only says in how
+    # many steps a lamp goes that cannot fade, and never how long a tick is.
+    airtime: float
 
     @property
     def white_apart(self) -> bool:
@@ -64,7 +64,10 @@ class Abilities:
         return self.modes >= {Mode.COLOR, Mode.TEMPERATURE}
 
     def level(self, light: float) -> float:
-        """Return the nearest brightness that the lamp has, 0-1. It is never dark."""
+        """Return the nearest brightness that the lamp has, 0-1.
+
+        It is never dark. A lamp only goes out for an effect that wants it to.
+        """
         return max(round(light * self.levels), 1) / self.levels
 
 
@@ -75,17 +78,18 @@ class Lamp(NamedTuple):
     """How a lamp is doing at this moment, for the engine to decide what comes next."""
 
     abilities: Abilities
-    free: bool = True  # it has taken its last command, so it can be told something
+    # It can be told something, even if it has not answered its last command yet. It cannot while it
+    # answers nothing any more, or has a rest because it has refused something.
+    free: bool = True
     known: bool = True  # if not, nobody knows what it shows, and it has to be told everything
     busy: float | None = None  # the seconds that it usually takes to answer, once it has done so
-    answers: Sequence[float] = ()  # and those that it took lately
 
 
 class Command(NamedTuple):
     """What a lamp is told. What is None stays as it is, and must not be sent."""
 
     color: RGB | None = None  # at full value: how bright it has to be is not part of it
-    level: float | None = None  # how bright, up to 1; above 0, because no effect switches off
+    level: float | None = None  # how bright, up to 1; 0 is no light at all, so the lamp is off
     transition: float | None = None  # seconds; 0 is at once, None is for a lamp that cannot fade
     white: ColorTemperature | None = None  # the temperature of the colour, if it is plain white
     anew: bool = False  # nobody knows what the lamp shows, so nothing may be left out
@@ -96,17 +100,30 @@ class Driver[MessageT](Protocol):
 
     The contract of the engine:
 
-    - A lamp gets no command before it is ``free`` again, and none is ever queued for it.
+    - A lamp gets the command of a tick when that begins, whether or not it has answered the one
+      before. No answer makes a tick longer.
+    - It gets one command for a tick, or several one after another if it cannot do the fade in one
+      go. None is ever queued for it. A lamp that is not ``free`` is left out, and what it has
+      missed is not made up for.
     - A transition fits what the lamp can do, and is over when its next command comes.
+    - A lamp goes dark with a level of 0, which has no colour with it. Not every lamp can fade that
+      far. So one that fades is told its faintest light first, and the 0 after that.
+    - The first command that has light in it again has both a colour and a level.
     - Whatever has not changed is None.
 
     And that of a driver:
 
     - None of these methods waits for the lamp, or raises an error. What has become of a command
       shows in the next ``lamp()``. If it was refused, ``known`` is false.
-    - It wakes up whoever runs the engine when its lamp is free again, has come back or has gone.
+    - It takes a command while others are still under way, and keeps them in their order. How many
+      that can be is for the driver to say: a lamp that leaves too many of them unanswered is not
+      ``free`` until it has answered one.
+    - It wakes up whoever runs the engine when its lamp is free again, has refused a command, has
+      come back or has gone.
     - It sends nothing that nobody has asked for. Above all, a colour without a level leaves the
-      brightness of the lamp alone.
+      brightness of the lamp alone, and a lamp that is off stays off until it gets another level.
+    - A level of 0 makes the lamp really dark, and not only faint. It gets there within the
+      transition if it can, and at once if not.
     - A lamp that gets a command while it fades goes on from the colour that it has by then.
     - What a lamp cannot show is replaced by whatever comes closest to it.
     """

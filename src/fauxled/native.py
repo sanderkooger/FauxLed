@@ -4,7 +4,8 @@ A tick is a time in seconds, such as 1 or 0.5. In every tick, each lamp gets one
 a brightness or both, and how long to take for the way there. A lamp fades by itself, so a command
 that lasts for the whole tick and is followed by the next one is a light that never stands still.
 The first colours come in one by one: in the first tick there is only one lamp that takes part, in
-the second one there are two, and so on.
+the second one there are two, and so on. Whoever sets the pace says how long a tick is, and nothing
+else does: no lamp makes it longer (docs/adr/0027).
 
 An effect is a pure function. It is given what was chosen, the number of a lamp and that of a tick,
 and returns what the lamp shows at the end of that tick. It neither knows the lamps nor sends them
@@ -17,7 +18,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import NamedTuple
 
-from fauxled.color import RGB, dimmed
+from fauxled.color import BLACK, RGB, dimmed
 from fauxled.effect import Settings
 from fauxled.manifest import load_palettes
 from fauxled.palette import Colors, Meta, stops_of
@@ -95,15 +96,27 @@ def transition_for(intensity: float, tick: float) -> float:
 
 
 class Look(NamedTuple):
-    """What a lamp has to show at the end of a tick."""
+    """What a lamp has to show at the end of a tick.
+
+    However little light it has, a lamp stays on. Only ``DARK`` switches it off.
+    """
 
     color: RGB  # at full value; how bright it is belongs into the light
     light: float | None = None  # a part of the strip's brightness, 0-1; None leaves that alone
 
     @property
+    def dark(self) -> bool:
+        """Whether the lamp gives no light at all. Black is no colour, so that is what says it."""
+        return self.color == BLACK
+
+    @property
     def shown(self) -> RGB:
         """The colour with its light, for a picture."""
-        return self.color if self.light is None else dimmed(self.color, self.light)
+        whole = self.light is None or self.dark
+        return self.color if whole else dimmed(self.color, self.light or 0.0)
+
+
+DARK = Look(BLACK, 0.0)  # what a lamp shows that is off
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,15 +146,19 @@ class Course:
     motion: Motion = field(default=Motion(), kw_only=False)
     length: int = 1  # the lamps of the strip
     speed: float = 1.0  # the master speed of the strip
-    least: float = 0.0  # the seconds that a tick has to last, so that all lamps can keep up
     seed: int = 0
 
-    tick: float = field(init=False)  # how many seconds a tick really lasts,
+    tick: float = field(init=False)  # how many seconds a tick lasts,
     transition: float = field(init=False)  # and for how many of them a lamp fades
 
     def __post_init__(self) -> None:
-        """Work out the pace: the one that was asked for, unless that is too fast."""
-        tick = max(self.motion.seconds_per_spot / self.speed, self.least, SHORTEST_TICK)
+        """Work out the pace: the one that was asked for, unless lamps could flash too often.
+
+        It is in whole tenths of a second, like the pace that people choose. Most lamps count the
+        seconds of a fade in tenths too. In a tick of 0.67 seconds they could not fade up to its
+        end, and would stand still for a moment each time.
+        """
+        tick = max(round(self.motion.seconds_per_spot / self.speed, 1), SHORTEST_TICK)
         object.__setattr__(self, "tick", tick)
         object.__setattr__(self, "transition", transition_for(self.motion.intensity, tick))
 
@@ -155,6 +172,12 @@ class Course:
     def load(self) -> float:
         """The commands a second for all lamps together, if every one of them gets its own."""
         return self.length / self.tick
+
+    @property
+    def places(self) -> int:
+        """In how many ticks the first colour comes to all lamps."""
+        halves = self.direction in (CENTER_OUT, EDGES_IN)  # both of them at the same time
+        return (self.length + 1) // 2 if halves else self.length
 
     # --- for the effects --------------------------------------------------------------------------
 

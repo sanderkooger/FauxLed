@@ -31,15 +31,11 @@ from homeassistant.components.light.const import (
     ColorMode,
     LightEntityFeature,
 )
-from homeassistant.const import (
-    ATTR_ASSUMED_STATE,
-    ATTR_SUPPORTED_FEATURES,
-    SERVICE_TURN_OFF,
-    SERVICE_TURN_ON,
-)
+from homeassistant.const import ATTR_SUPPORTED_FEATURES, SERVICE_TURN_OFF, SERVICE_TURN_ON
 from homeassistant.util.color import color_rgb_to_rgbww, color_temperature_to_rgbww
 
 from fauxled.color import (
+    BLACK,
     RGB,
     ColorTemperature,
     linear_to_rgb,
@@ -68,7 +64,6 @@ ABILITIES = (
     ATTR_SUPPORTED_FEATURES,
     ATTR_MIN_COLOR_TEMP_KELVIN,
     ATTR_MAX_COLOR_TEMP_KELVIN,
-    ATTR_ASSUMED_STATE,
 )
 
 # What Home Assistant does not say about a light, as it was measured on 28 December 2026 on five
@@ -76,7 +71,8 @@ ABILITIES = (
 # tenths. Nobody knows yet of a light that is different, so all of them are driven like this.
 FADING = Fading(step=0.1, shortest=0.3, longest=10.0)
 LEVELS = 255  # the steps of a brightness in Home Assistant
-# How long a command keeps the network busy. With five bulbs, that allows ticks of half a second.
+# How long a command keeps the network busy. It only says how many steps a light gets in a tick that
+# cannot fade. Of five of them, each gets two in a second.
 AIRTIME = 0.1
 
 # The largest difference per channel that is not worth sending, as in fauxled.engine (S7).
@@ -98,12 +94,11 @@ class Capabilities:
     transition: bool  # it can change over a while by itself
     min_kelvin: int
     max_kelvin: int
-    reports: bool = True  # Home Assistant hears from it what it does, and does not only assume it
 
     @classmethod
     def probe(cls, attributes: Mapping[str, Any]) -> Self:
         """Read the capabilities from the attributes of a light's state."""
-        modes, features, min_kelvin, max_kelvin, assumed = map(attributes.get, ABILITIES)
+        modes, features, min_kelvin, max_kelvin = map(attributes.get, ABILITIES)
 
         def best(known: tuple[ColorMode, ...]) -> ColorMode | None:
             return next((mode for mode in known if mode in (modes or ())), None)
@@ -114,7 +109,6 @@ class Capabilities:
             transition=bool((features or 0) & LightEntityFeature.TRANSITION),
             min_kelvin=min_kelvin or DEFAULT_MIN_KELVIN,
             max_kelvin=max_kelvin or DEFAULT_MAX_KELVIN,
-            reports=not assumed,
         )
 
 
@@ -170,6 +164,8 @@ class Adapter:
         """
         if command.anew:
             self.forget()
+        if command.level == 0:
+            return self.message(BLACK, 1, command.transition)
         color = self._color if command.color is None else command.color
         level = self._level if command.level is None else command.level
         if color is None or level is None:
@@ -239,7 +235,6 @@ def _abilities(light: Capabilities, *, fades: bool) -> Abilities:
         modes=frozenset(modes or {Mode.WHITE}),
         fading=FADING if fades else None,
         levels=LEVELS,
-        reports=light.reports,
         airtime=AIRTIME,
     )
 

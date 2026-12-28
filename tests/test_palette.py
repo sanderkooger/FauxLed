@@ -64,8 +64,8 @@ def test_a_closed_palette_has_its_last_sixteenth_for_the_way_back(palette: int) 
 
 
 def test_an_unknown_palette_is_refused() -> None:
-    with pytest.raises(ValueError, match="73"):
-        build(73)
+    with pytest.raises(ValueError, match="the last one is 73"):
+        build(74)
 
 
 # --- palettes computed from the colour selectors --------------------------------------------------

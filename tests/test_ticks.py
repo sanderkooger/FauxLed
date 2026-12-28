@@ -22,7 +22,8 @@ RAINBOW = (RED, YELLOW, GREEN, CYAN, BLUE, MAGENTA)
 NAMES = [spec.name for spec in NATIVES.values()]
 EFFECTS = pytest.mark.parametrize("effect", NAMES)
 # Those whose brightness goes up and down. All others leave that of the strip alone.
-BRIGHT = {"Aurora (native)", "Aurora 2 (native)", "Candle"}
+BRIGHT = {"Aurora (native)", "Aurora 2 (native)", "Candle", "Dark Runner"}
+FAINTEST = 1 / 255  # the least light that these bulbs have
 
 
 def told(ticks: list[list[list[Command]]]) -> list[list[int]]:
@@ -69,14 +70,19 @@ def test_the_lamps_come_in_one_by_one_and_then_get_one_command_per_tick(
     counts = told(show.ticks(seconds, 120))
     # The first tick is for the first lamp only, the second one for two of them, and so on.
     for number, lamps in enumerate(counts[:5]):
-        assert lamps == [1] * (number + 1) + [0] * (4 - number)
+        assert lamps[number:] == [1] + [0] * (4 - number)
+        if effect != "Dark Runner":  # there, a lamp that is off is told nothing
+            assert lamps[:number] == [1] * number
     # Nobody ever gets two. A lamp that has its next look already gets none, which is a matter of
     # chance in a candle, and of the slowest places of a sky in an aurora.
     full = counts[5:]
     assert {commands for lamps in full for commands in lamps} <= {0, 1}
     if effect == "Runner":
         assert full == [[1] * 5] * 115
-    assert sum(map(sum, full)) >= 0.97 * 5 * 115
+    if effect == "Dark Runner":  # A lamp lights up, one fades out, one is switched off,
+        assert {sum(lamps) for lamps in full} == {3}  # and nobody else hears a thing.
+    else:
+        assert sum(map(sum, full)) >= 0.97 * 5 * 115
 
 
 @EFFECTS
@@ -86,7 +92,8 @@ def test_every_command_is_what_the_effect_has_asked_for(effect: str) -> None:
     course = show.planner.course
 
     for lamp, driver in enumerate(show.drivers):
-        color = level = None
+        color: RGB | None = None
+        level: float | None = None
         sent = {round(at): command for at, command in driver.log}
         for tick in range(60):
             look = course.look(lamp, tick)
@@ -94,13 +101,18 @@ def test_every_command_is_what_the_effect_has_asked_for(effect: str) -> None:
                 assert tick < lamp
                 assert tick not in sent
                 continue
-            wanted = 1.0 if look.light is None else max(round(look.light * 255), 1) / 255
-            news = look.color if look.color != color else None, wanted if wanted != level else None
+            if look.dark:  # It is faint first, and off after that. Then it has no colour.
+                shown = color if level is not None and level > FAINTEST else None
+                wanted = 0.0 if shown is None else FAINTEST
+            else:
+                shown = look.color
+                wanted = 1.0 if look.light is None else max(round(look.light * 255), 1) / 255
+            news = shown if shown != color else None, wanted if wanted != level else None
             if news == (None, None):
                 assert tick not in sent
             else:
                 assert (sent[tick].color, sent[tick].level) == news
-            color, level = look.color, wanted
+            color, level = shown, wanted
 
 
 @EFFECTS
@@ -114,7 +126,8 @@ def test_only_an_effect_that_is_made_of_light_sends_any(effect: str) -> None:
     for driver in show.drivers:
         # The first command has the brightness of the strip, because nobody else tells the lamp.
         assert driver.log[0].command.level is not None
-        assert all(command.level != 0 for _, command in driver.log)  # that would switch it off
+    # And only one kind of them switches any lamp off.
+    assert any(command.level == 0 for command in later) == (effect == "Dark Runner")
 
 
 def test_a_lamp_that_has_its_colour_already_is_told_nothing() -> None:
@@ -184,7 +197,12 @@ def test_every_command_has_the_transition_of_the_intensity(
     show.run(30 * seconds)
 
     wanted = transition_for(intensity, seconds)
-    given = {command.transition for driver in show.drivers for _, command in driver.log}
+    given = {
+        command.transition
+        for driver in show.drivers
+        for _, command in driver.log
+        if command.level != 0
+    }
     # Bulbs count in tenths of a second. What is left over makes a fade shorter and never longer.
     assert len(given) == 1
     (transition,) = given
@@ -202,7 +220,7 @@ def test_the_intensity_is_the_default_that_was_seen_to_be_smooth() -> None:
 
 
 def last_of_each_tick(show: House, lamp: int, count: int) -> list[tuple[RGB | None, float | None]]:
-    """Return what a lamp shows at the end of each tick."""
+    """Return what a lamp was told by the end of each tick."""
     color, level, shown = None, None, []
     for lamps in show.ticks(count=count):
         for command in lamps[lamp]:
@@ -222,15 +240,125 @@ def test_every_backend_shows_the_same_effect(effect: str, abilities: Abilities) 
 
     for lamp in range(5):
         for tick, (color, level) in enumerate(last_of_each_tick(show, lamp, 40)):
-            look = course.look(lamp, tick)
+            look, steps = course.look(lamp, tick), abilities.levels
             if look is None:
                 assert (color, level) == (None, None)
                 continue
+            if look.dark:
+                # One that can fade is at its faintest first, and off at the end of the next tick.
+                before = course.look(lamp, tick - 1)
+                fades = abilities.fading and before and not before.dark
+                assert level == (1 / steps if fades else 0)
+                continue
             assert color == look.color
             wanted = 1.0 if look.light is None else look.light
-            # As bright as this lamp can be told, and never dark.
-            steps = abilities.levels
+            # As bright as this lamp can be told, and never off.
             assert level == max(round(wanted * steps), 1) / steps
+
+
+# --- lamps that go dark (docs/adr/0027) -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(("intensity", "fade"), [(0, 1.0), (128, 0.6), (255, 0.3)])
+def test_the_lamp_behind_a_spot_fades_out_and_is_switched_off(intensity: int, fade: float) -> None:
+    show = house("Dark Runner", busy=0.6, intensity=intensity)
+
+    show.run(44.5)
+
+    # Not every lamp can fade until it is off. So it fades to its faintest light in the tick in
+    # which the spot leaves it, and is switched off with the next one. That is still one command
+    # in a tick, also if the fade is over earlier.
+    for lamp, driver in enumerate(show.drivers):
+        wanted = []
+        for run, first in enumerate(range(lamp, 45, 5)):
+            wanted += [
+                (first, Command(RAINBOW[run % 6], 1.0, fade, anew=run == 0)),
+                (first + 1, Command(None, FAINTEST, fade)),
+                (first + 2, Command(None, 0.0, 0.0)),
+            ]
+        sent = [(round(at, 3), command) for at, command in driver.log]
+        assert sent == [(at, command) for at, command in wanted if at < 45]
+
+
+@pytest.mark.parametrize("abilities", [KAJPLATS, STEPPER, SLUGGARD], ids=["bulb", "steps", "slow"])
+def test_only_the_lamp_with_the_spot_gives_light(abilities: Abilities) -> None:
+    show = house("Dark Runner", abilities)
+
+    for tick in range(30):
+        show.run(0.99)
+        lights = [driver.shows(show.clock.now) for driver in show.drivers]
+        light = [0.0 if look is None or look.dark else look.light for look in lights]
+        lit, faint = tick % 5, (tick - 1) % 5
+        assert light[lit] == pytest.approx(1, abs=0.02)
+        assert (light[faint] or 0) <= 1 / abilities.levels + 0.02
+        # All others give no light at all. The strip has light all the time, because the spot is
+        # somewhere.
+        assert [light[lamp] for lamp in range(5) if lamp not in (lit, faint)] == [0.0] * 3
+        show.run(0.01)
+
+
+@pytest.mark.parametrize("intensity", [128, 255])
+def test_in_a_long_tick_a_lamp_is_off_as_soon_as_it_has_faded_out(intensity: int) -> None:
+    show = house("Dark Runner", seconds_per_spot=10, intensity=intensity)
+    fade = transition_for(intensity, 10)
+
+    show.run(25)
+
+    # Its faintest light is light, and nobody wants to look at that until the next tick begins.
+    lit, faded, off = show.drivers[0].log
+    assert (lit.at, faded.at) == (0, 10)
+    assert faded.command.level == FAINTEST
+    assert off.at == pytest.approx(10 + fade, abs=0.01)
+    assert off.command == Command(None, 0.0, 0.0)
+
+
+def test_a_lamp_with_short_fades_goes_dark_in_several_of_them() -> None:
+    show = house("Dark Runner", SLUGGARD, seconds_per_spot=6)
+
+    show.run(17)
+
+    told = [(at, command.level, command.transition) for at, command in show.drivers[0].log]
+    assert told[-4:] == [(6, 0.7, 2.0), (8, 0.3, 2.0), (10, 0.1, 2.0), (12, 0.0, 0.0)]
+
+
+def test_a_lamp_that_cannot_fade_so_quickly_is_switched_off_at_once() -> None:
+    show = house("Dark Runner", SLUGGARD, seconds_per_spot=0.5)
+
+    show.run(2.4)
+
+    # It only fades for whole seconds. To jump to its faintest light would be of no use to anybody.
+    sent = [(round(at, 3), command) for at, command in show.drivers[0].log]
+    assert sent == [
+        (0, Command(RAINBOW[0], 1.0, 0.0, anew=True)),
+        (0.5, Command(None, 0.0, 0.0)),
+    ]
+
+
+def test_a_strip_that_goes_on_switches_the_lamps_without_a_spot_off_at_once() -> None:
+    show = house("Dark Runner")
+    show.strip.fill()
+
+    show.run(0.5)
+
+    # Nobody knows what they show. To fade them out, they would have to be switched on first.
+    (spot,), *others = [[command for _, command in driver.log] for driver in show.drivers]
+    assert spot == Command(YELLOW, 1.0, 1.0, anew=True)
+    assert others == [[Command(None, 0.0, 1.0, anew=True)]] * 4
+
+
+def test_the_brightness_of_the_strip_is_that_of_the_spot() -> None:
+    show = house("Dark Runner")
+    show.level = lambda _: 0.4
+    show.run(19.99)
+
+    for driver in show.drivers:
+        levels = [command.level for _, command in driver.log]
+        assert {*levels[::3]} == {0.4}
+        assert {*levels[1::3]} == {FAINTEST}
+        assert {*levels[2::3]} <= {0.0}
+
+
+# --- other kinds of lamps -------------------------------------------------------------------------
 
 
 def test_a_lamp_that_cannot_fade_goes_in_steps() -> None:

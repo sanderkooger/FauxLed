@@ -1,10 +1,10 @@
 """Golden traces: what a native effect tells every lamp, and when, if all of them are in time.
 
 A trace has a line for each tick, with whatever the lamps are told in it: the number of the lamp,
-its colour, its brightness of 255, and the seconds that it takes. Whatever a line leaves out stays
-as it is. There are no golden frames of these effects, because lamps do not show frames. If a change
-is meant to alter an effect, look at a preview first, and then store the new traces with
-``uv run python tests/test_golden_traces.py``.
+its colour, its brightness of 255, and the seconds that it takes. A brightness of 0 switches it off.
+Whatever a line leaves out stays as it is. There are no golden frames of these effects, because
+lamps do not show frames. If a change is meant to alter an effect, look at a preview first, and then
+store the new traces with ``uv run python tests/test_golden_traces.py``.
 """
 
 import json
@@ -33,7 +33,7 @@ CASES = {
 
 def line(lamp: int, command: Command) -> str:
     color = command.color and f"#{bytes(command.color).hex()}"
-    level = command.level and f"{command.level * 255:.0f}"
+    level = None if command.level is None else f"{command.level * 255:.0f}"
     return " ".join(filter(None, (f"{lamp}:", color, level, f"{command.transition:g}s")))
 
 

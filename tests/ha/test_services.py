@@ -144,8 +144,8 @@ async def test_a_strip_that_is_off_stays_off(hass: HomeAssistant, clock: FakeTim
     ("service", "data", "says"),
     [
         ("set_effect", {"effect": "Sunbeam"}, "no effect called Sunbeam"),
-        ("set_palette", {"palette": "Beige"}, "no palette called Beige"),
-        ("set_palette", {"palette": "73"}, "no palette called 73"),
+        ("set_palette", {"palette": "Beige"}, "FauxLed has no palette called Beige"),
+        ("set_palette", {"palette": "74"}, "no palette called 74"),
         ("set_colors", {}, "Give at least one of these: color1, color2, color3"),
     ],
 )

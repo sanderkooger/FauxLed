@@ -1,4 +1,4 @@
-"""How Candle and the auroras look, and what holds for the light of every native effect.
+"""How Candle, Dark Runner and the auroras look, and what holds for the light of every effect.
 
 What else holds for all of them is in test_native.py and test_ticks.py, and so is Runner.
 """
@@ -17,19 +17,29 @@ from backends import KAJPLATS, STEPPER, house
 from courses import PALETTES, course, looks, named
 
 from fauxled.color import BLACK, RGB, WHITE, dimmed, rgb_to_linear, rgb_to_oklab, rgb_to_xy
-from fauxled.driver import Abilities, Fading, Lamp
+from fauxled.driver import Abilities, Fading
 from fauxled.effect import Settings
-from fauxled.native import DIRECTIONS, SHORTEST_TICK, Course, Motion, NativeSpec, transition_for
+from fauxled.native import (
+    DARK,
+    DIRECTIONS,
+    SHORTEST_TICK,
+    Course,
+    Motion,
+    NativeSpec,
+    transition_for,
+)
 from fauxled.natives import NATIVES
 from fauxled.natives.aurora import CALM, ROUND, Sky
 from fauxled.natives.aurora_2 import LIVELY
-from fauxled.planner import needed
 
 ORDER = ("color1", "color2", "palette", "seconds_per_spot", "direction", "intensity")
 ORDER += ("softness", "depth", "width")
-CANDLE = named("CANDLE")
+CANDLE, DARK_RUNNER = named("CANDLE"), named("DARK_RUNNER")
 SKIES = [(named("AURORA"), CALM), (named("AURORA_2"), LIVELY)]
 RED, YELLOW, ORANGE = RGB(255, 0, 0), RGB(255, 255, 0), RGB(255, 160, 0)
+GREEN, CYAN = RGB(0, 255, 0), RGB(0, 255, 255)
+BLUE, MAGENTA = RGB(0, 0, 255), RGB(255, 0, 255)
+RAINBOW = [RED, YELLOW, GREEN, CYAN, BLUE, MAGENTA]
 DOCS = Path(__file__).parents[1] / "docs"
 EFFECTS = pytest.mark.parametrize("spec", NATIVES.values(), ids=lambda spec: spec.name)
 
@@ -46,18 +56,15 @@ def rows(path: str, pattern: str) -> list[tuple[str, ...]]:
     return re.findall(pattern, (DOCS / path).read_text("utf-8"), re.M)
 
 
-def test_the_record_has_the_load_of_a_tick() -> None:
-    # It only depends on how many lamps there are, and not on which effect is on.
-    table = rows(
-        "adr/0025-the-tick-model.md", r"^\| (\d+) \| ([\d.]+) s \| ([\d.]+) s \| (\d+) \|$"
-    )
+@pytest.mark.parametrize("path", ["adr/0027-the-pace-you-set.md", "guide.md"])
+def test_the_documents_have_the_load_of_a_tick(path: str) -> None:
+    # It only depends on how many lamps there are and on the pace, and not on which effect is on.
+    table = rows(path, r"^\| (\d+) \| (\d+) \| (\d+) \| ([\d.]+) \|$")
 
     assert [int(length) for length, *_ in table] == [1, 5, 10, 20, 50]
-    for length, half, whole, load in table:
-        least = needed([Lamp(KAJPLATS)] * int(length))
-        ticks = [course(CANDLE, int(length), asked, least=least).tick for asked in (0.5, 1.0)]
-        assert ticks == [float(half), float(whole)]
-        assert course(CANDLE, int(length), 0.5, least=least).load == int(load)
+    for length, *loads in table:
+        for pace, load in zip((0.5, 1.0, 2.0), loads, strict=True):
+            assert course(CANDLE, int(length), pace).load == float(load)
 
 
 def test_the_guide_says_how_long_a_fade_takes_at_an_intensity() -> None:
@@ -256,6 +263,85 @@ def test_chance_is_the_same_for_everybody_who_looks() -> None:
 
     assert lights(on) == lights(course(CANDLE, seed=3))
     assert lights(on) != lights(course(CANDLE, seed=4))
+
+
+# --- Dark Runner ----------------------------------------------------------------------------------
+
+
+def spots(on: Course, ticks: int, first: int = 0) -> list[dict[int, RGB]]:
+    """Return which lamps are lit at the end of each tick, and in what colour."""
+    seen = []
+    for tick in range(first, first + ticks):
+        looks = {lamp: on.look(lamp, tick) for lamp in range(on.length)}
+        lit = {lamp: look for lamp, look in looks.items() if look is not None and not look.dark}
+        # Whoever has no spot is really dark, and not only faint. That begins when the first spot
+        # has come by: until then, a lamp is left alone like in every other effect.
+        for lamp in looks.keys() - lit.keys():
+            assert looks[lamp] == (DARK if tick >= on.place(lamp) else None)
+        # How bright a spot is, is up to the strip.
+        assert {look.light for look in lit.values()} == {None}
+        seen.append({lamp: look.color for lamp, look in lit.items()})
+    return seen
+
+
+@pytest.mark.parametrize(
+    ("direction", "way"),
+    [
+        ("forward", [[0], [1], [2], [3], [4]]),
+        ("backward", [[4], [3], [2], [1], [0]]),
+        ("center_out", [[2], [1, 3], [0, 4]]),
+        ("edges_in", [[0, 4], [1, 3], [2]]),
+        # The lamps at the ends are lit once and not twice when it turns round.
+        ("back_and_forth", [[0], [1], [2], [3], [4], [3], [2], [1]]),
+    ],
+)
+def test_one_spot_runs_along_the_strip_and_the_rest_is_off(
+    direction: str, way: list[list[int]]
+) -> None:
+    on = course(DARK_RUNNER, direction=direction)
+
+    assert [[*lit] for lit in spots(on, 4 * len(way))] == way * 4
+
+
+def test_a_spot_takes_its_colour_along_and_the_next_one_has_another() -> None:
+    on = course(DARK_RUNNER)  # the palette is Rainbow
+
+    seen = [color for lit in spots(on, 40) for color in lit.values()]
+
+    runs = [seen[begin : begin + 5] for begin in range(0, 40, 5)]
+    assert runs == [[color] * 5 for color in [*RAINBOW, RED, YELLOW]]
+
+
+def test_a_spot_that_turns_round_goes_back_in_another_colour() -> None:
+    on = course(DARK_RUNNER, direction="back_and_forth")
+
+    seen = [color for lit in spots(on, 12) for color in lit.values()]
+
+    assert seen == [RED] * 4 + [YELLOW] * 4 + [GREEN] * 4
+
+
+def test_the_spots_of_christmas_are_red_and_green_in_turns() -> None:
+    on = course(DARK_RUNNER, palette=PALETTES["Christmas"])
+
+    assert [lit[tick % 5] for tick, lit in enumerate(spots(on, 20))] == (
+        [RED] * 5 + [GREEN] * 5 + [RED] * 5 + [GREEN] * 5
+    )
+
+
+@pytest.mark.parametrize("direction", DIRECTIONS)
+@pytest.mark.parametrize("length", [1, 2, 3, 4, 10, 25])
+def test_there_is_a_spot_in_every_tick_on_any_strip(direction: str, length: int) -> None:
+    on = course(DARK_RUNNER, length, direction=direction)
+
+    # On the way from the middle or from the ends there are two, one for each half.
+    halves = direction in ("center_out", "edges_in")
+    seen = spots(on, 5 * length + 3)
+    assert {len(lit) for lit in seen} <= ({1, 2} if halves else {1})
+    assert all(len({*lit.values()}) == 1 for lit in seen)
+    # Nobody is left out, and nobody has two ticks in a row, unless there is only one lamp.
+    assert {lamp for lit in seen for lamp in lit} == {*range(length)}
+    if on.places > 1:
+        assert all(one.keys().isdisjoint(other) for one, other in pairwise(seen))
 
 
 # --- Aurora and Aurora 2 --------------------------------------------------------------------------

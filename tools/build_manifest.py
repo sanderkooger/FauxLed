@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate FauxLed's manifest of WLED's palettes from a WLED clone.
+"""Generate FauxLed's manifest of palettes: WLED's, from a WLED clone, and then FauxLed's own.
 
 Usage: tools/build_manifest.py <wled_ref_dir> --out data/
 
@@ -22,6 +22,20 @@ REPOSITORY = "wled/WLED"
 META_NOTE = "Computed at run time; the reference defines no colour stops."
 SIXTEEN_NOTE = "Sixteen evenly indexed colours; the reference gives no positions."
 UNCLEAN_NOTE = "The reference's colour data for this slot could not be parsed cleanly."
+OWN_NOTE = "FauxLed's own; the reference does not have it."
+
+# FauxLed's own palettes, as rows of position, red, green and blue. A strip saves the number of its
+# palette, so a new one comes last here, and none of them ever gets another number.
+OWN_PALETTES = {
+    "Christmas": (
+        (0, 255, 0, 0),
+        (51, 0, 128, 0),
+        (102, 255, 0, 0),
+        (153, 0, 128, 0),
+        (204, 255, 0, 0),
+        (255, 0, 128, 0),
+    ),
+}
 
 # These patterns name the tables they look for; that is all they share with the WLED sources.
 LITERAL_OR_COMMENT = re.compile(
@@ -68,6 +82,20 @@ def parse_palettes(names_source: str, palettes_source: str, colors_source: str) 
     return [
         {"index": index, "name": name, "kind": kind, "stops": stops, "note": note}
         for index, (name, (kind, stops, note)) in enumerate(zip(names, slots, strict=True))
+    ]
+
+
+def own_palettes(first: int) -> list[Record]:
+    """Return a record for each of FauxLed's own palettes; ``first`` is the number of the first."""
+    return [
+        {
+            "index": index,
+            "name": name,
+            "kind": "gradient",
+            "stops": [{"position": position, "rgb": rgb} for position, *rgb in rows],
+            "note": OWN_NOTE,
+        }
+        for index, (name, rows) in enumerate(OWN_PALETTES.items(), start=first)
     ]
 
 
@@ -145,6 +173,7 @@ def build(clone: Path, out: Path) -> str:
         read("palettes.cpp"),
         read("src/dependencies/fastled_slim/fastled_slim.h"),
     )
+    palettes += own_palettes(len(palettes))
     document: Record = {
         "reference_repository": REPOSITORY,
         "reference_commit": read_commit(clone),

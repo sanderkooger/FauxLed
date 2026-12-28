@@ -8,13 +8,13 @@ from dataclasses import replace
 from itertools import pairwise
 
 import pytest
-from backends import KAJPLATS, STEPPER, House, house
+from backends import STEPPER, House, house
 
 from fauxled.color import RGB, rgb_to_hsv
-from fauxled.driver import Abilities, Lamp
+from fauxled.driver import Command
 from fauxled.natives import NATIVES
 from fauxled.palette import Meta
-from fauxled.planner import SOFT, needed
+from fauxled.planner import SOFT
 
 RED, YELLOW, GREEN = RGB(255, 0, 0), RGB(255, 255, 0), RGB(0, 255, 0)
 ORANGE = RGB(255, 128, 0)
@@ -91,65 +91,123 @@ def test_the_planner_knows_what_the_lamps_show(effect: str) -> None:
                 assert max(abs(a - b) for a, b in zip(look.shown, color, strict=True)) <= 3
 
 
-# --- lamps that answer late -----------------------------------------------------------------------
+# --- the pace that somebody sets ------------------------------------------------------------------
+
+
+def test_a_lamp_that_answers_after_the_tick_still_hears_every_tick() -> None:
+    # "When set .5 i expect each light to switch color every half a second." These lamps take 0.8
+    # seconds to answer, so one or two commands are always under way.
+    show = house("Runner", seconds_per_spot=0.5, busy=0.8)
+    show.run(30)
+
+    for lamp in range(5):
+        begin = 0.5 * lamp  # when the first colour comes to it
+        assert times(show, lamp) == [(begin + 0.5 * n, 0.5) for n in range(60 - lamp)]
+    assert not any(cue.late or cue.skipped for _, _, cue in show.cues)
+
+
+@pytest.mark.parametrize("busy", [0.0, 0.3, 0.8, 1.4])
+@pytest.mark.parametrize("pace", [0.5, 0.6, 0.7, 1.0, 1.3, 2.0, 4.0])
+@pytest.mark.parametrize("effect", ["Runner", "Aurora (native)"])
+def test_the_pace_that_is_set_is_the_pace_that_the_lamps_get(
+    effect: str, pace: float, busy: float
+) -> None:
+    show = house(effect, seconds_per_spot=pace, busy=busy, seed=3)
+    show.run(20 * pace - 0.01)
+
+    assert show.planner.course.tick == pace
+    # A lamp fades all of the tick, so it glides on and on.
+    assert {transition for lamp in range(5) for _, transition in times(show, lamp)} == {pace}
+    for lamp in range(5):
+        ticks = [at / pace for at, _ in times(show, lamp)]
+        assert ticks == pytest.approx([round(tick) for tick in ticks], abs=0.02)
+        assert len({round(tick) for tick in ticks}) == len(ticks) >= 12
+    assert not any(cue.late or cue.skipped for _, _, cue in show.cues)
+
+
+@pytest.mark.parametrize("length", [1, 5, 20, 50])
+def test_the_pace_does_not_depend_on_how_many_lamps_there_are(length: int) -> None:
+    show = house("Runner", length=length, seconds_per_spot=0.5, busy=0.8)
+    show.strip.fill()
+    show.run(9.99)
+
+    assert show.planner.course.tick == 0.5
+    assert all(len(driver.log) == 20 for driver in show.drivers)
+
+
+# --- lamps that answer nothing any more -----------------------------------------------------------
 
 
 def stalled(seconds: float) -> House:
-    """Return a strip on which the lamp 2 took so long for the command of the tick 10."""
+    """Return a strip on which the lamp 2 answered nothing for so long, from the tick 10 on."""
     show = house("Runner", busy=0.6)
     show.run(9.9)
-    show.drivers[2].busy = seconds
-    show.run(0.2)
-    show.drivers[2].busy = 0.1
-    show.run(9.9)
+    show.drivers[2].mute = 10 + seconds
+    show.run(14.1)
     return show
 
 
-def test_a_late_lamp_only_takes_what_is_left_of_the_tick() -> None:
-    show = stalled(1.4)
+@pytest.mark.parametrize("seconds", [1.4, 2.5, 2.9])
+def test_who_answers_late_is_told_everything_in_time(seconds: float) -> None:
+    show = stalled(seconds)
 
-    # It is told once in that tick too, and is where it has to be when the next one begins.
-    assert times(show, 2, 9)[:5] == [(9, 1.0), (10, 1.0), (11.4, 0.6), (12, 1.0), (13, 1.0)]
-    assert all(right(show, 2, 12 + step / 10) for step in range(70))
+    assert times(show, 2, 9) == [(at, 1.0) for at in range(9, 24)]
+    assert all(right(show, 2, 10 + step / 10) for step in range(140))
+    assert not any(cue.late for _, _, cue in show.cues)
+
+
+def test_a_silent_lamp_is_left_alone_until_it_answers() -> None:
+    show = stalled(3.4)
+
+    # After three commands without an answer, nobody tells it more. When it is back, it takes what
+    # is left of the tick that is on, and is where it has to be when the next one begins.
+    assert times(show, 2, 10)[:6] == [
+        *((at, 1.0) for at in (10, 11, 12)),
+        (13.4, 0.6),
+        (14, 1.0),
+        (15, 1.0),
+    ]
+    assert all(right(show, 2, 14 + step / 10) for step in range(90))
     late = [(round(at, 2), lamp, cue.skipped) for at, lamp, cue in show.cues if cue.late]
-    assert late == [(11.4, 2, 0)]
+    assert late == [(13.4, 2, 0)]
 
 
 @pytest.mark.parametrize(
     ("seconds", "then", "skipped"),
     [
-        (1.05, (11.05, 1.0), 0),  # nobody would call this late,
-        (1.65, (11.65, 0.3), 0),  # and this is the shortest fade
-        (1.75, (12, 1.0), 1),  # Here is no time for a fade, so it takes part again in the next tick
-        (2.5, (12.5, 0.5), 1),
-        (5.2, (15.2, 0.8), 4),
+        (3.05, (13.05, 1.0), 0),  # nobody would call this late,
+        (3.65, (13.65, 0.3), 0),  # and this is the shortest fade
+        (3.75, (14, 1.0), 1),  # Here is no time for a fade, so it takes part again in the next tick
+        (4.5, (14.5, 0.5), 1),
+        (7.2, (17.2, 0.8), 4),
     ],
 )
-def test_nothing_that_a_late_lamp_has_missed_is_made_up_for(
+def test_nothing_that_a_silent_lamp_has_missed_is_made_up_for(
     seconds: float, then: tuple[float, float], skipped: int
 ) -> None:
     show = stalled(seconds)
 
-    assert times(show, 2, 10.5)[0] == then
+    assert times(show, 2, 12.5)[0] == then
     begin = int(then[0])
     assert times(show, 2, begin + 1)[:3] == [(begin + 1 + n, 1.0) for n in range(3)]
-    assert next(cue.skipped for at, lamp, cue in show.cues if lamp == 2 and at > 10.5) == skipped
-    assert sum(cue.late for _, _, cue in show.cues) == (seconds > 1.1)
+    assert next(cue.skipped for at, lamp, cue in show.cues if lamp == 2 and at > 12.5) == skipped
+    assert sum(cue.late for _, _, cue in show.cues) == (seconds > 3.1)
 
 
-def test_no_other_lamp_waits_for_a_late_one() -> None:
-    show, well = stalled(5.2), stalled(0.6)
+def test_no_other_lamp_waits_for_a_silent_one() -> None:
+    show, well = stalled(8.2), stalled(0.6)
 
     for lamp in (0, 1, 3, 4):
         assert times(show, lamp) == times(well, lamp)
         assert show.drivers[lamp].log == well.drivers[lamp].log
 
 
-def test_a_lamp_that_is_busy_at_its_tick_wakes_nobody_again_and_again() -> None:
-    show = stalled(8.0)
+def test_an_answer_is_no_reason_to_look_after_the_lamps() -> None:
+    # Otherwise there would be a round for each of them, in which nobody needs anything.
+    well, silent = stalled(0.6), stalled(8.0)
 
-    # The engine looks after the lamps when a tick begins, and when one of them has answered.
-    assert show.rounds <= 20 + len(show.cues)
+    assert well.rounds <= 24 + 2
+    assert silent.rounds <= 24 + 2 + 3  # three answers come when they were given up on
 
 
 def test_a_tick_that_is_about_to_begin_is_no_reason_to_hurry() -> None:
@@ -168,104 +226,21 @@ def test_a_lamp_that_stalls_by_chance_is_back_soon(effect: str, seed: int) -> No
     show = house(effect, busy=0.4, seed=seed)
     for step in range(150):
         for lamp, driver in enumerate(show.drivers):
-            driver.busy = 2.3 if (step * 7 + lamp * 3 + seed) % 31 == 0 else 0.4
+            if (step * 7 + lamp * 3 + seed) % 31 == 0:
+                driver.mute = show.clock.now + 5.3
         show.run(0.4)
-    for driver in show.drivers:
-        driver.busy = 0.4
-    show.run(4)
+    assert any(cue.skipped for _, _, cue in show.cues) or effect == "Candle"
+    show.run(6)
 
-    course, tick = show.planner.course, show.planner.phase
-    assert course.tick < 3
     # Two ticks later, all lamps are where they belong again.
-    show.run((3 - tick % 1) * course.tick - 0.01)
+    course = show.planner.course
+    show.run((3 - show.planner.phase % 1) * course.tick - 0.01)
     tick = int(show.planner.phase)
     for lamp, driver in enumerate(show.drivers):
         look, wanted = driver.shows(show.clock.now), course.look(lamp, tick)
         assert look is not None
         assert wanted is not None
         assert max(abs(a - b) for a, b in zip(look.shown, wanted.shown, strict=True)) <= 6
-
-
-# --- how long a tick has to last ------------------------------------------------------------------
-
-
-def lamps(count: int, answers: list[float], abilities: Abilities = KAJPLATS) -> list[Lamp | None]:
-    return [Lamp(abilities, answers=answers)] * count
-
-
-@pytest.mark.parametrize(
-    ("there", "seconds"),
-    [
-        ([], 0),
-        ([None, None], 0),
-        (lamps(5, []), 0.5),  # the network, with a tenth of a second for each lamp
-        (lamps(50, []), 5.0),
-        ([*lamps(3, []), None, None], 0.3),
-        (lamps(5, [0.6]), 0.5),  # five answers are too few to go by
-        (lamps(5, [0.6] * 2), 0.7),  # a tenth more than they take, and then up to the next tenth
-        (lamps(5, [0.1] * 10), 0.5),
-        (lamps(1, [0.6] * 18 + [4.0] * 2), 0.7),  # one stall in ten does not count,
-        (lamps(1, [0.6] * 17 + [4.0] * 3), 4.4),  # but more of them do
-        (lamps(9, [0.6] * 9, STEPPER), 0),  # it does not report, so its pace is anybody's guess
-    ],
-)
-def test_a_tick_is_as_long_as_the_lamps_and_the_network_need(
-    there: list[Lamp | None], seconds: float
-) -> None:
-    assert needed(there) == seconds
-
-
-def test_an_effect_gives_in_if_the_lamps_are_too_slow_for_its_pace() -> None:
-    show = house("Runner", busy=1.3)
-    show.run(60)
-
-    # A tick becomes a tenth longer than an answer, and from then on, no lamp is late.
-    course = show.planner.course
-    assert (course.tick, course.transition) == (1.5, 1.5)
-    begin = show.clock.now
-    show.run(45)
-    for lamp in range(5):
-        gaps = [b[0] - a[0] for a, b in pairwise(times(show, lamp, begin))]
-        assert gaps == pytest.approx([1.5] * len(gaps), abs=0.02)
-    assert not any(cue.late for at, _, cue in show.cues if at > begin)
-
-
-@pytest.mark.parametrize("effect", ["Runner", "Aurora (native)"])
-@pytest.mark.parametrize(("busy", "tick"), [(0.05, 0.5), (0.5, 0.6), (0.65, 0.8), (1.3, 1.5)])
-def test_a_tick_that_the_lamps_have_made_longer_has_no_rest_in_it(
-    effect: str, busy: float, tick: float
-) -> None:
-    # A lamp only glides if its fade is as long as the tick. These lamps count in tenths, so in a
-    # tick of 0.75 seconds they would stand still for a moment, every time.
-    show = house(effect, length=2, seconds_per_spot=0.1, busy=busy)
-    show.run(60)
-
-    assert show.planner.course.tick == tick
-    assert {transition for lamp in (0, 1) for _, transition in times(show, lamp, 40)} == {tick}
-
-
-def test_the_network_never_gets_more_than_it_can_carry() -> None:
-    show = house("Runner", length=20, seconds_per_spot=0.5)
-
-    show.run(100)
-
-    assert show.planner.course.tick == 2.0
-    assert show.planner.course.load == 10
-    sent = sorted(at for driver in show.drivers for at, _ in driver.log if at >= 80)
-    assert len(sent) == 10 * 20
-
-
-def test_a_pace_does_not_go_to_and_fro() -> None:
-    planner = house("Runner").planner
-
-    def after(answer: float) -> float:
-        planner.measure(lamps(5, [answer] * 4))
-        return planner.course.tick
-
-    assert after(1.3) == 1.5  # slower lamps count at once,
-    assert after(1.2) == 1.5  # a little quicker ones do not,
-    assert after(1.0) == 1.1  # and much quicker ones do
-    assert after(0.1) == 1.0
 
 
 # --- changes by the user --------------------------------------------------------------------------
@@ -413,6 +388,18 @@ def test_what_nobody_can_fade_over_is_a_jump() -> None:
     assert times(show, 0, 10) == [(10, 1.0), (11, 0.0), (12, 1.0), (13, 1.0), (14, 1.0)]
 
 
+def test_into_the_dark_such_a_jump_leaves_no_faint_light() -> None:
+    show = house("Dark Runner")
+    show.run(0.5)
+
+    show.planner.disturb(cut=True)
+    show.run(1.9)
+
+    # The first lamp was white. Its faintest light would be white as well.
+    _, *later = show.drivers[0].log
+    assert [(round(at, 3), command) for at, command in later] == [(1, Command(None, 0.0, 0.0))]
+
+
 def test_the_level_of_the_strip_is_that_of_the_moment_when_a_fade_ends() -> None:
     show = house("Runner")
     show.run(10)
@@ -476,7 +463,9 @@ def test_a_lamp_that_is_not_there_costs_nothing() -> None:
     show.run(20)
 
     assert show.drivers[3].log == []
-    assert show.planner.course.least == 0.4  # the network has one lamp less to look after
+    # The others get their ticks as if nothing had happened.
+    assert all(times(show, lamp)[-1] == (19, 1.0) for lamp in (0, 1, 2, 4))
+    assert not any(cue.late for _, _, cue in show.cues)
 
 
 def test_a_lamp_that_refused_a_command_is_told_again() -> None:

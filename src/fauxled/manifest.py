@@ -1,7 +1,7 @@
 """Typed, read-only access to the palettes shipped with FauxLed.
 
-They are WLED's: ``tools/build_manifest.py`` generates the manifest and ``tools/PARSE_NOTES.md``
-documents it.
+They are WLED's, and after them come FauxLed's own. ``tools/build_manifest.py`` generates the
+manifest and ``tools/PARSE_NOTES.md`` documents it.
 """
 
 import json
@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 @dataclass(frozen=True, slots=True)
 class PaletteStop:
-    """One colour of a palette, exactly as WLED stores it (no gamma conversion)."""
+    """One colour of a palette; WLED's are exactly as WLED stores them (no gamma conversion)."""
 
     position: int | None  # 0-255; None for the sixteen-colour palettes, which have no positions
     rgb: tuple[int, int, int]
@@ -21,7 +21,7 @@ class PaletteStop:
 
 @dataclass(frozen=True, slots=True)
 class Palette:
-    """One WLED palette slot; the index is WLED's palette ID."""
+    """One palette. Strips save its index, and for one of WLED's that is its ID there."""
 
     index: int
     name: str
@@ -32,7 +32,7 @@ class Palette:
 
 @cache
 def load_palettes() -> tuple[Palette, ...]:
-    """Return every built-in WLED palette, in slot order."""
+    """Return every built-in palette: WLED's in slot order, and then FauxLed's own."""
     text = files("fauxled").joinpath("data", "palettes.json").read_text(encoding="utf-8")
     palettes = []
     for record in json.loads(text)["palettes"]:

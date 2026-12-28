@@ -514,7 +514,7 @@ LEVEL = st.integers(0, 255)
 COLOR = st.builds(RGB, LEVEL, LEVEL, LEVEL)
 SETTINGS = st.builds(
     Settings,
-    palette=st.integers(0, 72),
+    palette=st.integers(0, 73),
     color1=COLOR | st.builds(ColorTemperature, st.integers(1000, 15000)),
     color2=COLOR,
 )
@@ -565,7 +565,7 @@ def test_what_a_saved_state_does_not_mention_starts_afresh() -> None:
         {"effect": "disco"},
         {"effect": None},
         {"effect": ["FX_MODE_STATIC"]},
-        {"palette": 73},
+        {"palette": 74},
         {"color1": [1, 2]},
         {"color1": "red"},
         {"color1": 5},

@@ -22,7 +22,7 @@ def course(
     **others: float | RGB,
 ) -> Course:
     """Return a native effect on a strip, with any control and any other field of a course."""
-    look = {name: others[name] for name in others.keys() & {"least", "speed", "seed"}}
+    look = {name: others[name] for name in others.keys() & {"speed", "seed"}}
     moves = {name: others[name] for name in others.keys() & LIMITS.keys()}
     settings = {name: others[name] for name in others.keys() - look.keys() - moves.keys()}
     motion = Motion(seconds, direction, **moves)  # type: ignore[arg-type]

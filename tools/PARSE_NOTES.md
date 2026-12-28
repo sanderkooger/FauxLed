@@ -29,6 +29,15 @@ effects too. The history of this file has the rules for it.
   WLED applies its default output gamma of 2.2. The manifest does not convert anything, and neither
   does the engine ([ADR 0001](../docs/adr/0001-engine-design-and-language.md#palettes) says why).
 
+## FauxLed's own palettes
+
+They do not come from the reference. `OWN_PALETTES` in the generator has them, and it puts them
+after WLED's, each with the `note` that it is our own. So far, that is Christmas with the number 73.
+
+A strip saves the number of its palette. So **Christmas has to keep its number**, also if a newer
+reference has more than 73 palettes. The generator does not take care of that: it would give
+Christmas the next free one. The test with the golden hash fails then.
+
 ## Compiler check
 
 To check the parser itself, the palette tables were compiled with gcc outside this repository and

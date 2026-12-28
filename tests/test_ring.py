@@ -26,6 +26,12 @@ def colors(palette: int, **look: RGB | int) -> list[RGB]:
 # --- the ring of an effect ------------------------------------------------------------------------
 
 
+def test_christmas_is_red_and_green_in_turns() -> None:
+    # Six stops for the six colours of a ring. With any other number of them, some of the colours
+    # would be from between the two, and that is yellow.
+    assert colors(PALETTES["Christmas"]) == [RED, GREEN] * 3
+
+
 @pytest.mark.parametrize("palette", ["Default", "Rainbow", "Rainbow Bands", "* Colors Only"])
 def test_a_rainbow_is_six_colours_sixty_degrees_apart(palette: str) -> None:
     # They are red, yellow, green, cyan, blue and magenta, which were seen to be smooth on real

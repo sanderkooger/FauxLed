@@ -113,6 +113,16 @@ async def test_the_palette_list_says_what_each_palette_looks_like(hass: HomeAssi
     assert gradients["* Color 1"] == [[0, 1]]
     assert gradients["* Colors 1&2"] == [[0, 1], [85, 1], [170, 2], [255, 2]]
     assert gradients["* Color Gradient"] == [[0, 3], [128, 2], [255, 1]]
+    # Christmas is not WLED's but FauxLed's own, and somebody chooses it like any other.
+    assert attributes["options"][-1] == "Christmas"
+    assert gradients["Christmas"] == [
+        [0, 255, 0, 0],
+        [51, 0, 128, 0],
+        [102, 255, 0, 0],
+        [153, 0, 128, 0],
+        [204, 255, 0, 0],
+        [255, 0, 128, 0],
+    ]
     # These two have no colours of their own.
     assert {name for name, stops in gradients.items() if stops is None} == {
         "Default",

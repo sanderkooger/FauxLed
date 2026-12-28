@@ -21,7 +21,7 @@ from harness import MockConfigEntry, mock_restore_cache_with_extra_data
 
 ROOT = Path(__file__).parents[2]
 SERVICES = ROOT / "custom_components/fauxled/services.yaml"
-NAMES = ["Solid", "Aurora (native)", "Aurora 2 (native)", "Candle", "Runner"]
+NAMES = ["Solid", "Aurora (native)", "Aurora 2 (native)", "Candle", "Dark Runner", "Runner"]
 # As people saw them last, as they were called before that, what was saved, and what never was one.
 GONE = ("L-Rainbow", "Rainbow", "l-aurora", "Duet", "FX_MODE_RAINBOW_CYCLE", "Nothing at all")
 

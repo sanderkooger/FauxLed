@@ -1,8 +1,8 @@
 # AGENTS.md
 
 The working manual for coding agents and people. [docs/requirements.md](docs/requirements.md) is the
-specification. FauxLed is in Phase 4, and 0.0.1 was its first release. It has five effects: Solid,
-which is plain light, and four [native effects](#adding-a-native-effect), which are made of ticks.
+specification. FauxLed is in Phase 4, and 0.0.1 was its first release. It has six effects: Solid,
+which is plain light, and five [native effects](#adding-a-native-effect), which are made of ticks.
 WLED's effects, which it had up to 0.6.0, [are gone](docs/adr/0024-the-legacy-family-is-removed.md).
 [docs/architecture.md](docs/architecture.md#open-questions) says what is still open.
 
@@ -37,7 +37,7 @@ WLED's effects, which it had up to 0.6.0, [are gone](docs/adr/0024-the-legacy-fa
 | `…/config_flow.py`, `diagnostics.py`, `self_test.py` | Setting up, the file for bug reports, the self-test |
 | `…/strings.json`, `translations/en.json` | All texts. The two files are the same. |
 | `hacs.json` | Tells HACS to install `fauxled.zip` from a release |
-| `tools/build_manifest.py` | Generates `palettes.json` from a WLED clone (standard library only) |
+| `tools/build_manifest.py` | Generates `palettes.json` from a WLED clone, and [adds our own](#adding-a-palette) (standard library only) |
 | `tools/PARSE_NOTES.md` | How every field of it was derived, and what is undetermined |
 | `tools/bench_load.py` | Measures what a strip costs in a real Home Assistant (K5) |
 | `tools/bench_lights.py` | Runs this checkout in somebody's own Home Assistant, tests it on their lights and measures the frame rate |
@@ -118,6 +118,18 @@ uv run python -I tools/build_manifest.py .wled-ref --out data/
 If the output changes on purpose, update the golden hash in `tests/test_manifest.py` and repeat
 the checks in `tools/PARSE_NOTES.md`.
 
+### Adding a palette
+
+WLED's palettes come from the reference, and nobody changes them. FauxLed's own are in
+`OWN_PALETTES` in `tools/build_manifest.py`. **Add a new one at the end.** A strip saves the number
+of its palette, so none of them may ever get another number. Then
+
+1. choose the colours yourself, and never take them from somebody's collection,
+2. regenerate the manifest, which has to leave all other palettes as they are,
+3. add it to the tests in `tests/test_palette.py` and `tests/test_ring.py`,
+4. describe it in [the guide](docs/guide.md#christmas) and in
+   [provenance.md](docs/provenance.md#fauxleds-own-palettes).
+
 ## Rules
 
 - **Clean room.** Never copy, paste or translate WLED code, comments or variable names. From the
@@ -166,20 +178,23 @@ when the next tick begins. [ADR 0025](docs/adr/0025-the-tick-model.md) has the r
    puts it on a strip with any controls, and `looks()` returns what a lamp shows tick by tick. The
    tests in `tests/test_ticks.py` and `tests/test_native.py` check every native effect by
    themselves: one command for each lamp in a tick, the transition, how it begins, whether it is a
-   pure function, never goes dark, and is the same on every backend. Others look for flashes, and
-   compare the controls that it declares with those that really change it.
+   pure function, is only dark where it wants to be, and is the same on every backend. Others look
+   for flashes, and compare the controls that it declares with those that really change it.
 3. **Write the effect** in `src/fauxled/natives/`, in a file named after it. Its docstring starts
    with the name and has the line `Source: FauxLed's own`. It is one pure function of a `course`, a
    `lamp` and a `tick`, and returns the `Look` that the lamp has at the end of that tick.
    - **Leave the brightness out** if the effect is about colours: `Look(color)`. What is animated in
      the brightness looks jagged on real bulbs sooner than anything else. If it is made of light,
      give it as a part of the strip's: `Look(color, light)`, from 0 to 1.
+   - **`DARK` is the only look without any light**, and switches the lamp off. A light of 0 is the
+     faintest that the lamp has. [ADR 0027](docs/adr/0027-the-pace-you-set.md#dark) has the reasons,
+     and [`dark_runner.py`](src/fauxled/natives/dark_runner.py) is an example.
    - A colour is always at full value. How bright it is belongs into the light.
    - `course.color(number)` is a colour of the ring, and `course.along(position)` what a palette has
      at a place, with its light.
    - `course.passed(lamp, tick)` is how many colours have passed a lamp. With it, a lamp has what
      the one before it had a tick ago, in every direction. `course.place(lamp)` is the tick in which
-     the effect comes to a lamp.
+     the effect comes to a lamp, and `course.places` how many of these ticks there are.
    - Chance is `course.random(…)`, which returns the same number for the same key. Use nothing from
      `random` or `time`, and keep nothing between calls.
    - **An effect knows nothing about lamps**, how long a tick is, or how they are told something. If
@@ -192,9 +207,9 @@ when the next tick begins. [ADR 0025](docs/adr/0025-the-tick-model.md) has the r
 5. **Look at it**: `uv run fauxled preview --effect "Runner" --out runner.gif`.
 6. **Store its traces** with `uv run python tests/test_golden_traces.py`. Only those of your effect
    may be new. Draw the README's gallery again.
-7. **Describe it** in the table in [docs/guide.md](docs/guide.md#native-effects). What it costs is
-   the same for all of them, and is
-   [in ADR 0025](docs/adr/0025-the-tick-model.md#how-long-a-tick-is).
+7. **Describe it** in the table in [docs/guide.md](docs/guide.md#native-effects). What it costs at
+   most is the same for all of them, and is
+   [in ADR 0027](docs/adr/0027-the-pace-you-set.md#the-pace).
 
 ## Adding a backend
 
@@ -203,9 +218,11 @@ A backend brings the commands of the engine to lamps: today that is Home Assista
 effect.** [ADR 0026](docs/adr/0026-the-engine-and-its-backends.md#adding-a-backend) has the steps,
 and [`driver.py`](src/fauxled/driver.py) the interface and the contract of both sides.
 
-- **What a lamp can do goes into its `Abilities`**: transitions, colours, steps of brightness,
-  whether it reports, and what it costs the network. Measure it, and write down where each number
-  comes from.
+- **What a lamp can do goes into its `Abilities`**: transitions, colours, steps of brightness, and
+  what a command costs the network. Measure it, and write down where each number comes from.
+- **The engine does not wait for answers**, so commands overlap. A driver keeps them in their order,
+  and says that a lamp is not `free` when it has left too many of them unanswered
+  ([ADR 0027](docs/adr/0027-the-pace-you-set.md#when-the-lights-cannot-keep-up)).
 - **Never name a brand, a protocol or a service** in the effects, `native.py`, `ring.py`,
   `planner.py` or `engine.py`. A test looks for that, and another one makes sure that no effect can
   import the engine or a driver.

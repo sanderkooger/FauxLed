@@ -6,12 +6,13 @@ new brand needs a new backend and nothing else (docs/adr/0026).
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
+from math import inf
 from typing import NamedTuple
 
 from fauxled.color import BLACK, RGB, dimmed
 from fauxled.driver import Abilities, Command, Fading, Lamp, Mode
 from fauxled.engine import Engine, Strip
-from fauxled.native import Look
+from fauxled.native import DARK, Look
 from fauxled.planner import Cue, Planner, between
 
 # The bulbs that all of this was measured on, as the integration describes them.
@@ -19,13 +20,10 @@ KAJPLATS = Abilities(
     modes=frozenset({Mode.COLOR, Mode.TEMPERATURE}),
     fading=Fading(step=0.1, shortest=0.3, longest=10.0),
     levels=255,
-    reports=True,
     airtime=0.1,
 )
-# Another brand: it cannot fade, is quick, knows a hundred steps of brightness, and never answers.
-STEPPER = Abilities(
-    modes=frozenset({Mode.COLOR}), fading=None, levels=100, reports=False, airtime=0.0
-)
+# Another brand: it cannot fade, is quick, and knows a hundred steps of brightness.
+STEPPER = Abilities(modes=frozenset({Mode.COLOR}), fading=None, levels=100, airtime=0.0)
 # And one that fades for whole seconds only, and for no more than two of them.
 SLUGGARD = replace(
     KAJPLATS, fading=Fading(step=1.0, shortest=1.0, longest=2.0), levels=10, airtime=0.0
@@ -45,6 +43,14 @@ class Sent(NamedTuple):
     command: Command
 
 
+class Answer(NamedTuple):
+    """What a lamp will say to a command."""
+
+    sent: float  # when it got the command,
+    at: float  # and when it answers
+    refused: bool
+
+
 class Fade(NamedTuple):
     """What a lamp makes of a command."""
 
@@ -54,51 +60,69 @@ class Fade(NamedTuple):
     end: Look
 
 
+# So many commands in a row can be under way to a lamp. Then it is left alone until it answers one.
+UNANSWERED = 3
+
+
 @dataclass
 class FakeDriver:
     """The way to one lamp of a backend that only exists in this file.
 
     What it sends is the command as it is, in a list of one. A real backend has words of its own.
+    Like the bulbs that were measured, the lamp does at once what it is told, and says so later.
     """
 
     clock: Clock
     abilities: Abilities = KAJPLATS
     busy: float = 0.0  # how long the lamp takes to answer
+    mute: float = 0.0  # and until when it says nothing at all
     log: list[Sent] = field(default_factory=list)
     there: bool = True
     known: bool = False  # somebody knows what it shows
     refuses: bool = False  # it takes no command, as a bulb does that is out of reach
-    answers: list[float] = field(default_factory=list)
     fades: list[Fade] = field(default_factory=list)
-    _free_at: float = 0.0
+    _answers: list[Answer] = field(default_factory=list)  # that are still to come
+    _heard: float = -inf  # when the last command was sent that it has answered
 
     def lamp(self) -> Lamp | None:
         if not self.there:
             return None
-        free = self.clock.now >= self._free_at - 1e-9
+        for answer in [one for one in self._answers if one.at <= self.clock.now + 1e-9]:
+            self._answers.remove(answer)
+            self._heard = max(self._heard, answer.sent)
+            self.known = self.known and not answer.refused
+        free = not self.silent
         known, self.known = self.known, self.known or free
-        return Lamp(self.abilities, free, known, self.busy or 0.01, tuple(self.answers))
+        return Lamp(self.abilities, free, known, self.busy or 0.01)
+
+    @property
+    def silent(self) -> bool:
+        return sum(answer.sent > self._heard for answer in self._answers) >= UNANSWERED
+
+    @property
+    def news(self) -> list[float]:
+        """When the lamp can be told something again that it could not be told before."""
+        return [answer.at for answer in self._answers if answer.refused or self.silent]
 
     def translate(self, command: Command) -> list[Command] | None:
         return [command]
 
     def send(self, message: list[Command]) -> None:
         (command,) = message
-        assert self.clock.now >= self._free_at - 1e-9, "a lamp has only one command under way"
+        assert not self.silent, "a lamp that answers nothing is left alone"
+        assert not (command.level == 0 and command.color), "what is off has no colour"
         now = self.clock.now
         self.log.append(Sent(now, command))
-        self._free_at = now + self.busy
+        self._answers.append(Answer(now, max(now + self.busy, self.mute), self.refuses))
         if self.refuses:
-            self.known = False
             return
-        self.answers = [*self.answers, self.busy][-50:]
-        before = self.shows(now)
-        color = command.color or (before and before.color)
-        level = command.level if command.level is not None else before and before.light
-        assert color, "nobody ever told the lamp a colour"
+        before = self.shows(now) or DARK
+        color = before.color if command.color is None else command.color
+        level = before.light if command.level is None else command.level
+        assert level == 0 or color != BLACK, "nobody ever told the lamp a colour"
         # A bulb goes on from what it shows, and one that was off comes up in its new colour.
-        end = Look(color, level)
-        self.fades.append(Fade(now, command.transition or 0.0, before or Look(color, 0.0), end))
+        end = Look(color, level) if level else DARK
+        self.fades.append(Fade(now, command.transition or 0.0, before, end))
 
     def shows(self, at: float) -> Look | None:
         """Return the light that the lamp gives at a moment; None if it is still off."""
@@ -110,7 +134,7 @@ class FakeDriver:
 
 
 # A wire that has three bytes for each lamp, and no idea of fades, brightness, answers or limits.
-WIRE = Abilities(modes=frozenset({Mode.COLOR}), fading=None, levels=255, reports=False, airtime=0.0)
+WIRE = Abilities(modes=frozenset({Mode.COLOR}), fading=None, levels=255, airtime=0.0)
 
 
 @dataclass
@@ -132,7 +156,7 @@ class WireDriver:
     def translate(self, command: Command) -> bytes:
         self.color = command.color or self.color
         self.level = self.level if command.level is None else command.level
-        return bytes(dimmed(self.color, self.level))
+        return bytes(dimmed(self.color, self.level) if self.level else BLACK)
 
     def send(self, message: bytes) -> None:
         self.wire[3 * self.address : 3 * self.address + 3] = message
@@ -160,15 +184,15 @@ class House:
         return planner
 
     def run(self, seconds: float) -> None:
-        """Let time pass, and look after the lamps whenever the engine wants to or one answers."""
+        """Let time pass, and look after the lamps whenever the engine or one of them wants to."""
         end = self.clock.now + seconds
         while True:
             plan = self.engine.drive(self.level)
             self.rounds += 1
             now = self.clock.now
             self.cues += [(now, lamp, cue) for lamp, cue in enumerate(plan.cues) if cue]
-            answers = [d._free_at for d in self.drivers if d._free_at > self.clock.now + 1e-9]
-            wake = min([self.clock.now + plan.wake, *answers])
+            news = [at for driver in self.drivers for at in driver.news if at > now + 1e-9]
+            wake = min([now + plan.wake, *news])
             if wake > end - 1e-9:
                 self._to(end)
                 return

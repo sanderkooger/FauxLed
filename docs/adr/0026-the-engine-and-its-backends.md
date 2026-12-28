@@ -3,6 +3,11 @@
 Date: 28 December 2026 · Status: accepted · Scope: `driver.py`, `engine.py` and `planner.py` in
 `src/fauxled/`, and `fixture.py`, `adapters.py` and `runtime.py` in the integration
 
+*Amended later on 28 December 2026:* [ADR 0027](0027-the-pace-you-set.md) has changed the contract.
+A light gets its command when a tick begins, whether or not it has answered the last one, and it can
+be told to go dark. So the record no longer says whether a light reports, and `airtime` makes no
+tick longer. The text below says how it is since then.
+
 ## Decision
 
 1. **There are three layers.** An effect says what a light has to show at the end of a tick. The
@@ -44,13 +49,13 @@ engine      Strip, Planner, Engine                      engine.py, planner.py
 ═════════════════╪══════════════════════╪═══════════    driver.py
                  ▼                      │
 backend     Driver: lamp(), translate(), send()         fixture.py, adapters.py in the integration
-                 │  light.turn_on       ▲  answers, errors, states
+                 │  light.turn_on, _off ▲  answers, errors, states
                  ▼                      │
             Home Assistant ─► Matter ─► the bulb
 ```
 
-- **`Lamp`** is what a driver says of its light at a moment: what it can do, whether it is free,
-  whether anybody knows what it shows, and how long it takes to answer.
+- **`Lamp`** is what a driver says of its light at a moment: what it can do, whether it can be told
+  something, whether anybody knows what it shows, and how long it takes to answer.
 - **`Command`** is what the engine wants of it: a colour at full value, a brightness and a
   transition. Whatever is None stays as it is, and must not be sent. That is how a wave of colours
   leaves the brightness alone all the way down to the bulb.
@@ -66,17 +71,17 @@ backend     Driver: lamp(), translate(), send()         fixture.py, adapters.py 
 | `modes` | Whether the light has colours, white of a temperature, or plain white | Colours, and white of a temperature |
 | `fading` | In which steps a transition is counted, and which is the shortest and the longest that the light keeps to. None if it cannot fade | Steps of 0.1 seconds, from 0.3 to 10 |
 | `levels` | How many steps of brightness there are | 255 |
-| `reports` | Whether the light says that it has taken a command | Yes, after about 0.6 seconds. Its state follows after about one. |
-| `airtime` | For how many seconds a command keeps the network that all lights share | 0.1 |
+| `airtime` | For how many seconds a command keeps the network that all lights share. It only decides in how many steps a light goes that cannot fade | 0.1 |
 
 **Where the numbers come from.** Transitions from 0.3 to 10 seconds were sent to the five bulbs, and
-they kept to them. Steps of 60 degrees looked right. The time to answer is measured all the time,
-for every light, and is not a part of the record.
-[ADR 0025](0025-the-tick-model.md#how-long-a-tick-is) says what `airtime` is based on.
+they kept to them. Steps of 60 degrees looked right. The bulbs have carried 7.5 commands a second in
+[the benchmark](../../Benchmarks.md), and each of these had a colour and a brightness, for which
+Home Assistant sends a Matter bulb two. So `airtime` is a little less than what one of them took.
+Nobody has measured where the limit is. The time to answer is measured all the time, for every
+light, and is not a part of the record.
 
 The integration gives these numbers to all lights that Home Assistant has, as nobody has measured
-others yet. What it can find out, it does: the modes, whether a light can fade at all, and whether
-it reports.
+others yet. What it can find out, it does: the modes, and whether a light can fade at all.
 
 ## What the engine makes of it
 
@@ -85,8 +90,9 @@ it reports.
 | cannot fade for as long as a tick lasts | several fades, one after the other. In a tick of 25 seconds, these are three of 8.3 for the bulbs above. |
 | only fades for whole seconds | the longest transition that fits: one second in a tick of 1.9 |
 | cannot fade at all | steps that are evenly spread over the transition: as many as it can follow and the network has room for, but never more than ten a second |
-| has few steps of brightness | the nearest one, and never none, because it would switch off |
-| does not say when it has taken a command | its commands with the ticks. Nobody can tell whether it keeps up, so it does not make a tick longer. |
+| has few steps of brightness | the nearest one, and none of them only if the effect wants it dark |
+| has to go dark | its faintest light first, if it can fade, and with the next tick it is switched off ([ADR 0027](0027-the-pace-you-set.md#dark)) |
+| answers slowly, or never says that it has taken a command | its commands with the ticks, like all others. Only one that has left three of them unanswered gets none until it answers. |
 | makes white and colours in two ways | a jump between the two (S4) |
 | cannot show a colour | whatever comes closest. That is for the backend, which knows its lights. |
 
@@ -97,22 +103,26 @@ kinds can share a strip.
 
 It is written in [`driver.py`](../../src/fauxled/driver.py), next to the code. In short:
 
-- **The engine** gives a light no command before it is free, and never queues one. It only asks for
-  transitions that the light can do and that are over when its next command comes. It says what has
-  changed, and nothing else.
+- **The engine** gives a light its command when the tick begins, whether or not it has answered the
+  one before, and never queues one. It leaves out a light that is not free, and does not make up for
+  what that has missed. It only asks for transitions that the light can do and that are over when
+  its next command comes. It says what has changed, and nothing else. A light goes dark with a level
+  of 0, and gets a colour and a level when it is to give light again.
 - **A driver** never waits and never fails: what has become of a command shows in the next `lamp()`.
-  It sends nothing that nobody has asked for. It wakes up whoever runs the engine when its light is
-  free again, has come back or has gone.
+  It takes a command while others are still under way, and keeps them in their order. How many that
+  can be is for the driver to say. A light with too many of them is not free until it has answered
+  one. It sends nothing that nobody has asked for. It wakes up whoever runs the engine when its
+  light is free again, has refused a command, has come back or has gone.
 
 ## Adding a backend
 
-1. **Measure the lights**: which transitions they keep to, how many commands they and their network
-   take, and whether they say when they have taken one. Write down where each number comes from.
+1. **Measure the lights**: which transitions they keep to, and how many commands they and their
+   network take. Write down where each number comes from.
 2. **Write a `Driver`**: `lamp()` with the record, `translate()` for the words of the system, and
    `send()`. The messages can be anything. The engine only hands them on.
 3. **Run an `Engine`** with one driver for each light, in the order of the strip. `drive()` does a
    round, and returns after how many seconds it wants to be called again. Call it earlier if a light
-   has answered or something was changed.
+   is free again or something was changed.
 4. **Test it** like the ones in [`tests/backends.py`](../../tests/backends.py): a bulb like ours, a
    lamp that cannot fade, a slow one that only counts in whole seconds, and a wire whose messages
    are bytes. `tests/test_ticks.py` and `tests/test_driver.py` play all effects on them. Not a line
@@ -140,7 +150,7 @@ brand is named on their side of the boundary.
   ([ADR 0013](0013-fades-next-to-frames.md)), and the loop of the integration still times them. They
   go through the same adapters and the same `send()`, so the way to the lights is one. But a new
   backend has to do that part by itself until Solid is made of ticks, too.
-- **A strip on two networks** counts as if all of its lights shared one. It is slower than it has to
-  be then.
+- **A strip on two networks** counts as if all of its lights shared one. Its lights that cannot fade
+  go in fewer steps than they could then.
 - **A system that takes all lights at once** gets its messages one by one. If it needs to know when
   a round is over, the interface needs one more method.

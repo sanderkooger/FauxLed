@@ -10,9 +10,19 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 
-from fakes import FakeLight, FakeTime, add_strip, call, control
+from fakes import Call, FakeLight, FakeTime, add_strip, call, control
 from harness import get_diagnostics_for_config_entry
-from test_native_on_a_strip import attribute, lights_of, sensors_update, start, state, stop, told
+from test_native_on_a_strip import (
+    PACE,
+    RAINBOW,
+    attribute,
+    lights_of,
+    sensors_update,
+    start,
+    state,
+    stop,
+    told,
+)
 
 INTENSITY = "number.shelf_intensity"
 SOFTNESS, DEPTH, WIDTH = (f"number.shelf_{name}" for name in ("softness", "depth", "width"))
@@ -23,7 +33,7 @@ WHITE = ("color_temp", "xy")
 # --- colours and whites ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("effect", ["Aurora (native)", "Candle", "Runner"])
+@pytest.mark.parametrize("effect", ["Aurora (native)", "Candle", "Dark Runner", "Runner"])
 async def test_between_a_colour_and_a_white_a_light_jumps(
     hass: HomeAssistant, clock: FakeTime, effect: str
 ) -> None:
@@ -41,6 +51,179 @@ async def test_between_a_colour_and_a_white_a_light_jumps(
     first, second = told(lights[0], 12.5)[:2]
     assert ("xy_color" in first.data, first.data["transition"]) == (True, 0)
     assert second.data["transition"] == 1  # and it goes on from there
+    await stop(hass, clock)
+
+
+# --- lights that are off in a strip that is on (ADR 0027) -----------------------------------------
+
+
+def shown(hass: HomeAssistant, lights: list[FakeLight]) -> list[int]:
+    """Return how bright each light says it is; 0 is one that is off."""
+    found = [hass.states.get(light.entity_id) for light in lights]
+    return [one.attributes["brightness"] if one and one.state == "on" else 0 for one in found]
+
+
+async def test_one_spot_runs_and_all_other_lights_are_off(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    lights = lights_of(clock, latency=0.2)
+    await start(hass, lights, "Dark Runner")
+    strip = []
+    hass.bus.async_listen(
+        "state_changed",
+        lambda event: (
+            strip.append(event.data["new_state"].state)
+            if event.data["entity_id"] == "light.shelf"
+            else None
+        ),
+    )
+
+    for tick in range(20):
+        await clock.passes(0.9)
+        # The light that the spot has left has faded to its faintest, and is off after that.
+        levels = {tick % 5: 255, **({(tick - 1) % 5: 1} if tick else {})}
+        assert shown(hass, lights) == [levels.get(number, 0) for number in range(5)]
+        await clock.passes(0.1)
+
+    for number, light in enumerate(lights):
+        wanted = []
+        for run, at in enumerate(range(number, 21, 5)):
+            spot = {"rgb_color": RAINBOW[run], "brightness": 255, "transition": 1.0}
+            wanted += [
+                Call(clock.begin + at, "turn_on", spot),
+                Call(clock.begin + at + 1, "turn_on", {"brightness": 1, "transition": 1.0}),
+                Call(clock.begin + at + 2, "turn_off", {"transition": 0.0}),
+            ]
+        assert light.calls == [one for one in wanted if one.at <= clock.begin + 20]
+    # The strip itself is on all the time, whatever becomes of its lights.
+    assert (state(hass, "light.shelf"), {*strip} <= {"on"}) == ("on", True)
+    await stop(hass, clock)
+    assert shown(hass, lights) == [0] * 5
+
+
+async def test_a_spot_is_as_bright_as_the_strip_and_follows_its_direction(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    lights = lights_of(clock)
+    await start(hass, lights, "Dark Runner")
+    await call(hass, "light.turn_on", brightness=100)
+    await control(hass, "select.shelf_direction", "backward")
+    await clock.passes(20)
+
+    for tick in range(20, 30):
+        await clock.passes(0.9)
+        assert shown(hass, lights)[4 - tick % 5] == 100
+        assert sorted(shown(hass, lights)) == [0, 0, 0, 1, 100]
+        await clock.passes(0.1)
+    await stop(hass, clock)
+
+
+async def test_the_lights_ahead_of_the_first_spot_stay_as_they_are(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    lights = lights_of(clock)
+    await start(hass, lights, "Solid")
+    await clock.passes(5)
+    assert shown(hass, lights) == [255] * 5
+
+    await call(hass, "light.turn_on", effect="Dark Runner")
+
+    # This is how every native effect begins. The spot leaves the dark behind it.
+    for tick, levels in enumerate(([255] * 5, [1, 255, 255, 255, 255], [0, 1, 255, 255, 255])):
+        await clock.passes(0.9)
+        assert shown(hass, lights) == levels, tick
+        await clock.passes(0.1)
+    await clock.passes(5)
+    assert sorted(shown(hass, lights))[:3] == [0, 0, 0]
+    await stop(hass, clock)
+
+
+async def test_a_light_that_is_back_is_dark_until_the_spot_comes(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    lights = lights_of(clock)
+    await start(hass, lights, "Dark Runner")
+    await clock.passes(10.5)  # the spot is on the first light again
+    lights[3].goes(available=False)
+    await clock.passes(0.2)
+    before = len(lights[3].calls)
+
+    lights[3].goes(available=True)
+    await clock.passes(0.1)
+
+    # Somebody may have switched it off and on at the wall, and then it is as bright as it can be.
+    assert [one.service for one in lights[3].calls[before:]] == ["turn_off"]
+    await clock.passes(2.5)
+    assert lights[3].last == {"rgb_color": RAINBOW[2], "brightness": 255, "transition": 1.0}
+    await stop(hass, clock)
+
+
+class Stepwise(FakeLight):
+    """A light that is switched on in two steps, as Home Assistant does it for those of Matter.
+
+    It gets its colour first. Once it has answered that, it gets its brightness, and is on.
+    """
+
+    async def async_turn_on(self, **data: Any) -> None:
+        assert self.time is not None
+        self.calls.append(Call(self.time.now, "turn_on", data))
+        if "rgb_color" in data:
+            await self.time.sleep(self.latency)
+        self._report("turn_on", data)
+        await self.time.sleep(self.latency)
+
+    async def async_turn_off(self, **data: Any) -> None:
+        assert self.time is not None
+        self.calls.append(Call(self.time.now, "turn_off", data))
+        self._report("turn_off", data)
+        await self.time.sleep(self.latency)
+
+
+@pytest.mark.parametrize("latency", [0.1, 0.3, 0.7, 1.1])
+async def test_switching_off_never_overtakes_what_switches_a_light_on(
+    hass: HomeAssistant, clock: FakeTime, latency: float
+) -> None:
+    lights: list[FakeLight] = [Stepwise(f"l{i}", clock, latency=latency) for i in range(10)]
+    await start(hass, lights, "Dark Runner")
+    await control(hass, PACE, 0.5)
+    await clock.passes(12)
+
+    # At the slowest, the last step to switch a light on comes after more than two ticks. If it had
+    # been switched off by then, it would be on for a whole round.
+    longest = [0] * 10
+    for _ in range(100):
+        await clock.passes(0.1)
+        for number, level in enumerate(shown(hass, lights)):
+            longest[number] = longest[number] + 1 if level == 255 else 0
+            assert longest[number] / 10 <= max(0.5, 2 * latency) + 0.1
+    assert all(light.calls[-1].at > clock.now - 6 for light in lights)  # and nobody is given up on
+    await stop(hass, clock)
+
+
+class SlowToGoOff(FakeLight):
+    """A light that goes on quickly, but takes its time to go off."""
+
+    async def async_turn_on(self, **data: Any) -> None:
+        self.latency = 0.1
+        await super().async_turn_on(**data)
+
+    async def async_turn_off(self, **data: Any) -> None:
+        self.latency = 0.8
+        await super().async_turn_off(**data)
+
+
+async def test_switching_on_never_overtakes_what_switches_a_light_off(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    lights: list[FakeLight] = [SlowToGoOff(f"l{i}", clock) for i in range(3)]
+    await start(hass, lights, "Dark Runner")
+    await control(hass, PACE, 0.5)
+    await clock.passes(0.45)
+
+    # The spot is back half a second after a light was told to go off, and that is not over by then.
+    for tick in range(20):
+        assert shown(hass, lights)[tick % 3] == 255
+        await clock.passes(0.5)
     await stop(hass, clock)
 
 
@@ -76,6 +259,7 @@ async def test_a_control_that_the_effect_ignores_is_not_available(
         ("Aurora (native)", [*entities]),
         ("Runner", [INTENSITY]),
         ("Candle", [INTENSITY, WIDTH]),
+        ("Dark Runner", [INTENSITY]),
         ("Aurora 2 (native)", [*entities]),
     ):
         await call(hass, "fauxled.set_effect", effect=effect)
@@ -195,7 +379,6 @@ async def test_the_diagnostics_have_the_tick_and_the_load(
     assert report["native"] == {
         "seconds_per_spot": 1,
         "transition": 0.3,
-        "least_seconds_per_spot": 0.5,
         "commands_per_second": 5,
         "commands_per_second_measured": 5,
         "fades_on_time": 1,

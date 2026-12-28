@@ -33,7 +33,7 @@ _SEAM = 1 / 16
 
 
 def stops_of(palette: int, colors: Colors, random: Random, cycle: int, *, closed: bool) -> Stops:
-    """Return the stops of the palette with a WLED ID.
+    """Return the stops of a palette, which is given by its number.
 
     The colours of the strip matter only to the palettes that are made of them, and chance only to
     "* Random Cycle", which has other colours in every ``cycle``. "Default" is the first colour

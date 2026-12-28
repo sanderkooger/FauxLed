@@ -16,7 +16,7 @@ Every light that Home Assistant can dim can be a pixel, whatever its make. Kinds
 
 - **A light group counts as one light.** So three bulbs in one lamp can be one pixel.
 - A light that is unavailable is left out, and joins in when it returns.
-- A light that takes long to answer gets fewer commands. It does not slow down the others.
+- A light that takes long to answer does not slow down the others.
 - A strip can have any number of lights. Each of them makes it more expensive for the processor; see
   [Frame rate](#frame-rate).
 
@@ -51,9 +51,9 @@ can do:
 | Several kinds | yes | if one light has it | if one light has it |
 
 - **Brightness** is the level of the whole strip. Effects never change it.
-- **Effect:** the list begins with **Solid**, which is plain light in one colour. Then come the
-  three [native effects](#native-effects): **Aurora (native)**, **Aurora 2 (native)** and
-  **Runner**. Earlier versions [had more](#effects-of-earlier-versions).
+- **Effect:** the list begins with **Solid**, which is plain light in one colour. Then come the five
+  [native effects](#native-effects): **Aurora (native)**, **Aurora 2 (native)**, **Candle**,
+  **Dark Runner** and **Runner**. Earlier versions [had more](#effects-of-earlier-versions).
 - **Colour** is the first colour of the strip. It shows in Solid, and in an effect with one of the
   four palettes that are made of the strip's own colours, such as `* Color 1`.
 - **Colour temperature** is [plain white light](#white-light).
@@ -223,6 +223,7 @@ the strip is doing:
 | is off, or shows Solid | stays as you have set it |
 | runs an effect that is made of light, which are Candle and the auroras | goes back to the effect with one of its next commands |
 | runs Runner, in which only colours change | keeps its brightness, and goes on in the colours of the effect. If you have switched it off, it comes on again. |
+| runs Dark Runner, in which most lights are off | stays as you have set it until the spot has come by. If you switch on a dark one, it is dark again after that. |
 
 The brightness of the strip is for all of its bulbs, so moving that slider makes them equal again.
 If a bulb should always be darker than the others, use its [calibration](#options) instead.
@@ -281,30 +282,36 @@ second to answer, so it would miss most of them. **A native effect is made of fa
 goes on in ticks, of one second each to begin with. In every tick, FauxLed tells each light a
 colour, a brightness or both, and how long to take. The light does the rest by itself, and gets
 there just when the next tick begins. So it moves all the time, with one command a second. There are
-four:
+five:
 
 | Effect | What you see | Its controls |
 |---|---|---|
 | **Aurora (native)** | Soft swells of light drift along the strip and fade away, like northern lights. | palette, seconds per spot, direction, intensity, softness, depth, width |
 | **Aurora 2 (native)** | The same, but livelier and in other colours | the same |
 | **Candle** | The whole strip flickers like the light of a flame, or every light like a candle of its own. | the first two colours, seconds per spot, intensity, width |
+| **Dark Runner** | One spot of light runs along the strip, and all other lights are off. | palette, seconds per spot, direction, intensity |
 | **Runner** | A wave of colours runs along the strip. Every light does what the one before it did, and none changes its brightness. | palette, seconds per spot, direction, intensity |
 
-- **With the palette `Default`**, each has colours that suit it: Runner a rainbow, and the auroras
-  WLED's palettes Aurora and Aurora 2.
-- **Runner takes six colours from its palette**, which are equally far apart. In a rainbow, these
-  are red, yellow, green, cyan, blue and magenta. All of them are shown as bright as the strip is,
-  also where the palette is dark, and black gaps are left out.
+- **With the palette `Default`**, each has colours that suit it: Runner and Dark Runner a rainbow,
+  and the auroras WLED's palettes Aurora and Aurora 2.
+- **Runner and Dark Runner take six colours from their palette**, which are equally far apart. In a
+  rainbow, these are red, yellow, green, cyan, blue and magenta. All of them are shown as bright as
+  the strip is, also where the palette is dark, and black gaps are left out.
+- **In Dark Runner, a spot keeps its colour on its way**, and the next one has the next of the six.
+  From the center outward or from the ends inward, each half of the strip has a spot of its own. The
+  lights that the spot has left are really off, but the strip itself stays on.
 - **Candle has no palette.** The flame has the first colour of the strip. When it ducks, it goes
   towards the second one, unless that is black.
 - **An effect comes to the lights one by one.** In its first tick there is only one light that takes
-  part, in the second one there are two, and so on. The others stay as they were until then.
+  part, in the second one there are two, and so on. The others stay as they were until then, and are
+  not dark yet in Dark Runner either.
 
 They are FauxLed's own. The two auroras have " (native)" behind their names because WLED has an
-effect called Aurora, which [earlier versions](#effects-of-earlier-versions) had too. **As they are
-now, Candle and the auroras have only been tried on simulated lights.** The wave of Runner was sent
-to five of IKEA's KAJPLATS bulbs by hand, one second per spot, and was completely smooth. How well
-another bulb fades, and which colours it shows on the way, is up to its maker.
+effect called Aurora, which [earlier versions](#effects-of-earlier-versions) had too. The wave of
+Runner was sent to five of IKEA's KAJPLATS bulbs by hand, one second per spot, and was completely
+smooth. Version 0.7.0 has run on the same bulbs. **Dark Runner, and the pace as it is now, have only
+been tried on simulated lights.** How well another bulb fades, and which colours it shows on the
+way, is up to its maker.
 
 A calm wave from the middle to both ends, for a script or an automation:
 
@@ -332,6 +339,28 @@ A calm wave from the middle to both ends, for a script or an automation:
     option: center_out
 ```
 
+### Christmas
+
+Next to WLED's 73 palettes, there is one of FauxLed's own: **Christmas**, in green and red. It is
+the last one in the list. In Runner, the lights are red and green in turns, and all of them change
+in every tick. In Dark Runner, a red spot and a green one take turns:
+
+```yaml
+- action: light.turn_on
+  target:
+    entity_id: light.shelf
+  data:
+    effect: Dark Runner
+- action: fauxled.set_palette
+  target:
+    entity_id: light.shelf
+  data:
+    palette: Christmas
+```
+
+In Runner, a light may pass yellow on its way from red to green, because yellow lies between the
+two. With a higher [intensity](#intensity), that takes less time.
+
 ### Seconds per spot
 
 The number **Seconds per spot** is how long a tick lasts, and so how long a colour takes from one
@@ -340,15 +369,32 @@ light to the next. It is on the page of the strip, and in the popup of
 a colour then takes five seconds. Change it whenever you like. Everything stays where it is, and
 goes on at the new pace. The master speed counts too: at 2, a tick is half as long.
 
-Every light gets a command in every tick. It has to answer before its next one, and a network of
-bulbs cannot carry any number of them. **If your pace is too fast for that, the effect is slower.**
-A tick always lasts at least
+**What you set is what you get.** At 0.5, every light changes its colour every half a second, also
+if it takes longer than that to answer. FauxLed does not wait for the answer. There are two limits:
 
-- a tenth longer than most of your lights take to answer. If that is 0.6 seconds, these are 0.7.
-- 0.1 seconds for each light of the strip. These are 0.5 seconds for five lights, and 5 for fifty.
-- 0.5 seconds, or something could [flash too often](#flashing).
+- **No tick is shorter than half a second**, or something could [flash too often](#flashing). So
+  with 0.1 to 0.4, you get 0.5 too.
+- **A tick lasts a whole number of tenths.** One second at a master speed of 1.5 makes 0.7.
 
-How long it really is, is in the [sensor "Fades on time"](#do-the-lights-keep-up).
+So it is up to you how much your lights have to do:
+
+| Lights | Commands a second, at 0.5 s | At 1 s | At 2 s |
+|---|---|---|---|
+| 1 | 2 | 1 | 0.5 |
+| 5 | 10 | 5 | 2.5 |
+| 10 | 20 | 10 | 5 |
+| 20 | 40 | 20 | 10 |
+| 50 | 100 | 50 | 25 |
+
+That is the most that there can be. Dark Runner needs three in a tick for the whole strip, or six if
+it has two spots.
+
+**Not every network of bulbs can carry that many.** If yours cannot, the effect keeps its pace, but
+now and then a light misses a tick. The strip can also be up to two seconds behind then, so what you
+change shows later. The sensor ["Fades on time"](#do-the-lights-keep-up) says how many ticks were
+missed. If these are many, choose more seconds per spot. The five bulbs in
+[Benchmarks.md](../Benchmarks.md) have carried 7.5 commands a second, each with a colour and a
+brightness. Nobody has tried yet whether they can carry the ten that they would get at 0.5.
 
 ### Intensity
 
@@ -379,7 +425,8 @@ way to the second colour.
 | From the ends inward | `edges_in` | From both ends to the middle |
 | Back and forth | `back_and_forth` | To one end and back again |
 
-The auroras do not go back and forth, and run forward then. Candle has no direction.
+The auroras do not go back and forth, and run forward then. Candle has no direction. In Dark Runner,
+the spot turns round at the ends of the strip, and has the next colour on its way back.
 
 ### Softness, depth and width
 
@@ -403,33 +450,37 @@ more than a tenth of a second later. It also has these attributes:
 
 | Attribute | Meaning |
 |---|---|
-| `seconds_per_spot` | How long a tick really lasts: your number, divided by the master speed, or more if [the lights or the network need the time](#seconds-per-spot) |
+| `seconds_per_spot` | How long a tick really lasts: your number, divided by the master speed, but [at least 0.5](#seconds-per-spot) |
 | `transition` | For how many seconds of it a light fades, which follows from the [intensity](#intensity) |
-| `commands_per_second` | How many commands the effect needs for all lights together: one for each light and tick. It can be a little less if a light happens to need the same colour twice. |
+| `commands_per_second` | How many commands there can be for all lights together: one for each light and tick. A light that shows what it has to show already gets none. |
 | `commands_per_second_measured` | How many there really were in the last minute, or since something was changed |
-| `ticks_skipped` | How many ticks the lights have missed, because they were busy for longer than that |
+| `ticks_skipped` | How many ticks the lights have missed, because they answered nothing any more or had refused a command |
 
-A light that takes longer than usual to answer gets a shorter fade, or skips what it has missed, and
-is back in step with the next tick. The others do not wait for it. If the sensor stays below 100 %,
-a higher number of seconds per spot gives the lights more time.
+A slow answer alone makes nothing late, because nobody waits for it. A light gets no more commands
+once it has not answered three of them. As soon as it answers one, it is back in step with the next
+tick at the latest. What it has missed is not made up for, and the others do not wait for it. If
+`ticks_skipped` goes on growing, choose more seconds per spot.
 
 ### What else is different
 
 - **A new colour, palette, direction or brightness shows with the next tick**, and the lights take
   as long for it as for anything else in a tick. If the next one is more than 1.5 seconds away, they
   set out for it at once. Then they take the transition that was asked for, or 0.75 seconds, but
-  never more than ten. Switching off never waits.
+  never more than ten. Switching the strip off does not wait for the next tick either.
 - **The [frame rate](#frame-rate), the [delivery mode](#delivery-mode) and the sensor "Tick rate"
-  are unavailable** while a native effect is on. It has no frames, and always waits until a light
-  has answered. An action that sets one of them does nothing then. Afterwards, they are as they
-  were.
-- **Dark lights glow a little** in the auroras. One that is told to go dark would switch off, so it
-  goes down to its lowest brightness instead.
+  are unavailable** while a native effect is on. It has no frames, and never waits until a light has
+  answered. An action that sets one of them does nothing then. Afterwards, they are as they were.
+- **Dark lights glow a little** in the auroras. They go down to their lowest brightness, and never
+  switch off.
+- **In Dark Runner, dark lights are off.** Many bulbs cannot fade until they are off. So a light
+  fades to its lowest brightness while the next one gets light, and is switched off with the next
+  tick, or after its fade if that is sooner by more than 1.5 seconds. In Home Assistant, it is off
+  then like any other light, and an automation can notice that.
 - **A light that cannot fade goes in steps**, as many as it can follow: ten a second at most, and
   just one for each tick if it answers slowly. So does a light for which you have turned off
-  [**Fade between frames**](#options).
-- **With the palette `* Random Cycle`**, Runner has six new colours in every round. The auroras keep
-  those that they began with.
+  [**Fade between frames**](#options). To go dark, both just switch off.
+- **With the palette `* Random Cycle`**, Runner and Dark Runner have six new colours in every round.
+  The auroras keep those that they began with.
 
 ## Services
 
@@ -442,7 +493,7 @@ target. They change what it shows, but never switch it on or off.
 | `fauxled.next_effect` | | Shows the effect that follows in the list, or the next entry of a playlist |
 | `fauxled.previous_effect` | | Shows the effect before in the list, or the entry before in a playlist |
 | `fauxled.set_speed` | `master_speed` 0.1–5 | Changes how fast time runs for the strip, without a jump or a restart |
-| `fauxled.set_palette` | `palette`: a name, or WLED's number | Changes the palette |
+| `fauxled.set_palette` | `palette`: a name, or its number | Changes the palette |
 | `fauxled.set_colors` | `color1`, `color2` and `color3`, or some of them | Changes the colours. The first is that of Solid. The palettes `* Color 1`, `* Colors 1&2`, `* Color Gradient` and `* Colors Only` are made of them. |
 | `fauxled.start_playlist` | `entries`, `repeat`, `transition` | Shows effects one after another, [see below](#playlists) |
 | `fauxled.stop_playlist` | | Stays on the entry that is on |
@@ -586,10 +637,10 @@ actions:
 ## Self-test
 
 The self-test plays every effect for two seconds, and then goes on with what the strip was doing. It
-takes about ten seconds, and a little longer if the lights answer slowly. Solid goes from colour to
-colour meanwhile, or there would be nothing to measure. Two seconds are enough to see whether every
-light answers. To see how an effect looks, choose a longer `duration`. Switching the strip on or off
-stops the test.
+takes about twelve seconds, and a little longer if the lights answer slowly. Solid goes from colour
+to colour meanwhile, or there would be nothing to measure. Two seconds are enough to see whether
+every light answers. To see how an effect looks, choose a longer `duration`. Switching the strip on
+or off stops the test.
 
 ```yaml
 - action: fauxled.self_test
@@ -633,7 +684,7 @@ Each strip has six diagnostic sensors, which are updated every 30 seconds:
 | Frames dropped | Not sent because the light was still busy. Normal for a slow light. |
 | Tick rate | Frames a second that there really were. While the strip is on, it should be the [frame rate](#frame-rate). A native effect has none. |
 | Fades on time | How well the lights keep up with a [native effect](#do-the-lights-keep-up). It is unavailable while none is on. |
-| Highest latency | The longest that a light took to answer lately. Its attribute `lights` has the usual latency of each light. In Send only, it is [something else](#what-the-numbers-mean), and the attribute `delivery_mode` says so. |
+| Highest latency | The longest that a light took to answer lately, which does not slow down a native effect. Its attribute `lights` has the usual latency of each light. In Send only, it is [something else](#what-the-numbers-mean), and the attribute `delivery_mode` says so. |
 
 **Download diagnostics**, in the menu of the strip, gives a file for bug reports. It leaves out the
 names of the strip and its lights.
@@ -677,8 +728,8 @@ with the next frame: at one frame a second, that is up to a second later.
 
 ## Delivery mode
 
-A light gets one command at a time. The list **Delivery mode** on the page of the strip says when it
-gets the next one:
+While plain light changes, a light gets one command at a time. The list **Delivery mode** on the
+page of the strip says when it gets the next one:
 
 | Mode | When a light gets its next command | Good for |
 |---|---|---|
@@ -701,8 +752,8 @@ the command over. Then the light has answered when it reports a state, and gets 
   restart. The lights fade to where the strip is by then. Back in Readback, that begins up to a
   second later, so that late reports do not count as answers to new commands. During a self-test, it
   cannot be changed.
-- **[Native effects](#native-effects) always use Readback**, whatever is chosen here. While one is
-  on, the list is unavailable.
+- **For [native effects](#native-effects), it makes no difference**, because they never wait for an
+  answer. While one is on, the list is unavailable.
 
 ### What the numbers mean
 
@@ -749,9 +800,9 @@ While the light of a strip changes, Home Assistant stores every change of every 
 command to it as well. In [our measurement](adr/0008-frame-rate-and-load.md#what-it-costs), eight
 lights that had another colour in every frame filled the database with 2.3 GB a day, and nearly
 doubled the load on the processor. A [native effect](#native-effects) causes far less: at its usual
-pace, each light gets one command a second, and a strip never gets more than ten, where those eight
-lights got eighty. But it may run all day, and Home Assistant keeps ten days of that. So exclude
-both in `configuration.yaml`, and restart Home Assistant:
+pace, eight lights get eight commands a second, where those eight got eighty. But it may run all
+day, and Home Assistant keeps ten days of that. So exclude both in `configuration.yaml`, and restart
+Home Assistant:
 
 ```yaml
 recorder:
@@ -785,8 +836,9 @@ within a second. FauxLed does not stop it.
 
 ## Limitations
 
-- As the [native effects](#native-effects) are now, only the wave of Runner has been tried on real
-  bulbs. That was by hand, and not with FauxLed itself.
+- FauxLed has run its [native effects](#native-effects) on five real bulbs in version 0.7.0. Dark
+  Runner, and the pace as it is now, are newer than that and have only been tried on simulated
+  lights.
 - A scene brings back the effect, the brightness and the first colour, or the colour temperature.
   Add the entities for the master speed, palette, seconds per spot, direction, intensity, softness,
   depth and width to it, and it brings these back too. For the last three, you may have to choose
@@ -813,9 +865,11 @@ within a second. FauxLed does not stop it.
 | One light is brighter than the others | Lower its brightness under **Calibrate a light**. |
 | "… cannot show all colours …" in the log | It is a white light, and shows what it can. Or you chose a [temperature](#white-light) that only other lights of the strip can show. |
 | "… does not take commands …" in the log | Home Assistant reports errors for this light. FauxLed keeps trying, at most 30 seconds apart. |
-| The colour of the strip changes nothing | Runner and the auroras take their colours from the palette. Choose Solid or Candle, or the palette `* Color 1`. |
+| The colour of the strip changes nothing | Runner, Dark Runner and the auroras take their colours from the palette. Choose Solid or Candle, or the palette `* Color 1`. |
 | The palette changes nothing | Solid and Candle have the colours of the strip. |
-| An effect is slower than "Seconds per spot" says | Your lights or their network [need more time](#seconds-per-spot). The sensor "Fades on time" says how much. |
+| An effect is slower than "Seconds per spot" says | No tick is shorter than [half a second](#seconds-per-spot), and the master speed counts too. The sensor "Fades on time" says how long a tick is. |
+| In an effect, a light misses a colour now and then, or everything comes too late | Your lights or their network cannot carry so many commands. Choose [more seconds per spot](#seconds-per-spot). |
+| All lights but one or two are off | The effect is [Dark Runner](#native-effects). |
 | An effect ends by itself, and the strip turns white | Something sets a [colour temperature](#white-light), such as an automation that follows the daylight. Leave the strip out of it. |
 
 If that does not help, run the self-test, download the diagnostics and
@@ -851,7 +905,7 @@ What it does, one after the other:
    your home that needs Home Assistant works until it is back**, which takes a minute or more. So
    the script asks first. If Home Assistant runs the same code already, it skips these two steps.
 3. **It runs the [self-test](#self-test)** and says of each effect and each light whether it passed.
-   All of them take about ten seconds, at two seconds each.
+   All of them take about twelve seconds, at two seconds each.
 4. **It lets Solid go from colour to colour for a minute** and counts the frames that the lights
    answer.
 5. **It puts the lights back** as they were before the restart, and tells you if one of them does

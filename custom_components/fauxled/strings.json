@@ -246,7 +246,7 @@
         },
         "palette": {
           "name": "Palette",
-          "description": "The name of a WLED palette from the list of available palettes of the strip, or its number in WLED."
+          "description": "The name of a palette from the list of available palettes of the strip, or its number. The palettes of WLED have the same numbers as there."
         },
         "color1": {
           "name": "First color",
@@ -331,7 +331,7 @@
       "fields": {
         "palette": {
           "name": "Palette",
-          "description": "The name of a WLED palette from the list of available palettes of the strip, or its number in WLED."
+          "description": "The name of a palette from the list of available palettes of the strip, or its number. The palettes of WLED have the same numbers as there."
         }
       }
     },
@@ -404,7 +404,7 @@
       "message": "FauxLed has no effect called {effect}."
     },
     "unknown_palette": {
-      "message": "WLED has no palette called {palette}."
+      "message": "FauxLed has no palette called {palette}."
     }
   }
 }

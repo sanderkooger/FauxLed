@@ -5,9 +5,9 @@ adapters, happens in one worker thread for each strip (K7). Everything here belo
 loop, except the methods that say so.
 
 Solid is made of frames, and of each frame only what the lights do not know yet is sent. A native
-effect is made of ticks, which are much longer. There the loop sleeps until a light needs something,
-has answered or was given something else to show, and the engine of the core decides what each of
-them is told (ADR 0025 and 0026).
+effect is made of ticks, which are much longer. There the loop sleeps until the next one begins, or
+until there is news: another look, or a light that is back. The engine of the core decides what each
+of them is told (ADR 0025 and 0026). No tick waits for an answer (ADR 0027).
 """
 
 import logging
@@ -152,7 +152,7 @@ class Runtime:
 
         @callback
         def reported(event: Event[EventStateReportedData]) -> None:
-            by_id[event.data["entity_id"]].confirm()
+            by_id[event.data["entity_id"]].reported()
 
         for stop in (
             async_track_state_change_event(self._hass, by_id, changed),
@@ -288,7 +288,7 @@ class Runtime:
 
     @property
     def fading(self) -> bool:
-        """Whether a native effect is on. It has no frames, and always waits for its lights."""
+        """Whether a native effect is on. It has no frames, and waits for no answer."""
         return self.on and self.look["native"] is not None
 
     @property
@@ -316,7 +316,7 @@ class Runtime:
 
     @property
     def delivery_mode_now(self) -> str:
-        """The mode that is in use. A native effect cannot do without the answers."""
+        """The mode that is in use. A native effect listens to the answers, but does not wait."""
         return READBACK if self.fading else self.delivery_mode
 
     @callback
@@ -405,7 +405,7 @@ class Runtime:
         return True
 
     async def _fades(self, strip: Strip, begin: float, seconds: float) -> bool:
-        """Have the engine look after the lights at every tick, and whenever one has answered.
+        """Have the engine look after the lights at every tick, and whenever there is news of one.
 
         Return true when the time is up, and false if there is something to play that has frames.
         """
@@ -431,7 +431,7 @@ class Runtime:
             before, self.plan = _pace(self.plan), round_.plan
             if before != _pace(self.plan):
                 self._counts_from = now
-                self.async_tell()  # the user wants another pace, or the lights need longer ticks
+                self.async_tell()  # the user wants another pace
             looks = (fixture.next_look for fixture in self.fixtures)
             await self._until(min(now + self.plan.wake, end, *looks))
         return True

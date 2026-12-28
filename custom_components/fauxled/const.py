@@ -22,4 +22,4 @@ READBACK, SEND_ONLY = "readback", "send_only"
 DELIVERY_MODES = [READBACK, SEND_ONLY]
 
 EFFECT_NAMES = [spec.name for spec in CATALOGUE.values()]
-PALETTE_NAMES = [palette.name for palette in load_palettes()]  # the position is WLED's ID
+PALETTE_NAMES = [palette.name for palette in load_palettes()]  # the position is its number

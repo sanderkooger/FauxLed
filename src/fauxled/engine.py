@@ -27,7 +27,6 @@ from fauxled.playlist import Playlist
 
 MIN_SPEED, MAX_SPEED = 0.1, 5.0  # the limits of the master speed (P2a)
 MAX_FLOAT = sys.float_info.max  # leaves out infinity
-_LONGEST_TICK = 3600  # seconds that a strip can have saved for slow lamps
 
 
 def _full(_seconds: float) -> float:
@@ -66,8 +65,8 @@ class Plan:
     """What a native effect needs at one moment."""
 
     cues: tuple[Cue | None, ...]  # for each fixture, in the order of the strip
-    wake: float  # after so many seconds, a light needs something else; an answer can be sooner
-    course: Course  # what is being played, and how fast that really is
+    wake: float  # after so many seconds, a light needs something else
+    course: Course  # what is being played, and how fast that is
 
 
 class Strip:
@@ -239,10 +238,9 @@ class Strip:
         motion: Motion,
         speed: float,
         seed: int,
-        least: float = 0.0,
     ) -> Course:
         length = len(self.fixtures)
-        return Course(spec, settings, motion, length=length, speed=speed, least=least, seed=seed)
+        return Course(spec, settings, motion, length=length, speed=speed, seed=seed)
 
     # --- playlists (ADR 0007) ---------------------------------------------------------------------
 
@@ -395,11 +393,11 @@ class Strip:
         """Return what the lights have to be told now, and when to ask again at the latest.
 
         ``lamps`` has what is known of each light, or None for one that cannot be reached. ``level``
-        returns the master level in so many seconds. Ask again when a light has answered, too.
+        returns the master level in so many seconds. Ask again when a light can be told something
+        that it could not be told now, too.
         """
         if self._planner is None:
             raise ValueError(f"{self._spec.name} is made of frames")
-        self._planner.measure(lamps)
         cues = self._planner.plan(lamps, level)
         self._mired = self._sent_white = None  # it only has colours
         left = inf
@@ -425,7 +423,7 @@ class Strip:
             "effect": self.effect,
             **{name: to_json(getattr(self._settings, name)) for name in names},
             **{field.name: getattr(self._motion, field.name) for field in moves},
-            "native": planner and {"phase": planner.phase, "least": planner.course.least},
+            "native": planner and {"phase": planner.phase},
             "master_speed": self._master_speed,
             "seed": self._seed,
             "playlist": playlist
@@ -454,9 +452,8 @@ class Strip:
             raise ValueError("seed must be a whole number")
         planner = None
         if isinstance(spec, NativeSpec):
-            phase, least = _native("native", state.get("native"))
-            course = self._course(spec, settings, motion, master_speed, seed, least)
-            planner = Planner(course, phase)
+            course = self._course(spec, settings, motion, master_speed, seed)
+            planner = Planner(course, _phase("native", state.get("native")))
 
         self._spec, self._settings, self._motion = spec, settings, motion
         self._planner, self._master_speed, self._seed = planner, master_speed, seed
@@ -472,14 +469,13 @@ def _number(name: str, value: object, low: float, high: float = MAX_FLOAT) -> fl
     return value
 
 
-def _native(name: str, value: object) -> tuple[float, float]:
-    """Return how many ticks of a native effect have passed, and how long its lights need them."""
+def _phase(name: str, value: object) -> float:
+    """Return how many ticks of a native effect have passed."""
     match value:
         case None:
-            return 0.0, 0.0
-        case {"phase": phase, **others}:  # up to 0.6.0, the others were about another way to fade
-            least = others.get("least", 0.0)
-            return _number("phase", phase, 0), _number("least", least, 0, _LONGEST_TICK)
+            return 0.0
+        case {"phase": phase}:  # up to 0.7.0, there was something about slow lights as well
+            return _number("phase", phase, 0)
     raise ValueError(f"{name} must have a phase")
 
 
@@ -540,7 +536,7 @@ class Engine[MessageT]:
                 driver.send(message)
 
     def drive(self, level: Callable[[float], float] = _full) -> Plan:
-        """Do a whole round. Do the next one after ``wake`` seconds, or when a lamp has answered."""
+        """Do a whole round. Do the next one after ``wake`` seconds, or on news of a lamp."""
         round_ = self.plan(self.ask(), level)
         self.tell(round_)
         return round_.plan

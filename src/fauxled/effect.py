@@ -25,7 +25,7 @@ class Settings:
     settings are valid once they exist.
     """
 
-    palette: int = 0  # a WLED palette ID
+    palette: int = 0  # its number, which is WLED's ID if it is one of WLED's
     color1: RGB | ColorTemperature = ORANGE  # a temperature for a white that was chosen by it
     color2: RGB = BLACK
     color3: RGB = BLACK

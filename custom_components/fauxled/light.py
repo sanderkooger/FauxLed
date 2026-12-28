@@ -201,7 +201,7 @@ class StripLight(LightEntity, RestoreEntity):
         await self._runtime.async_set(master_speed=master_speed)
 
     async def async_set_palette(self, palette: str) -> None:
-        """Take the colours from another palette, given by name or by WLED's ID."""
+        """Take the colours from another palette, given by its name or its number."""
         await self._runtime.async_set(palette=_palette_id(palette))
 
     async def async_set_colors(self, **colors: tuple[int, int, int]) -> None:
@@ -310,7 +310,7 @@ def _effect_code(name: str) -> str:
 
 
 def _palette_id(palette: str) -> int:
-    """Return WLED's ID of a palette, for its name in any case or for the ID itself."""
+    """Return the number of a palette, for its name in any case or for the number itself."""
     names = [name.casefold() for name in PALETTE_NAMES]
     if palette.casefold() in names:
         return names.index(palette.casefold())

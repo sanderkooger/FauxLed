@@ -3,6 +3,13 @@
 Date: 28 December 2026 · Status: accepted · Scope: `native.py`, `ring.py`, `planner.py` and
 `natives/` in `src/fauxled/`, and the controls of the native effects
 
+*Amended later on 28 December 2026:* [ADR 0027](0027-the-pace-you-set.md) makes a tick as long as
+somebody has chosen. Up to 0.7.0, the answers of the lights and how many of them there are could
+make it longer. It has also added Dark Runner, and with it a look that is dark. Decision 7,
+[how long a tick is](#how-long-a-tick-is), what becomes of
+[late lights](#lights-that-are-late-gone-or-refuse), [the effects](#the-effects) and
+[what is left open](#left-open) are as they are since then.
+
 ## Decision
 
 1. **Time is a grid of ticks.** A tick is a time in seconds, such as 1, 0.5 or 2.5. In a tick, a
@@ -17,8 +24,8 @@ Date: 28 December 2026 · Status: accepted · Scope: `native.py`, `ring.py`, `pl
 5. **Only an effect that is made of light says how bright a light is.** Runner does not. Candle and
    the auroras do, in the same command as the colour.
 6. **A light that shows what it has to show already gets no command.**
-7. **A tick is as long as somebody wants, unless the lights or their network need more time.** Then
-   the whole effect gets slower. It never leaves out a colour or a light for that.
+7. **A tick is as long as somebody wants**, and at least half a second. Nothing that the lights or
+   their network need makes it longer ([ADR 0027](0027-the-pace-you-set.md)).
 8. **An effect is a pure function** of what was chosen, a light and the number of a tick. It knows
    nothing about lights. What they can do is up to the engine and its backends
    ([ADR 0026](0026-the-engine-and-its-backends.md)).
@@ -87,43 +94,23 @@ These are the first ticks of Runner. An empty place is a light that has not been
 
 ## How long a tick is
 
-It is the longest of these:
+It is the seconds per spot that somebody has chosen, divided by the master speed and rounded to a
+tenth of a second. It is at least half a second, so that nothing can
+[flash too often](#why-half-a-second).
 
-- the seconds per spot that somebody has chosen, divided by the master speed,
-- a tenth more than nine out of ten answers took lately. A light gets no command before it has
-  answered the last one (S6), and has to be free when the next tick begins. This only counts once
-  there are ten answers.
-- 0.1 seconds for each light that can be reached, so that their network can carry it,
-- half a second, so that nothing can [flash too often](#why-half-a-second).
+- **It is the same for all effects**, and every light gets one command in it at most. So the most
+  that an effect can send follows from the pace and the number of lights alone.
+  [ADR 0027](0027-the-pace-you-set.md#the-pace) has a table.
+- **It is a whole number of tenths**, because the bulbs that we know count the seconds of a fade in
+  tenths. In a tick of 0.75 seconds they could only fade for 0.7, and would stand still at the end
+  of each one. A run with real clocks and simulated bulbs has shown that.
+- **The sensor "Fades on time" says how long a tick is.**
 
-Without any answers yet, that makes:
-
-| Lights | A tick of 0.5 s is | A tick of 1 s is | Commands a second, at 0.5 s |
-|---|---|---|---|
-| 1 | 0.5 s | 1.0 s | 2 |
-| 5 | 0.5 s | 1.0 s | 10 |
-| 10 | 1.0 s | 1.0 s | 10 |
-| 20 | 2.0 s | 2.0 s | 10 |
-| 50 | 5.0 s | 5.0 s | 10 |
-
-- **It is the same for all effects**, because every light gets a command in every tick. So the load
-  of an effect follows from the number of lights alone.
-- **What the lights need is rounded up to a tenth of a second.** The bulbs that we know count the
-  seconds of a fade in tenths. In a tick of 0.75 seconds they could only fade for 0.7, and would
-  stand still at the end of each one. A run with real clocks and simulated bulbs has shown that.
-- **Slower lights count at once, and quicker ones only if they are quicker by a quarter.** Otherwise
-  the pace would go to and fro.
-- **Everybody waits for the slowest light**, but not for a single slow answer. If only that light
-  went slower, the wave would come apart.
-- **The sensor "Fades on time" says how long a tick really is.**
-
-**Where the 0.1 seconds come from.** The five bulbs have carried 7.5 commands a second in
-[the benchmark](../../Benchmarks.md), and each of these had a colour and a brightness, for which
-Home Assistant sends a Matter bulb two. In the run above, there were five a second. With ticks of
-half a second, five lights need ten. In Runner, these have nothing but a colour, and that is less
-than what the bulbs have carried. In Candle and the auroras they have both, and that is a third
-more. Nobody has measured where the limit is. But if it is too much for lights that report, they
-answer later, and that makes the ticks longer by itself.
+**Up to 0.7.0, it could be longer than somebody had chosen.** It also was at least a tenth more than
+nine out of ten answers took, because no light got a command before it had answered the last one,
+and 0.1 seconds for each light, so that their network could carry it. So five bulbs that take 0.6
+seconds to answer had no tick of less than 0.7, and twenty lights none of less than two.
+[ADR 0027](0027-the-pace-you-set.md#why) says why that is gone.
 
 ### Why half a second
 
@@ -134,8 +121,9 @@ change together, the whole strip gets a little darker in the middle of a tick, a
 
 But there is only one such peak in a tick. A second touches three ticks of half a second at most,
 and four that are any shorter. So half a second is the shortest one. That there is only one peak is
-no law, though, and just what all the colours do that we have tried. So we have also counted, in all
-four effects with random settings, on simulated strips of 1 to 20 lights that fade or jump:
+no law, though, and just what all the colours do that we have tried. So we have also counted, in the
+four effects that there were, with random settings and on simulated strips of 1 to 20 lights that
+fade or jump:
 
 | 4,400 settings each | None or one | Two | Three | More |
 |---|---|---|---|---|
@@ -143,6 +131,7 @@ four effects with random settings, on simulated strips of 1 to 20 lights that fa
 | Ticks of a second | 4,274 | 126 | 0 | 0 |
 
 These are the most flashes that there were in any second.
+[ADR 0027](0027-the-pace-you-set.md#dark-runner) has the numbers with Dark Runner.
 
 ## The intensity
 
@@ -184,9 +173,9 @@ too, because they are made of light.
 
 | What happens | What the light gets |
 |---|---|
-| It has answered when the next tick begins, or 0.1 seconds later | The usual command |
-| It answers later than that | A shorter fade, for what is left of the tick. If that is less than its shortest fade, it takes part again in the next one. |
-| It takes longer than a whole tick | Nothing for the ticks that it has missed. They are counted as skipped. |
+| It has not answered its last command yet, or its last two | The usual command, when the tick begins |
+| It has answered none of its last three | Nothing. The ticks that it misses are counted as skipped. |
+| Then it answers one of them | A shorter fade, for what is left of the tick. If that is less than its shortest fade, it takes part again in the next one. |
 | It refuses a command | All of it once more, when it is free again. This is the only time that a light hears of a tick twice by itself. |
 | It was away, or the strip was off | Everything, right now. In a long tick, it is where it belongs after 0.75 seconds, and goes on from there. |
 
@@ -208,6 +197,7 @@ No other light waits for it, and nothing is made up for.
 | Effect | What a light shows in a tick |
 |---|---|
 | Runner | The next one of six colours. The light after it gets the same one a tick later. |
+| Dark Runner | One of six colours if the spot has come to it, and otherwise nothing: it is dark ([ADR 0027](0027-the-pace-you-set.md#dark-runner)). |
 | Candle | The first colour, as bright as chance decides. The lower the flame ducks, the closer it comes to the second colour. All lights share a flame, or every few of them have one of their own. |
 | Aurora (native), Aurora 2 (native) | The colour that the light before it had, as bright as two swells make it that drift against each other. Both repeat themselves after 240 ticks. |
 
@@ -219,22 +209,18 @@ two it is.
 
 - **A colour stays one second instead of four**, if nobody has chosen a pace. A strip that has saved
   its four seconds keeps them.
-- **An effect gets slower where it showed fewer colours before.** Five bulbs that take 0.6 seconds
-  to answer need a tick of 0.7 seconds.
+- **It never shows fewer colours because of its pace.** In 0.7.0 it got slower instead, and since
+  [ADR 0027](0027-the-pace-you-set.md) it does not even do that.
 - **There are more commands.** Five lights got at most five a second before, and now it is up to
   ten.
 
 ## Left open
 
-- **Only the recipe was seen on real bulbs**, sent by hand. This code has not run on them yet, and
-  nobody has seen Candle or the new form of the auroras on any.
-- **Half a second on slow bulbs.** The five bulbs take about 0.6 seconds to answer. So a tick of 0.5
-  seconds becomes one of 0.7 on them. Whether they would take a command before they have answered
-  the last one, nobody has tried.
-- **Ticks between two tenths of a second.** Only what the lights need is rounded. At a master speed
-  of 1.5, a tick of a second lasts 0.67, and a bulb that counts in tenths fades for 0.6 of these.
-  Then it stands still for a moment. Nobody has looked yet whether one can see that.
-- **How many commands a network carries.** If it is more than ten a second, long strips could be
-  quicker. That is one number in the record of a backend.
+- **How each effect looks on real bulbs.** The recipe was sent to them by hand. Since then, 0.7.0
+  has run on the same five bulbs, and apart from the timing it worked much better than what was
+  there before. Which effects that goes for, we have not written down.
+- **How many commands a network carries.** The five bulbs have carried 7.5 a second in
+  [the benchmark](../../Benchmarks.md). With ticks of half a second, they get up to ten.
+  [ADR 0027](0027-the-pace-you-set.md#left-open) says what is known of that.
 - **The brightness of an aurora.** Animating it is what looked jagged before. Now it changes evenly
   over a whole tick, which may be all that was missing. Nobody has looked yet.

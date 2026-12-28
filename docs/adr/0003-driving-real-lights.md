@@ -5,9 +5,9 @@ Date: 24 December 2026 · Status: accepted · Scope: Phase 2, `custom_components
 *Amended on 28 December 2026:* The effects that flash were WLED's, and
 [ADR 0024](0024-the-legacy-family-is-removed.md) has removed them. How lights are driven is as it
 was. The adapters are a part of the first backend now, behind the boundary of
-[ADR 0026](0026-the-engine-and-its-backends.md). While a native effect is on, a light that does not
-report is given up on after 0.9 seconds and not after a second, so that it is free when a tick of a
-second is over.
+[ADR 0026](0026-the-engine-and-its-backends.md). While a native effect is on, a light can have
+several commands under way, and gets the next one without having answered the last
+([ADR 0027](0027-the-pace-you-set.md)).
 
 ## Decision
 

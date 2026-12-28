@@ -479,7 +479,6 @@ def test_the_engine_hears_what_was_measured_on_real_bulbs() -> None:
         modes=frozenset({Mode.COLOR, Mode.TEMPERATURE}),
         fading=Fading(step=0.1, shortest=0.3, longest=10.0),
         levels=255,
-        reports=True,
         airtime=0.1,
     )
 
@@ -498,12 +497,6 @@ def test_the_engine_hears_which_kinds_of_light_there_are(
     modes: list[str], known: set[Mode]
 ) -> None:
     assert adapter(*modes).abilities.modes == known
-
-
-def test_the_engine_hears_if_nobody_knows_what_a_light_does() -> None:
-    # Home Assistant only assumes the state of such a light, so it says nothing about its pace.
-    assert not adapter("rgb", assumed_state=True).abilities.reports
-    assert adapter("rgb", assumed_state=False).abilities.reports
 
 
 def test_the_engine_hears_that_a_light_cannot_fade() -> None:
@@ -529,6 +522,28 @@ def test_a_command_becomes_a_message_with_nothing_that_it_does_not_have() -> Non
     assert told(Command(color=GREEN, transition=1.0)) is None  # which it shows already
     assert told(first) == everything
     assert told(first) == everything  # because nobody knows what the light shows
+
+
+def test_a_level_of_nothing_switches_the_light_off() -> None:
+    light = adapter("rgb")
+    lit = Command(GREEN, 0.5, 1.0)
+    whole = ("turn_on", {"rgb_color": GREEN, "brightness": 128, "transition": 1.0})
+    assert light.translate(lit) == whole
+
+    # Home Assistant has no brightness of 0. It would make the same of that.
+    assert light.translate(Command(level=0.0, transition=0.0)) == ("turn_off", {"transition": 0.0})
+
+    assert light.translate(Command(level=0.0, transition=0.0)) is None  # it is off already
+    assert light.translate(lit) == whole  # so it is told everything, although that was the last
+
+
+def test_a_light_can_be_switched_off_although_nobody_knows_what_it_shows() -> None:
+    off = Command(level=0.0, transition=1.0, anew=True)
+    light = adapter("rgb")
+
+    assert light.translate(off) == ("turn_off", {"transition": 1.0})
+    assert light.translate(off) == ("turn_off", {"transition": 1.0})  # nobody knows it again
+    assert adapter("rgb", features=0).translate(off) == ("turn_off", {})  # it cannot fade
 
 
 def test_a_light_that_was_exchanged_is_not_told_half_of_a_command() -> None:

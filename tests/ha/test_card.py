@@ -152,4 +152,10 @@ async def test_the_strip_says_which_number_is_the_pace_of_an_effect(hass: HomeAs
             assert float(number.state) == strip.attributes["seconds_per_spot"]
 
     # The popup of the card has a row for that number, and none for Solid, where nothing moves.
-    assert with_a_pace == ["Aurora (native)", "Aurora 2 (native)", "Candle", "Runner"]
+    assert with_a_pace == [
+        "Aurora (native)",
+        "Aurora 2 (native)",
+        "Candle",
+        "Dark Runner",
+        "Runner",
+    ]

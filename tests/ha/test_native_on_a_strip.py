@@ -20,6 +20,7 @@ from custom_components.fauxled.runtime import Runtime
 from fakes import FADING, Call, FakeLight, FakeTime, add_strip, call, control, keep_fading, settle
 from fauxled.engine import Strip
 from fauxled.native import DIRECTIONS
+from fauxled.natives import NATIVES
 from harness import (
     async_fire_time_changed,
     get_diagnostics_for_config_entry,
@@ -32,6 +33,7 @@ RATE, MODE = "number.shelf_frame_rate", "select.shelf_delivery_mode"
 TICKS, ON_TIME = "sensor.shelf_tick_rate", "sensor.shelf_fades_on_time"
 RAINBOW = [(255, 0, 0), (255, 255, 0), (0, 255, 0), (0, 255, 255), (0, 0, 255), (255, 0, 255)]
 STILL = {"effect": "Runner", "palette": "* Color 1"}  # a wave of one colour, which nobody sees
+NATIVE = [spec.name for spec in NATIVES.values()]
 
 
 def lights_of(clock: FakeTime, count: int = 5, latency: float = 0.3) -> list[FakeLight]:
@@ -140,7 +142,7 @@ async def test_a_bulb_like_the_real_ones_gets_nothing_but_its_colour_and_the_tra
     await stop(hass, clock)
 
 
-@pytest.mark.parametrize("effect", ["Runner", "Candle", "Aurora (native)", "Aurora 2 (native)"])
+@pytest.mark.parametrize("effect", NATIVE)
 @pytest.mark.parametrize("pace", [0.5, 1, 2.5])
 async def test_every_effect_sends_a_light_no_more_than_one_command_in_a_tick(
     hass: HomeAssistant, clock: FakeTime, effect: str, pace: float
@@ -161,11 +163,15 @@ async def test_every_effect_sends_a_light_no_more_than_one_command_in_a_tick(
         ticks = [round((at - begin) / pace, 3) for at in times(light, begin)]
         assert ticks[0] == number  # they come in one by one
         assert all(tick == int(tick) for tick in ticks)
-        assert len({*ticks}) == len(ticks) >= 0.9 * (60 - number)
-        assert {*transitions(light, begin)} == {pace}
         assert light.most_busy == 1
         bright = sum("brightness" in call_.data for call_ in told(light, begin))
-        assert bright == 1 if effect == "Runner" else bright > 40
+        if effect == "Dark Runner":  # of five ticks, a light needs something in three
+            assert len({*ticks}) == len(ticks) == pytest.approx(3 / 5 * (60 - number), abs=2)
+            assert {*transitions(light, begin)} == {pace, 0}
+        else:
+            assert len({*ticks}) == len(ticks) >= 0.9 * (60 - number)
+            assert {*transitions(light, begin)} == {pace}
+            assert bright == 1 if effect == "Runner" else bright > 40
     await stop(hass, clock)
 
 
@@ -201,71 +207,203 @@ async def test_a_wave_of_one_colour_tells_every_light_once_and_then_nothing_happ
     await stop(hass, clock)
 
 
-@pytest.mark.parametrize("count", [1, 2, 10, 50])
-async def test_strips_of_any_length_leave_the_network_some_air(
+# --- the pace that somebody sets (ADR 0027) -------------------------------------------------------
+
+
+async def test_at_half_a_second_every_light_changes_colour_every_half_second(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    # "When set .5 i expect each light to switch color every half a second." The bulbs that this was
+    # said of take about 0.6 seconds for a command, and these take even longer.
+    lights = lights_of(clock, latency=0.8)
+    runtime = await start(hass, lights, "Solid", palette="Rainbow")
+    await control(hass, PACE, 0.5)
+    await clock.passes(3)
+
+    await call(hass, "light.turn_on", effect="Runner")
+    await clock.passes(29.9)
+
+    for number, light in enumerate(lights):
+        first = 3 + number / 2
+        assert times(light, 2.9) == [first + tick / 2 for tick in range(60 - number)]
+        assert {*transitions(light, 2.9)} == {0.5}
+        # Each of them is another colour, and they come in their order.
+        assert colors(light, 2.9) == [RAINBOW[tick % 6] for tick in range(60 - number)]
+        assert light.most_busy == 2  # nobody has waited for an answer
+    assert (runtime.fades_on_time, sum(f.ticks_skipped for f in runtime.fixtures)) == (1.0, 0)
+    await sensors_update(hass)
+    assert state(hass, ON_TIME) == "100"
+    assert attribute(hass, "seconds_per_spot", ON_TIME) == 0.5
+    assert attribute(hass, "commands_per_second_measured", ON_TIME) == pytest.approx(10, abs=0.5)
+    assert state(hass, "sensor.shelf_highest_latency") == "800"  # it is known, and changes nothing
+    await stop(hass, clock)
+
+
+@pytest.mark.parametrize("latency", [0, 0.3, 0.8, 1.4])
+@pytest.mark.parametrize("pace", [0.5, 0.7, 1, 1.3])
+async def test_no_answer_of_a_light_changes_the_pace(
+    hass: HomeAssistant, clock: FakeTime, pace: float, latency: float
+) -> None:
+    lights = lights_of(clock, 3, latency=latency)
+    await start(hass, lights, "Solid")
+    await control(hass, PACE, pace)
+    await clock.passes(3)
+
+    await call(hass, "light.turn_on", effect="Aurora (native)")
+    await clock.passes(30 * pace - 0.01)
+
+    for number, light in enumerate(lights):
+        ticks = [round((at - 3) / pace, 2) for at in times(light, 2.9)]
+        assert ticks == [*range(number, 30)]
+        assert {*transitions(light, 2.9)} == {pace}
+    await stop(hass, clock)
+
+
+@pytest.mark.parametrize("count", [1, 10, 50])
+async def test_the_pace_is_the_same_on_strips_of_any_length(
     hass: HomeAssistant, clock: FakeTime, count: int
 ) -> None:
     lights = lights_of(clock, count)
     await start(hass, lights)
     await control(hass, PACE, 0.5)
-    pace = max(0.5, count / 10)
-    everybody = (count + 1) * pace  # is there by then
-    await clock.passes(everybody + 40)
+    everybody = (count + 2) * 0.5  # is there by then
+    await clock.passes(everybody + 20)
 
     commands = sum(len(told(light, everybody)) for light in lights)
 
-    # Two a second for each light, and no more than ten for all of them.
-    assert commands / 40 == pytest.approx(min(2 * count, 10), rel=0.15)
-    assert max(light.most_busy for light in lights) == 1
-    assert attribute(hass, "seconds_per_spot", ON_TIME) == pace
+    # Two a second for each light. Whoever sets such a pace has to know what the network can carry.
+    assert commands / 20 == pytest.approx(2 * count, rel=0.05)
+    assert attribute(hass, "seconds_per_spot", ON_TIME) == 0.5
     await stop(hass, clock)
 
 
-# --- lights that are late, fail, or come and go ---------------------------------------------------
+async def test_a_light_that_takes_its_commands_late_keeps_their_order(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    lights = lights_of(clock, 1, latency=1.7)
+    await start(hass, lights, palette="Rainbow")
+
+    await clock.passes(12.5)
+
+    assert colors(lights[0]) == [RAINBOW[tick % 6] for tick in range(13)]
+    assert lights[0].most_busy == 2
+    await stop(hass, clock)
+    assert lights[0].calls[-1].service == "turn_off"
+    assert not lights[0].is_on  # what was under way did not switch it on again
 
 
-async def test_a_light_that_stalls_skips_ticks_and_rejoins_when_it_answers(
+# --- lights that say nothing, fail, or come and go ------------------------------------------------
+
+
+async def test_one_answer_that_is_late_disturbs_nobody(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     lights = lights_of(clock)
     runtime = await start(hass, lights)
     await clock.passes(9.5)
-    lights[2].latency = 3.5  # for its next command only
+    lights[2].latency = 7  # for its next command only
     await clock.passes(1)
     lights[2].latency = 0.3
 
     await clock.passes(14)
 
-    # It answers in the middle of the tick that begins at 13 s, and gets what is left of that one.
-    assert times(lights[2], 9.5) == [10, 13.5, *range(14, 25)]
-    assert transitions(lights[2], 9.5) == [1.0, 0.5, *[1.0] * 11]
-    # From then on, it has the colours that it would have had without the stall.
-    assert colors(lights[2], 13.5) == colors(lights[1], 12)[:-1]
-    assert lights[2].most_busy == 1
-    # Nobody has waited for it.
-    for number in (0, 1, 3, 4):
+    for number in range(5):
         assert times(lights[number], 9.5) == [*range(10, 25)]
-    assert [fixture.late_fades for fixture in runtime.fixtures] == [0, 0, 1, 0, 0]
-    assert [fixture.ticks_skipped for fixture in runtime.fixtures] == [0, 0, 2, 0, 0]
+        assert {*transitions(lights[number], 9.5)} == {1.0}
+    assert sum(fixture.late_fades + fixture.ticks_skipped for fixture in runtime.fixtures) == 0
     await stop(hass, clock)
 
 
-async def test_a_light_that_answers_just_before_a_tick_waits_for_it(
+async def test_a_light_that_loses_one_answer_and_mixes_up_the_others_misses_nothing(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    answers_after = iter([1.7, 30, 0.1, 1.2, 1.2])  # of its commands from 0.5 s on
+
+    class Muddled(FakeLight):
+        async def async_turn_on(self, **data: Any) -> None:
+            self.latency = next(answers_after) if self.calls else 0.1
+            await super().async_turn_on(**data)
+
+    light = Muddled("l0", clock)
+    runtime = await start(hass, [light])
+    await control(hass, PACE, 0.5)
+
+    await clock.passes(2.9)
+    answers_after = iter([0.1] * 9)
+    await clock.passes(4)
+
+    # What counts is that it has answered one of its last commands. The lost one will never be
+    # answered, and the first one is answered after the third.
+    assert times(light) == [n / 2 for n in range(14)]
+    assert runtime.fixtures[0].ticks_skipped == 0
+    answers_after = iter([0.1] * 9)
+    await stop(hass, clock)
+
+
+async def test_a_light_that_answers_nothing_skips_ticks_and_rejoins_when_it_does(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     lights = lights_of(clock)
     runtime = await start(hass, lights)
     await clock.passes(9.5)
-    lights[0].latency = 1.85  # for its next command only
-    await clock.passes(1)
+    lights[2].latency = 6.5  # for all commands from now on, until the first of them is answered
+    await clock.passes(6.9)
+    lights[2].latency = 0.3
+
+    await clock.passes(8.1)
+
+    # It answers in the middle of the tick that begins at 16 s, and gets what is left of that one.
+    assert times(lights[2], 9.5) == [10, 11, 12, 16.5, *range(17, 25)]
+    assert transitions(lights[2], 9.5) == [1.0] * 3 + [0.5] + [1.0] * 8
+    # From then on, it has the colours that it would have had without the stall.
+    assert colors(lights[2], 16.5) == colors(lights[1], 15)[:-1]
+    # Three commands were under way at the same time, and never more.
+    assert lights[2].most_busy == 3
+    # Nobody has waited for it.
+    for number in (0, 1, 3, 4):
+        assert times(lights[number], 9.5) == [*range(10, 25)]
+    assert [fixture.late_fades for fixture in runtime.fixtures] == [0, 0, 1, 0, 0]
+    assert [fixture.ticks_skipped for fixture in runtime.fixtures] == [0, 0, 3, 0, 0]
+    await stop(hass, clock)
+
+
+async def test_a_light_that_is_back_just_before_a_tick_waits_for_it(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    lights = lights_of(clock)
+    runtime = await start(hass, lights)
+    await clock.passes(9.5)
+    lights[0].latency = 3.85  # for three commands
+    await clock.passes(4)
     lights[0].latency = 0.3
 
     await clock.passes(4)
 
-    # At 11.85 s, no light can make a fade out of what is left of the tick.
-    assert times(lights[0], 9.5) == [10, 12, 13, 14]
+    # At 13.85 s, no light can make a fade out of what is left of the tick.
+    assert times(lights[0], 9.5) == [10, 11, 12, 14, 15, 16, 17]
     assert {*transitions(lights[0], 9.5)} == {1.0}
     assert runtime.fixtures[0].ticks_skipped == 1
+    await stop(hass, clock)
+
+
+async def test_answers_wake_nobody(hass: HomeAssistant, clock: FakeTime) -> None:
+    lights = lights_of(clock, latency=0.3)
+    runtime = await start(hass, lights)
+    await clock.passes(9.5)
+    rounds = 0
+    planned = runtime._planned
+
+    def counted(*args: Any) -> Any:
+        nonlocal rounds
+        rounds += 1
+        return planned(*args)
+
+    runtime._planned = counted  # type: ignore[method-assign]
+    await clock.passes(20)
+
+    # There is a round for each tick. Otherwise it would be six of them, and the processor of a home
+    # server has other things to do (K5).
+    assert rounds == pytest.approx(20, abs=1)
     await stop(hass, clock)
 
 
@@ -319,28 +457,75 @@ async def test_a_light_that_never_answers_is_given_up_on(
     runtime = await start(hass, lights)
 
     await clock.passes(CALL_TIMEOUT - 1)
-    assert times(lights[0]) == [0]
+    assert times(lights[0]) == [0, 1, 2]
     lights[0].latency = 0.3
-    await clock.passes(4.5)
+    await clock.passes(7.5)
 
     assert CALL_TIMEOUT == 10
-    assert times(lights[0]) == pytest.approx([0, 10, 11, 12, 13], abs=0.01)
-    assert runtime.fixtures[0].failed == 1
-    assert times(lights[1]) == [*range(1, 14)]
+    # The three that it never answered are called off one by one. They were sent before anybody
+    # could know, so they are one failure and not three, and there is no pause.
+    assert times(lights[0]) == pytest.approx([0, 1, 2, *range(10, 17)], abs=0.01)
+    assert runtime.fixtures[0].failed == 3
+    assert times(lights[1]) == [*range(1, 17)]
     await stop(hass, clock)
 
 
-async def test_a_light_that_only_reports_later_is_waited_for(
-    hass: HomeAssistant, clock: FakeTime
+async def test_commands_that_fail_together_are_one_failure(
+    hass: HomeAssistant, clock: FakeTime, caplog: pytest.LogCaptureFixture
+) -> None:
+    lights = lights_of(clock, 2, latency=1.5)
+    runtime = await start(hass, lights)
+    await clock.passes(9.6)
+    lights[0].error = HomeAssistantError("no route")
+    await clock.passes(2)  # so the two commands fail that were sent at 9 and at 10 s
+    lights[0].error, lights[0].latency = None, 0.3
+
+    await clock.passes(6)
+
+    # It is told everything again when the first of them has failed, which is at 10.5 s.
+    assert runtime.fixtures[0].failed == 2
+    again = told(lights[0], 10.4)[0]
+    assert (again.at - clock.begin, again.data["transition"]) == (10.5, 0.5)  # type: ignore[attr-defined]
+    assert "brightness" in again.data
+    assert times(lights[0], 10.6) == [*range(11, 18)]  # and there is no pause after that
+    assert not [line for line in caplog.messages if "does not take commands" in line]
+    await stop(hass, clock)
+
+
+@pytest.mark.parametrize("pace", [0.5, 1])
+async def test_a_report_that_comes_later_is_the_answer_to_its_own_command(
+    hass: HomeAssistant, clock: FakeTime, pace: float
 ) -> None:
     lights = lights_of(clock, 2, latency=0)
     lights[0].reports_after = 0.7
     runtime = await start(hass, lights)
+    await control(hass, PACE, pace)
+    await clock.passes(2)
 
-    await clock.passes(9.5)
+    await clock.passes(10 - 0.01)
 
-    assert times(lights[0]) == [*range(10)]
-    assert runtime.fixtures[0].latency == pytest.approx(0.7)
+    # At half a second, there always is another command between the two.
+    begin = times(lights[0], 2)[0]
+    assert times(lights[0], 2) == pytest.approx([begin + pace * n for n in range(round(10 / pace))])
+    assert {round(latency, 3) for latency in runtime.fixtures[0].latencies} == {0.7}
+    assert runtime.fixtures[0].answered == pytest.approx(runtime.fixtures[0].sent, abs=2)
+    await stop(hass, clock)
+
+
+async def test_a_state_that_nobody_has_asked_for_is_no_answer(
+    hass: HomeAssistant, clock: FakeTime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lights = lights_of(clock, 2, latency=0)
+    monkeypatch.setattr(lights[0], "_report", lambda *_: None)
+    runtime = await start(hass, lights)
+    await control(hass, PACE, 30)
+    await clock.passes(65)
+    assert runtime.fixtures[0].sent > 2
+
+    lights[0].async_write_ha_state()  # because somebody else has done something to the light
+    await settle()
+
+    assert (runtime.fixtures[0].answered, runtime.fixtures[0].latency) == (0, None)
     await stop(hass, clock)
 
 
@@ -351,33 +536,34 @@ async def test_a_light_that_says_nothing_at_all_still_follows(
     monkeypatch.setattr(lights[0], "_report", lambda *_: None)
     runtime = await start(hass, lights)
 
-    await clock.passes(200.95)
+    await clock.passes(100)
+    await control(hass, PACE, 0.5)
+    await clock.passes(100.2)
 
-    assert times(lights[0]) == [*range(201)]
+    # Nobody waits for it, at half a second per spot either.
+    assert times(lights[0]) == [*range(101), *(100.5 + n / 2 for n in range(200))]
     assert runtime.fixtures[0].late_fades == 0
     assert runtime.fixtures[0].answered == 0
-    # It is given up on before the next tick begins. A real clock is never exact, so the light would
-    # get later and later otherwise.
-    lamp = runtime.fixtures[0].lamp()
-    assert lamp is not None
-    assert lamp.free
     await stop(hass, clock)
 
 
-async def test_a_light_that_says_nothing_is_told_the_rest_of_a_short_tick(
+async def test_a_quick_light_that_stops_reporting_does_not_wait_for_the_next_tick(
     hass: HomeAssistant, clock: FakeTime, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    lights = lights_of(clock, 2, latency=0)
-    monkeypatch.setattr(lights[0], "_report", lambda *_: None)
-    await start(hass, lights)
-    await control(hass, PACE, 0.7)
+    light = FakeLight("l0", clock, fades=False)  # it reports at once, so it gets many steps
+    await start(hass, [light], palette="Rainbow")
+    await clock.passes(2.5)
+    await control(hass, PACE, 10)  # so this tick lasts for five more seconds
+    await clock.passes(2)
+    assert len(times(light, 3.55)) == 10
 
-    await clock.passes(4.3)
+    monkeypatch.setattr(light, "_report", lambda *_: None)
+    await clock.passes(2.9)
 
-    # It is given up on after 0.9 seconds, in the middle of the next tick. Without another look at
-    # it right then, it would only hear of every second one.
-    assert times(lights[0]) == pytest.approx([0, 0.9, 2.1, 3.0, 4.2], abs=0.01)
-    assert transitions(lights[0])[1:] == [0.4, 0.7, 0.4, 0.7]
+    # Nobody knows whether it takes its commands. So it gets no more than three in a second, but it
+    # does not have to stand still for the rest of the tick either.
+    expected = [4.6, 4.7, 4.8, 5.6, 5.7, 5.8, 6.6, 6.7, 6.8]
+    assert times(light, 4.55) == pytest.approx(expected, abs=0.01)
     await stop(hass, clock)
 
 
@@ -662,9 +848,9 @@ async def test_a_strip_goes_from_frames_to_ticks_and_back(
     await call(hass, "light.turn_on", effect="Runner")
     await clock.passes(3.05)
 
-    # The effect begins at once, as soon as the light has answered to the last frame.
+    # The effect begins at once, whether or not the light has answered to the last frame.
     begin = next(at for at in times(lights[0], 2.9) if transitions(lights[0], at)[0] != 0.1)
-    assert begin == pytest.approx(3.025, abs=0.03)
+    assert begin == 3
     assert times(lights[0], begin) == [begin, 4, 5, 6]
     assert transitions(lights[0], begin) == [1.0] * 4
     assert times(lights[1], 3.06) == [4, 5, 6]
@@ -768,7 +954,7 @@ async def test_from_plain_white_a_light_jumps_to_its_first_colour(
     await stop(hass, clock)
 
 
-async def test_a_native_effect_waits_for_answers_whatever_the_user_has_chosen(
+async def test_a_native_effect_listens_to_answers_whatever_the_user_has_chosen(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     lights = lights_of(clock, 2, latency=0)
@@ -793,7 +979,7 @@ async def test_a_native_effect_waits_for_answers_whatever_the_user_has_chosen(
     await stop(hass, clock)
 
 
-async def test_it_waits_too_if_it_was_chosen_while_the_strip_was_off(
+async def test_it_listens_too_if_it_was_chosen_while_the_strip_was_off(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     lights = lights_of(clock, 2, latency=0)
@@ -956,10 +1142,15 @@ async def test_a_sensor_says_how_many_fades_are_on_time(
     assert shown is not None
     assert facts.items() <= shown.attributes.items()
 
-    lights[0].latency = 2.5  # so it misses a tick, and is late for the one after that
-    await clock.passes(1.5)
+    lights[0].latency = 1.6  # A slow answer makes nobody late,
+    await clock.passes(3)
+    await sensors_update(hass)
+    assert (state(hass, ON_TIME), attribute(hass, "ticks_skipped", ON_TIME)) == ("100", 0)
+
+    lights[0].latency = 4.5  # but whoever answers nothing misses a tick, and is late for the next
+    await clock.passes(4.4)
     lights[0].latency = 0.3
-    await clock.passes(10)
+    await clock.passes(8)
     await sensors_update(hass)
 
     assert state(hass, ON_TIME) == "99"  # one of the last hundred was late
@@ -991,23 +1182,7 @@ async def test_the_real_pace_is_known_at_once_after_a_change(
     await stop(hass, clock)
 
 
-async def test_slow_lights_get_longer_ticks(hass: HomeAssistant, clock: FakeTime) -> None:
-    lights = lights_of(clock, 2, latency=1.4)
-    await start(hass, lights)
-    await clock.passes(60)
-    await sensors_update(hass)
-
-    # They would miss every other tick of a second. So a tick is a little longer than they need, and
-    # one that a fade can be as long as.
-    assert attribute(hass, "seconds_per_spot", ON_TIME) == 1.6
-    assert attribute(hass, "seconds_per_spot") == 1
-    assert {*transitions(lights[0], 30)} == {1.6}
-    gaps = [later - earlier for earlier, later in pairwise(times(lights[0], 30))]
-    assert gaps == pytest.approx([1.6] * len(gaps), abs=0.002)
-    await stop(hass, clock)
-
-
-async def test_a_pace_that_is_too_quick_for_the_lights_gives_in(
+async def test_only_a_pace_that_could_flash_is_not_kept(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     lights = lights_of(clock)
@@ -1017,8 +1192,7 @@ async def test_a_pace_that_is_too_quick_for_the_lights_gives_in(
     await clock.passes(30)
     await sensors_update(hass)
 
-    # The strip takes no more commands in a second than its network can carry, and no light has to
-    # leave out a colour for that.
+    # Half a second is the shortest tick, and nothing but that stands in the way.
     assert attribute(hass, "seconds_per_spot") == 0.1
     assert attribute(hass, "seconds_per_spot", ON_TIME) == 0.5
     assert {*transitions(lights[0], 5)} == {0.5}
@@ -1043,7 +1217,6 @@ async def test_the_diagnostics_tell_how_a_native_effect_is_played(
     assert report["native"] == {
         "seconds_per_spot": 1,
         "transition": 1,
-        "least_seconds_per_spot": 0.5,
         "commands_per_second": 5,
         "commands_per_second_measured": pytest.approx(55 / 12.5, abs=0.1),
         "fades_on_time": 1,
@@ -1084,7 +1257,7 @@ async def test_the_self_test_plays_native_effects_too(hass: HomeAssistant, clock
     lights = lights_of(clock)
     await start(hass, lights)
     await clock.passes(9)
-    names = ["Runner", "Solid", "Candle", "Aurora 2 (native)", "Aurora (native)"]
+    names = ["Solid", *reversed(NATIVE)]
     data = {"entity_id": "light.shelf", "effects": names}
 
     testing = hass.async_create_task(
@@ -1117,6 +1290,23 @@ async def test_home_assistant_can_stop_while_a_native_effect_sleeps(
 
     names = [task.get_name() for task in asyncio.all_tasks()]
     assert not [name for name in names if "Shelf: animation" in name]
+
+
+async def test_home_assistant_can_stop_while_the_lights_have_yet_to_answer(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    lights = lights_of(clock, latency=0.8)
+    await start(hass, lights, palette="Rainbow")
+    await control(hass, PACE, 0.5)
+    await clock.passes(10.1)
+    assert [light.busy for light in lights] == [2] * 5
+
+    # It ends every command before it tells anybody that it stops.
+    async with asyncio.timeout(5):
+        await hass.async_stop(force=True)
+
+    assert not any(light.busy for light in lights)
+    assert not [task for task in asyncio.all_tasks() if "Shelf" in task.get_name()]
 
 
 async def test_removing_the_strip_leaves_nothing_behind(

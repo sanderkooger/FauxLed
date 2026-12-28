@@ -109,7 +109,7 @@ class StripDeliveryMode(StripControl, SelectEntity):
 
     @property
     def available(self) -> bool:
-        """Return whether there is a choice: a native effect always waits for its lights."""
+        """Return whether there is a choice: a native effect never waits for its lights."""
         return not self._runtime.fading
 
     @property

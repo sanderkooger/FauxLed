@@ -66,7 +66,7 @@ def test_an_entry_stays_ten_seconds_unless_it_says_more() -> None:
         ({"ms": 999}, "1000"),  # so that a playlist cannot flash by itself
         ({"ms": 1000.5}, "whole"),
         ({"ms": True}, "whole"),
-        ({"changes": {"palette": 73}}, "palette"),
+        ({"changes": {"palette": 74}}, "palette"),
         ({"changes": {"depth": 101}}, "depth"),
         ({"changes": {"brightness": 3}}, "brightness"),
     ],

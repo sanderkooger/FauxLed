@@ -45,7 +45,6 @@ def _native(runtime: Runtime) -> dict[str, Any] | None:
     return {
         "seconds_per_spot": round(course.tick, 3),
         "transition": round(course.transition, 3),
-        "least_seconds_per_spot": round(course.least, 3),  # that the lights and the network allow
         "commands_per_second": round(course.load, 2),
         "commands_per_second_measured": None if measured is None else round(measured, 2),
         "fades_on_time": runtime.fades_on_time,

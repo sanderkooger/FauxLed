@@ -1,6 +1,6 @@
 # Architecture
 
-How FauxLed is built. The reasons and the measurements are in twenty-six decision records:
+How FauxLed is built. The reasons and the measurements are in twenty-seven decision records:
 [ADR 0001](adr/0001-engine-design-and-language.md) about the engine,
 [ADR 0002](adr/0002-shipping-the-core.md) about packaging,
 [ADR 0003](adr/0003-driving-real-lights.md) about driving lights,
@@ -24,11 +24,12 @@ effects, [ADR 0011](adr/0011-readback-or-send-only.md) about waiting for the lig
 [ADR 0022](adr/0022-a-card-like-home-assistants-own.md) about how it looks and works,
 [ADR 0023](adr/0023-per-bulb-control.md) about the brightness of each bulb,
 [ADR 0024](adr/0024-the-legacy-family-is-removed.md) about the removal of WLED's effects,
-[ADR 0025](adr/0025-the-tick-model.md) about the ticks that native effects are made of now, and
-[ADR 0026](adr/0026-the-engine-and-its-backends.md) about the engine and its backends. Some of the
-older ones are about what has been removed or replaced since: 0004, 0005, 0014, 0015, 0017 and 0020,
-and parts of others. They say so. Codes such as R2 refer to [requirements.md](requirements.md), the
-specification.
+[ADR 0025](adr/0025-the-tick-model.md) about the ticks that native effects are made of now,
+[ADR 0026](adr/0026-the-engine-and-its-backends.md) about the engine and its backends, and
+[ADR 0027](adr/0027-the-pace-you-set.md) about the pace of the ticks, and lights that go dark. Some
+of the older ones are about what has been removed or replaced since: 0004, 0005, 0014, 0015, 0017
+and 0020, and parts of others. They say so. Codes such as R2 refer to
+[requirements.md](requirements.md), the specification.
 
 ## Two packages, one direction
 
@@ -56,7 +57,7 @@ the core inside the integration. In a checkout, the integration uses the install
 | The only one of these, plain light | `effects/solid.py` | built |
 | Native effects: what one consists of, its ticks, and how long a fade takes | `native.py` | built |
 | A palette as a few colours that are equally far apart | `ring.py` | built |
-| The native effects, one file each | `natives/` | 4 |
+| The native effects, one file each | `natives/` | 5 |
 | Which light is told what in which tick | `planner.py` | built |
 | The boundary to the lights: what one can do, and the contract of a backend | `driver.py` | built |
 | All effects in one list, in the order in which people see them (H2) | `catalogue.py` | built |
@@ -159,11 +160,11 @@ that, and each of them only knows the next one
 effect      look(course, lamp, tick) ─► colour, brightness or None
 engine      Strip, Planner, Engine   ─► Command: colour, level, transition
             ═══════════════ driver.py: Driver, Abilities ═══════════════
-backend     Fixture, Adapter         ─► light.turn_on
+backend     Fixture, Adapter         ─► light.turn_on, light.turn_off
 ```
 
-This is one round of the engine. `Runtime` does it when a tick begins, when a light has answered and
-when something was changed:
+This is one round of the engine. `Runtime` does it when a tick begins, when a light that was left
+out is free again, and when something was changed:
 
 ```text
 event loop      Engine.ask: how is every light doing?                  Engine.tell: send
@@ -173,21 +174,23 @@ worker thread                  └─► Strip.let_pass ─► Engine.plan ─�
 
 1. **Time.** `Strip.let_pass(elapsed_ms)` moves the ticks on, and a playlist with them. The phase is
    how many have passed. So another pace changes how long a tick takes, and nothing else.
-2. **Limits.** The planner makes a tick longer if the answers of the lights take longer than that,
-   or if there are more lights than their network can carry commands for.
+2. **Pace.** A tick is as long as the seconds per spot and the master speed say, and at least half a
+   second. The lights and their answers have no say in that
+   ([ADR 0027](adr/0027-the-pace-you-set.md)).
 3. **Look.** It asks the effect what every light has to show at the end of the tick. That is a pure
    function of the light, the number of the tick and a `Course`, which holds all that stays the same
    until something is changed.
 4. **Command.** What is new for the light becomes its command, in a transition that it can do. A
-   light that cannot fade, or not for so long, gets several commands. One that is late gets a
-   shorter fade, or waits for the next tick. A light that has everything already gets none.
+   light that cannot fade, or not for so long, gets several commands. One that has to be dark gets
+   its faintest light, and is switched off with the next tick. One that was left out gets a shorter
+   fade, or waits for the next tick. A light that has everything already gets none.
 5. **Sleep.** The plan also says after how many seconds the next light needs something. The loop
-   sleeps until then, or until a light has answered or something was changed.
+   sleeps until then, or until a light is free again or something was changed.
 
 - **One loop.** `Runtime` goes from frames to ticks and back when the strip goes from Solid to a
   native effect or back, also in the middle of a playlist. Then every light is told everything.
-- **Delivery mode.** While ticks are played, `Fixture` waits for the lights in any case, because
-  their answers are what the loop goes by.
+- **Delivery mode.** While ticks are played, nobody waits for the lights, in either mode. `Fixture`
+  still notes their answers, and leaves out a light that has not answered its last three commands.
 - **Previews.** `Strip.advance()` works for native effects too. It shows what lights would do that
   are always in time and go round the colour circle from one colour to the next.
 
@@ -230,8 +233,8 @@ somebody wrote, and `find()` by either. `find_saved()` is for what a strip has s
 for an effect that an earlier version had
 ([ADR 0024](adr/0024-the-legacy-family-is-removed.md#what-a-strip-had-saved)).
 
-`palettes.json` has WLED's 73 palettes. A tool makes it from a clone of WLED
-([PARSE_NOTES.md](../tools/PARSE_NOTES.md)).
+`palettes.json` has WLED's 73 palettes, and after them FauxLed's own. A tool makes it from a clone
+of WLED ([PARSE_NOTES.md](../tools/PARSE_NOTES.md)).
 
 ## Open questions
 
@@ -239,8 +242,8 @@ for an effect that an earlier version had
 |---|---|
 | How does the core get into Home Assistant? | **Settled** in Phase 2: inside the release, [ADR 0002](adr/0002-shipping-the-core.md) |
 | Darkness against S5, flashing, RGBWW conversion | **Settled** in Phase 2, [ADR 0003](adr/0003-driving-real-lights.md) |
-| Do real bulbs keep up, and does it look right (Q4, T2, T4)? | **Partly.** [Benchmarks.md](../Benchmarks.md) collects how many commands a second bulbs answer. A wave of six colours, sent by hand to five bulbs once a second, was completely smooth, [ADR 0025](adr/0025-the-tick-model.md#why). FauxLed itself has not played its native effects on real lights since they are made like that. |
-| Is it the bulbs that are slow, or the wait for their answers? | **Open.** A strip can do without the wait, and [Benchmarks.md](../Benchmarks.md) has a row for each way. For Matter, the code of Home Assistant says that it makes no difference, [ADR 0011](adr/0011-readback-or-send-only.md). |
+| Do real bulbs keep up, and does it look right (Q4, T2, T4)? | **Partly.** [Benchmarks.md](../Benchmarks.md) collects how many commands a second bulbs answer. A wave of six colours, sent by hand to five bulbs once a second, was completely smooth, [ADR 0025](adr/0025-the-tick-model.md#why). Version 0.7.0 has run on the same bulbs. Apart from its timing, it worked much better than what was there before. The timing is new since then and has not been tried on them, [ADR 0027](adr/0027-the-pace-you-set.md#left-open). |
+| Is it the bulbs that are slow, or the wait for their answers? | **Partly.** On the five bulbs, a single call returns after about 0.12 seconds, and the state that they report comes later. While all five were busy, a call took 0.6 seconds in both delivery modes. Why, is not known, [ADR 0027](adr/0027-the-pace-you-set.md#left-open). Native effects do not wait any more. |
 | Does it stay below 5 % of a core (K5)? | **Settled** in Phase 4: just. 4.8 % with the work of Home Assistant itself, if the recorder leaves out the lights and their commands. A slider lowers the frame rate for slow servers and long strips, [ADR 0008](adr/0008-frame-rate-and-load.md). Not measured on a small server. |
 | Which colours can a colour light not show (C3)? | **Undetermined.** Home Assistant does not say. Clipping is only reported for white lights. |
 | Which controls does a strip have (P2, H2, H3)? | **Settled**, and changed with WLED's effects. What native effects use has a number or a list each, and `fauxled.set_colors` the three colours, [ADR 0024](adr/0024-the-legacy-family-is-removed.md#what-went-with-the-effects). |
@@ -248,7 +251,7 @@ for an effect that an earlier version had
 | Scenes (H5) | **Partly.** Home Assistant brings back effect, brightness and the first colour or its temperature, and an integration cannot add to that. A scene can have the palette, the pace and the other numbers in it as well, as entities of their own. |
 | Lowest and highest level, colour correction of a light (C5) | **Open.** Brightness and transitions can be calibrated. |
 | Playlists and the previous effect (H3) | **Settled** in Phase 4. The core plays lists of looks; what they leave out is in [ADR 0007](adr/0007-playlists.md). |
-| What does a bulb do when its next command comes, and which way does its colour take? | **Partly.** The five bulbs go on from the colour that they have by then, so fades need no overlap, [ADR 0025](adr/0025-the-tick-model.md#why). Which way they take is not known, [ADR 0016](adr/0016-which-way-a-colour-takes.md#left-open). It hardly matters for the steps of a rainbow. |
-| How many commands a second does a mesh network carry? | **Open.** Five bulbs have carried 7.5 together, each with a colour and a brightness. Native effects send ten at most, and those of Runner have only a colour, [ADR 0025](adr/0025-the-tick-model.md#how-long-a-tick-is). With more, they could be quicker on long strips. |
+| What does a bulb do when its next command comes, and which way does its colour take? | **Partly.** The five bulbs go on from the colour that they have by then, also in the middle of a fade. So fades need no overlap, [ADR 0025](adr/0025-the-tick-model.md#why). Which way they take is not known, [ADR 0016](adr/0016-which-way-a-colour-takes.md#left-open). It hardly matters for the steps of a rainbow. |
+| How many commands a second does a mesh network carry? | **Open.** Five bulbs have carried 7.5 together, each with a colour and a brightness. At half a second per spot they get ten, and those of Runner have only a colour. If that is too much, lights miss some ticks, [ADR 0027](adr/0027-the-pace-you-set.md#when-the-lights-cannot-keep-up). |
 | What does the boundary lack for another brand? | **Open.** Home Assistant is the only backend for real lights, [ADR 0026](adr/0026-the-engine-and-its-backends.md#left-open). |
-| What comes in the place of WLED's effects? | **Partly.** Candle is the first one that was made anew, [ADR 0025](adr/0025-the-tick-model.md#the-effects). Which ones follow is not decided. |
+| What comes in the place of WLED's effects? | **Partly.** Candle is the first one that was made anew, [ADR 0025](adr/0025-the-tick-model.md#the-effects), and Dark Runner is one of our own, [ADR 0027](adr/0027-the-pace-you-set.md#dark-runner). Which ones follow is not decided. |

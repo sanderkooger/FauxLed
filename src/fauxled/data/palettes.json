@@ -5097,6 +5097,62 @@
           ]
         }
       ]
+    },
+    {
+      "index": 73,
+      "kind": "gradient",
+      "name": "Christmas",
+      "note": "FauxLed's own; the reference does not have it.",
+      "stops": [
+        {
+          "position": 0,
+          "rgb": [
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "position": 51,
+          "rgb": [
+            0,
+            128,
+            0
+          ]
+        },
+        {
+          "position": 102,
+          "rgb": [
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "position": 153,
+          "rgb": [
+            0,
+            128,
+            0
+          ]
+        },
+        {
+          "position": 204,
+          "rgb": [
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "position": 255,
+          "rgb": [
+            0,
+            128,
+            0
+          ]
+        }
+      ]
     }
   ],
   "reference_commit": "8122976c6c2acfe03bd150af198edee12ea3be12",

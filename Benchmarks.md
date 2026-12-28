@@ -45,9 +45,11 @@ It says how fast the bulbs take commands, not how smooth the light looks. A bulb
 so from one frame to the next, so 2 fps are no steps. And an answer only says that a bulb has the
 command, not when its light has changed.
 
-**A [native effect](docs/guide.md#native-effects) has no frames**, and needs far fewer commands.
-What counts for it is the latency: its ticks last at least a tenth longer. So the bulbs above, which
-take about 0.6 seconds to answer, can have ticks of 0.7 seconds and more.
+**A [native effect](docs/guide.md#native-effects) has no frames**, and needs far fewer commands. It
+does not wait for answers either, so the latency does not slow it down. What counts for it is how
+many commands all bulbs take together, which is the framerate times their number. The five bulbs
+above have taken 7.5 a second, and at 0.5 seconds per spot, they get up to ten.
+[The guide](docs/guide.md#seconds-per-spot) says what happens if that is too much for them.
 
 ## What it is in Send only
 

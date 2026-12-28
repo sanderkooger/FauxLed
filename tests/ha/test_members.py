@@ -170,7 +170,7 @@ async def test_a_lamp_can_be_on_while_its_strip_is_off(
     assert strip.state == "off"
 
 
-@pytest.mark.parametrize("effect", ["Aurora (native)", "Candle"])
+@pytest.mark.parametrize("effect", ["Aurora (native)", "Candle", "Dark Runner"])
 async def test_an_effect_that_dims_the_lamps_takes_a_lamp_back(
     hass: HomeAssistant, clock: FakeTime, effect: str
 ) -> None:

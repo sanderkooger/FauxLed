@@ -10,6 +10,33 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+### Added
+
+- **Dark Runner**, a new effect: one spot of light runs along the strip, and all other lights are
+  off. The next spot has the next colour of the palette. It has the same controls as Runner. The
+  strip itself stays on all the time. [Native effects](docs/guide.md#native-effects)
+- **Christmas**, a palette in green and red. It is the first one of FauxLed's own, and the last one
+  in the list. WLED's 73 palettes stay as they are. [How it looks](docs/guide.md#christmas)
+
+### Fixed
+
+- **"Seconds per spot" is honoured now.** At 0.5, each light changes its colour every half a second.
+  Before, FauxLed waited until the lights had answered. So bulbs that take 0.6 seconds for that made
+  0.7 or 0.8 seconds of it, and a strip of 20 lights was never quicker than two seconds. Now nobody
+  waits for a slow answer. [How that works](docs/guide.md#seconds-per-spot). This is what you may
+  notice:
+  - **An effect can ask for more than your lights or their network can carry.** Then it keeps its
+    pace, but now and then a light misses a tick, and what you change can show up to two seconds
+    later. If the attribute `ticks_skipped` of the sensor "Fades on time" goes on growing, choose
+    more seconds per spot.
+  - **No tick is shorter than half a second**, as before, so that nothing flashes too often. And
+    every tick lasts a whole number of tenths: a second at a master speed of 1.5 makes 0.7.
+  - **"Fades on time" no longer counts a slow answer as late.** It says how many commands were sent
+    when they should be. `commands_per_second` is the most that there can be, and Dark Runner needs
+    fewer.
+  - **This has only been tried on simulated lights so far**, like Dark Runner. On real bulbs, we
+    have only tried that a new command in the middle of a fade does no harm.
+
 ## 0.7.0 — 28 December 2026
 
 ### Breaking change

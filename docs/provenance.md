@@ -10,8 +10,9 @@ What FauxLed takes from WLED, and what it does not.
 | Commit | `8122976c6c2acfe03bd150af198edee12ea3be12` (24 December 2026) |
 | Licence | EUPL-1.2 or later |
 
-`palettes.json` records this commit. Moving to another one means generating it again and repeating
-the checks in [PARSE_NOTES.md](../tools/PARSE_NOTES.md).
+`palettes.json` records this commit, and has [a palette of our own](#fauxleds-own-palettes) after
+those of WLED. Moving to another commit means generating it again and repeating the checks in
+[PARSE_NOTES.md](../tools/PARSE_NOTES.md).
 
 **WLED's effects are not in FauxLed any more**, since 28 December 2026
 ([ADR 0024](adr/0024-the-legacy-family-is-removed.md)). With them went `effects.json`, the canonical
@@ -248,11 +249,18 @@ For the 11 particle systems, at the same commits:
   consists of and for the scales of the custom sliders, and the page about presets.
 - No effect implementation, and nothing else of WLED's code.
 
+## FauxLed's own palettes
+
+**Christmas**, which has the number 73, does not come from WLED or from any collection of gradients.
+Its six stops are red, `#FF0000`, and a dark green, `#008000`, in turns and equally far apart. They
+were chosen for FauxLed. [`build_manifest.py`](../tools/build_manifest.py) puts it after WLED's 73
+palettes, and changes nothing about these. Its `note` in `palettes.json` says that it is our own.
+
 ## FauxLed's own effects
 
-Runner and the two auroras do not come from WLED: neither their controls nor what they look like or
-how they work. The same goes for [ten more](removed-effects.md) that earlier versions had. For all
-of them, nothing of WLED was read. They use WLED's palettes, which are listed
+Runner, Dark Runner and the two auroras do not come from WLED: neither their controls nor what they
+look like or how they work. The same goes for [ten more](removed-effects.md) that earlier versions
+had. For all of them, nothing of WLED was read. They use WLED's palettes, which are listed
 [above](#what-was-taken). The auroras are named after the palettes that they show, Aurora and
 Aurora 2. WLED has an effect called Aurora as well, but the native ones are not modelled on it:
 [ADR 0019](adr/0019-aurora-as-fades.md) describes their sky, which is FauxLed's own.

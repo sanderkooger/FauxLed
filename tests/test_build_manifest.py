@@ -103,6 +103,19 @@ def test_unclean_gradient_data_gives_null_stops_and_a_note(data: str) -> None:
     assert odd["note"]
 
 
+def test_fauxleds_own_palettes_follow_after_those_of_the_reference() -> None:
+    (christmas,) = build_manifest.own_palettes(4)
+
+    assert (christmas["index"], christmas["name"], christmas["kind"]) == (
+        4,
+        "Christmas",
+        "gradient",
+    )
+    # They have the same form as the others, so whoever reads the file need not tell them apart.
+    assert christmas.keys() == parse_palettes()[2].keys()
+    assert "FauxLed's own" in str(christmas["note"])
+
+
 def test_missing_palette_table_fails_loudly() -> None:
     with pytest.raises(build_manifest.ManifestError, match="palette names"):
         build_manifest.parse_palettes("", PALETTES, COLORS)
@@ -135,7 +148,8 @@ def test_cli_writes_a_deterministic_manifest(clone: Path, tmp_path: Path, argume
     assert first == second
     assert document["reference_commit"] == COMMIT
     assert document["reference_repository"] == "wled/WLED"
-    assert len(document["palettes"]) == 4
+    assert document["palettes"][:4] == parse_palettes("ODD_DATA")
+    assert [palette["name"] for palette in document["palettes"][4:]] == ["Christmas"]
     # WLED's effects are none of its business any more (ADR 0024).
     assert [path.name for path in outputs[0].iterdir()] == ["palettes.json"]
 

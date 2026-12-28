@@ -19,7 +19,7 @@ from fauxled.effect import EffectSpec, Settings
 from fauxled.manifest import load_palettes
 from harness import async_capture_events, mock_restore_cache_with_extra_data
 
-NAMES = ["Solid", "Aurora (native)", "Aurora 2 (native)", "Candle", "Runner"]
+NAMES = ["Solid", "Aurora (native)", "Aurora 2 (native)", "Candle", "Dark Runner", "Runner"]
 SECONDS = "number.shelf_seconds_per_spot"
 
 
@@ -358,7 +358,7 @@ async def test_the_controls_are_attributes(hass: HomeAssistant, clock: FakeTime)
     wanted |= {"softness": 100, "depth": 80, "width": 0}
     assert {name: attributes[name] for name in wanted} == wanted
     assert attributes["colors"] == [[255, 160, 0], [0, 0, 0], [0, 0, 0]]
-    assert len(attributes["palette_list"]) == 73
+    assert len(attributes["palette_list"]) == 74
 
 
 # --- lights that come and go ----------------------------------------------------------------------
@@ -507,7 +507,7 @@ async def test_the_user_can_switch_before_home_assistant_has_started(
         {"on": True, "brightness": 0, "strip": {}},
         {"on": True, "brightness": 1, "strip": None},
         {"on": True, "brightness": 1, "strip": {"effect": "Sunbeam"}},
-        {"on": True, "brightness": 1, "strip": {"palette": 73}},
+        {"on": True, "brightness": 1, "strip": {"palette": 74}},
     ],
 )
 async def test_damaged_memory_is_reported_and_ignored(

@@ -1,4 +1,7 @@
-"""The shipped palettes, checked against facts read by hand from the pinned WLED reference."""
+"""The shipped palettes, checked against facts read by hand from the pinned WLED reference.
+
+Behind them are the ones that are FauxLed's own.
+"""
 
 import hashlib
 import json
@@ -10,7 +13,10 @@ import pytest
 REFERENCE_COMMIT = "8122976c6c2acfe03bd150af198edee12ea3be12"
 
 # SHA-256 of the canonical serialisation. Update only together with a deliberate regeneration.
-GOLDEN_SHA256 = "76efafd0aae455b5665090c689e325043e8dfc4071a8162fb0377a43c47161a0"
+GOLDEN_SHA256 = "3d77266d01cc2124171767271348542ce7c332c17d1d0195faced9b794ef5335"
+# The same without FauxLed's own palettes: what the reference gives. That was the whole file until
+# version 0.7.0, so WLED's palettes are still what they were.
+REFERENCE_SHA256 = "76efafd0aae455b5665090c689e325043e8dfc4071a8162fb0377a43c47161a0"
 
 META_PALETTES = [
     "Default",
@@ -33,6 +39,9 @@ GRADIENT_PALETTES = [
     "Red Flash", "Blink Red", "Red Shift", "Red Tide", "Candy2", "Traffic Light", "Fireworks",
 ]
 # fmt: on
+WLEDS_PALETTES = META_PALETTES + GRADIENT_PALETTES
+# Strips have saved the number of a palette, so each of these keeps its place.
+OWN_PALETTES = ["Christmas"]
 
 
 def shipped() -> dict[str, Any]:
@@ -48,12 +57,23 @@ def palettes() -> list[dict[str, Any]]:
     return entries
 
 
+def canonical(document: dict[str, Any]) -> bytes:
+    text = json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    return text.encode()
+
+
 def test_file_is_canonical_and_matches_its_golden_hash() -> None:
     raw = files("fauxled").joinpath("data", "palettes.json").read_bytes()
-    canonical = json.dumps(json.loads(raw), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
-    assert raw == canonical.encode()
+    assert raw == canonical(json.loads(raw))
     assert hashlib.sha256(raw).hexdigest() == GOLDEN_SHA256
+
+
+def test_wleds_palettes_are_what_the_reference_gives() -> None:
+    document = shipped()
+    document["palettes"] = document["palettes"][: len(WLEDS_PALETTES)]
+
+    assert hashlib.sha256(canonical(document)).hexdigest() == REFERENCE_SHA256
 
 
 def test_reference_is_recorded() -> None:
@@ -66,11 +86,33 @@ def test_the_palettes_are_the_only_data_that_is_shipped() -> None:
 
 
 def test_palettes_match_the_reference_order(palettes: list[dict[str, Any]]) -> None:
-    assert len(palettes) == 73
-    assert [palette["index"] for palette in palettes] == list(range(73))
-    assert [palette["name"] for palette in palettes] == META_PALETTES + GRADIENT_PALETTES
+    assert len(palettes) == 74
+    assert len(WLEDS_PALETTES) == 73
+    assert [palette["index"] for palette in palettes] == list(range(74))
+    assert [palette["name"] for palette in palettes] == WLEDS_PALETTES + OWN_PALETTES
     assert [p["name"] for p in palettes if p["kind"] == "meta"] == META_PALETTES
-    assert [p["name"] for p in palettes if p["kind"] == "gradient"] == GRADIENT_PALETTES
+    assert [p["name"] for p in palettes if p["kind"] == "gradient"] == (
+        GRADIENT_PALETTES + OWN_PALETTES
+    )
+
+
+def test_christmas_is_red_and_green_and_says_whose_it_is(palettes: list[dict[str, Any]]) -> None:
+    red, green = [255, 0, 0], [0, 128, 0]
+
+    assert palettes[73] == {
+        "index": 73,
+        "name": "Christmas",
+        "kind": "gradient",
+        "note": "FauxLed's own; the reference does not have it.",
+        "stops": [
+            {"position": 0, "rgb": red},
+            {"position": 51, "rgb": green},
+            {"position": 102, "rgb": red},
+            {"position": 153, "rgb": green},
+            {"position": 204, "rgb": red},
+            {"position": 255, "rgb": green},
+        ],
+    }
 
 
 def test_every_gradient_palette_has_stops(palettes: list[dict[str, Any]]) -> None:
@@ -91,7 +133,8 @@ def test_every_gradient_palette_has_stops(palettes: list[dict[str, Any]]) -> Non
 def test_null_stops_and_missing_positions_are_explained(palettes: list[dict[str, Any]]) -> None:
     for palette in palettes:
         incomplete = palette["stops"] is None or palette["stops"][0]["position"] is None
-        assert bool(palette["note"]) == incomplete, palette["name"]
+        own = palette["name"] in OWN_PALETTES
+        assert bool(palette["note"]) == (incomplete or own), palette["name"]
 
 
 @pytest.mark.parametrize(

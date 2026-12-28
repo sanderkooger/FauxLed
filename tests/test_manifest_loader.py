@@ -38,4 +38,4 @@ def test_records_reject_assignment() -> None:
 
 def test_records_are_immutable_all_the_way_down() -> None:
     # A list or dict anywhere inside a record would make it unhashable.
-    assert len(set(load_palettes())) == 73
+    assert len(set(load_palettes())) == 74

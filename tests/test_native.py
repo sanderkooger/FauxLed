@@ -24,6 +24,7 @@ from fauxled.color import (
 )
 from fauxled.native import (
     BACK_AND_FORTH,
+    DARK,
     DIRECTIONS,
     SUFFIX,
     Course,
@@ -47,12 +48,13 @@ NAMES = {
     "FAUXLED_AURORA": "Aurora (native)",
     "FAUXLED_AURORA_2": "Aurora 2 (native)",
     "FAUXLED_CANDLE": "Candle",
+    "FAUXLED_DARK_RUNNER": "Dark Runner",
     "FAUXLED_RUNNER": "Runner",
 }
 PACE = {"seconds_per_spot": "How long a color stays", "intensity": "How sharply it changes"}
 
 
-def test_there_are_four_native_effects() -> None:
+def test_there_are_five_native_effects() -> None:
     assert {code: spec.name for code, spec in NATIVES.items()} == NAMES
     assert all(code == spec.code for code, spec in NATIVES.items())
 
@@ -123,34 +125,45 @@ def test_the_other_controls_have_limits_too(name: str, most: int) -> None:
 
 
 @pytest.mark.parametrize(
-    ("asked", "speed", "least", "tick"),
+    ("asked", "speed", "tick"),
     [
-        (1.0, 1.0, 0.0, 1.0),
-        (0.5, 1.0, 0.5, 0.5),
-        (2.5, 1.0, 0.5, 2.5),
-        (1.0, 2.0, 0.0, 0.5),  # the master speed of the strip counts too
-        (1.0, 0.1, 0.0, 10.0),
-        (1.0, 1.0, 1.45, 1.45),  # and nothing is faster than the lamps and their network,
-        (0.1, 1.0, 0.0, 0.5),  # or so fast that it could flash more than three times a second
-        (0.1, 5.0, 0.1, 0.5),
+        (1.0, 1.0, 1.0),
+        (0.5, 1.0, 0.5),
+        (0.6, 1.0, 0.6),
+        (2.5, 1.0, 2.5),
+        (60.0, 1.0, 60.0),
+        (1.0, 2.0, 0.5),  # the master speed of the strip counts too
+        (1.0, 0.1, 10.0),
+        # It is a whole number of tenths, because most lamps cannot fade for anything else. They
+        # would stand still for the rest of the tick.
+        (1.0, 1.5, 0.7),
+        (1.0, 1.7, 0.6),
+        (4.0, 3.0, 1.3),
+        # Only this counts for more than what somebody wants: no light may flash too often.
+        (0.4, 1.0, 0.5),
+        (0.1, 1.0, 0.5),
+        (0.1, 5.0, 0.5),
     ],
 )
-def test_a_tick_lasts_as_long_as_somebody_wants_and_the_lamps_need(
-    asked: float, speed: float, least: float, tick: float
-) -> None:
-    on = course(RUNNER, 5, asked, speed=speed, least=least)
+def test_a_tick_lasts_as_long_as_somebody_wants(asked: float, speed: float, tick: float) -> None:
+    on = course(RUNNER, 5, asked, speed=speed)
 
     assert on.tick == on.transition == tick
     assert on.load == 5 / tick
     # The intensity is a part of the tick that there really is.
-    assert course(RUNNER, 5, asked, speed=speed, least=least, intensity=255).transition == (
-        pytest.approx(min(tick, 0.3))
-    )
+    sharp = course(RUNNER, 5, asked, speed=speed, intensity=255)
+    assert (sharp.tick, sharp.transition) == (tick, pytest.approx(0.3))
+
+
+@pytest.mark.parametrize("tenths", range(5, 601))
+def test_every_pace_from_half_a_second_on_is_kept_exactly(tenths: int) -> None:
+    # The slider has steps of a tenth, and each of them is what a tick lasts.
+    assert course(RUNNER, 50, tenths / 10).tick == tenths / 10
 
 
 @EFFECTS
 def test_an_effect_only_knows_ticks_and_not_how_long_they_are(spec: NativeSpec) -> None:
-    slow = course(spec, 5, 4.0, seed=3, least=5)
+    slow = course(spec, 5, 4.0, seed=3)
     fast = course(spec, 5, 0.5, seed=3, speed=2)
 
     # So another pace moves nothing, and there is no lamp or network that an effect has to know of.
@@ -171,17 +184,31 @@ def test_an_effect_is_a_pure_function(spec: NativeSpec) -> None:
 
 
 @EFFECTS
-def test_no_lamp_is_ever_told_to_go_dark(spec: NativeSpec) -> None:
+def test_only_an_effect_that_wants_it_has_lamps_that_are_off(spec: NativeSpec) -> None:
     dark = {"color1": RGB(3, 0, 0), "color2": BLACK, "color3": BLACK}
+    seen = []
     for palette in PALETTES.values():
         on = course(spec, 5, palette=palette, depth=100, softness=50, intensity=255, **dark)
-        for look in looks(on, 1, 240):
+        seen += looks(on, 1, 240)
+    # Not even one whose colours are all black, which nobody would choose, makes a lamp dark.
+    nothing = course(spec, 5, palette=Meta.COLOR_1, color1=BLACK)
+    seen += looks(nothing, 0, 50)
+
+    assert (DARK in seen) == (spec.name == "Dark Runner")
+    for look in seen:
+        if look != DARK:
             assert max(look.color) == 255  # how bright it is does not belong into the colour
             assert look.light is None or 0 <= look.light <= 1
             assert max(look.shown) > 0
-    # Not even one whose colours are all black, which nobody would choose.
-    nothing = course(spec, 5, palette=Meta.COLOR_1, color1=BLACK)
-    assert all(max(look.shown) > 0 for look in looks(nothing, 0, 50))
+
+
+def test_a_look_is_dark_if_it_has_no_colour() -> None:
+    assert DARK.dark
+    assert DARK.shown == BLACK
+    # However little light a lamp has, it is on. So one that has a colour is not dark.
+    assert not Look(RED, 0.0).dark
+    assert not Look(RED).dark
+    assert Look(RED).shown == RED
 
 
 # --- where the lamps are --------------------------------------------------------------------------
@@ -301,7 +328,7 @@ def test_a_rainbow_hardly_depends_on_the_way_that_a_bulb_takes(
 
 def test_a_course_says_nothing_about_the_lamps() -> None:
     # What an effect is given is all that it can go by. So this list is what keeps brands out of it.
-    given = {"spec", "settings", "motion", "length", "speed", "least", "seed"}
+    given = {"spec", "settings", "motion", "length", "speed", "seed"}
 
     assert Course.__dataclass_fields__.keys() - given == {"tick", "transition"}
     assert course(RUNNER, palette=Meta.COLOR_1, color1=WHITE).look(0, 0) == (WHITE, None)

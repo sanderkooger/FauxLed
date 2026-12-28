@@ -1041,7 +1041,7 @@ test("the list of effects is there when one asks for it", () => {
   assert.equal(button.getAttribute("aria-controls"), effects.getAttribute("id"));
   assert.deepEqual(
     options(effects).map((one) => read(one).split("\n")[0]),
-    ["Solid", "Aurora (native)", "Aurora 2 (native)", "Candle", "Runner"],
+    ["Solid", "Aurora (native)", "Aurora 2 (native)", "Candle", "Dark Runner", "Runner"],
   );
   assert.deepEqual(chosen(effects), ["Aurora (native)"]);
   assert.equal(document.focused, option(effects, "Aurora (native)")); // so it is in view
@@ -1473,7 +1473,10 @@ test("every palette shows its colours", () => {
 
   assert.deepEqual(
     options(palettes).map((one) => read(one).split("\n")[0]),
-    ["Default", "* Random Cycle", "* Color 1", "* Colors 1&2", "* Color Gradient", "* Colors Only", "Party", "Sunset"],
+    [
+      "Default", "* Random Cycle", "* Color 1", "* Colors 1&2", "* Color Gradient", "* Colors Only", "Party", "Sunset",
+      "Christmas", // which is FauxLed's own, and there like any other
+    ],
   );
   const [sunset] = strips(option(palettes, "Sunset"));
   assert.match(sunset.style.background, /rgb\(181, 0, 0\) 0%, rgb\(218, 85, 0\) 8\.6%/);

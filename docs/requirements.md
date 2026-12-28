@@ -10,9 +10,9 @@ Home Assistant integration and effects. Phase 4 (hardening and release) is under
 
 **Amended 28-12-2026: WLED's effects are removed**
 ([ADR 0024](adr/0024-the-legacy-family-is-removed.md)). FauxLed has Solid, two auroras and Runner,
-and WLED's palettes. So P1, P2, P4, P6 and P7 do not hold any more, nor do other parts of this
-document as far as they are about WLED's effects. They stay as they were written, with a note at
-each of them.
+and WLED's palettes. Candle, Dark Runner and a palette of FauxLed's own have joined them since. So
+P1, P2, P4, P6 and P7 do not hold any more, nor do other parts of this document as far as they are
+about WLED's effects. They stay as they were written, with a note at each of them.
 
 **Reference read (behaviour only, clean room):** `wled/WLED` commit `8122976c6c2acfe03bd150af198edee12ea3be12`
 (24-12-2026). Measured on that tree by the Phase 0 manifest (counts cross-checked by compiling
@@ -42,7 +42,8 @@ custom1–3 controls. (An earlier provisional count of 220 included a commented-
   *(Since 28-12-2026, the seconds per spot of N3 are the only other one.)*
 - **P3** All WLED palettes (73) with their WLED names and colour stops; the meta-palettes
   (`Default`, `* Random Cycle`, `* Color 1`, `* Colors 1&2`, `* Color Gradient`, `* Colors Only`)
-  are computed from the live colour selectors.
+  are computed from the live colour selectors. *(Since 28-12-2026, FauxLed's own come after them:
+  Christmas, in green and red. WLED's stay as they are and keep their numbers.)*
 - **P4** An effect renders at the strip's own resolution — one virtual pixel per fixture (R2).
 - **P5** Only effect names, descriptions, palette names and palette colour data may match
   WLED; no WLED source is copied (§7). *(This holds as before.)*
@@ -100,9 +101,11 @@ custom1–3 controls. (An earlier provisional count of 220 included a commented-
   stays the master level and is never overwritten by an animation frame. *(Amended 28-12-2026: a
   native effect that is made of light puts a brightness into its commands, as a part of the master
   level, N2. All others leave it out.)*
-- **S6** Latency adaptation: measured command latency sets the minimum tick; a fixture never gets
-  a second command while one is in flight — frames are dropped, never queued. *(Amended 26-12-2026
-  for native effects: there, an answer is also a reason to decide anew what the light needs, N5.)*
+- **S6** Latency adaptation: measured command latency sets the minimum tick; a fixture never gets a
+  second command while one is in flight — frames are dropped, never queued. *(Amended 26-12-2026 for
+  native effects: there, an answer is also a reason to decide anew what the light needs, N5. Since
+  28-12-2026, no answer makes a tick of theirs longer, and a light can have several commands in
+  flight, N4.)*
 - **S7** Unchanged targets are skipped (with tolerance) to reduce traffic.
 - **S8** A lost fixture does not stall the strip; it rejoins when it returns.
 - **S9** Active effect, palette, speed and intensity survive an HA restart and resume. *(Since
@@ -116,10 +119,10 @@ S6, H2 and §10. WLED's effects, and everything else in this document, stay as t
   come right after Solid in the effect list. Phase A has three: Spread, Runner and Handover
   ([ADR 0013](adr/0013-fades-next-to-frames.md)). Phase B adds Trail, Curtain, Swell, Tide, Weather,
   Embers, Horizon, Duet, "Aurora (native)" and "Aurora 2 (native)"
-  ([ADR 0018](adr/0018-the-native-catalogue.md), [ADR 0019](adr/0019-aurora-as-fades.md)).
-  *(Amended 28-12-2026: Runner and the two auroras are left.
-  [removed-effects.md](removed-effects.md) describes the others. Candle has joined them, and has the
-  name of a WLED effect, which is free now.)*
+  ([ADR 0018](adr/0018-the-native-catalogue.md), [ADR 0019](adr/0019-aurora-as-fades.md)). *(Amended
+  28-12-2026: Runner and the two auroras are left. [removed-effects.md](removed-effects.md)
+  describes the others. Candle has joined them, and has the name of a WLED effect, which is free
+  now. So has Dark Runner, N11.)*
 - **N2** A native effect is a path of colours, made of straight edges that are joined at knots. A
   light gets one command for each knot that reaches it — fade to the next one, arriving together
   with it — and keeps a colour without any ([ADR 0014](adr/0014-knots-and-seconds-per-spot.md)).
@@ -134,15 +137,17 @@ S6, H2 and §10. WLED's effects, and everything else in this document, stay as t
   the tick, and 255 one of 0.3 seconds. The higher it is, the shorter.)*
 - **N4** No fade is shorter than one and a half times what the lights take to answer, and a strip
   sends no more commands a second than its load budget. A pace that needs more shows fewer colours
-  or is slower, and FauxLed says so. *(Replaced 28-12-2026: a tick is longer than the answers of the
-  lights take, and long enough for the network to carry one command for each light. A pace that is
-  too fast for that is slower, and FauxLed says so.)*
+  or is slower, and FauxLed says so. *(Replaced 28-12-2026: a tick is as long as somebody has set,
+  in whole tenths of a second, and at least half a second. Nothing that the lights or their network
+  need makes it longer. A light that has answered none of its last three commands misses its ticks
+  until it does, and FauxLed says so ([ADR 0027](adr/0027-the-pace-you-set.md)).)*
 - **N5** A light that answered late skips what it has missed: it is aimed at the first knot at least
   one busy time ahead. Nothing is stretched, no other light waits, one command is in flight for each
-  light and nothing is queued ([ADR 0015](adr/0015-when-a-light-gets-its-next-fade.md)).
-  *(Amended 28-12-2026: it gets what is left of the tick, or takes part again in the next one.)*
+  light and nothing is queued ([ADR 0015](adr/0015-when-a-light-gets-its-next-fade.md)). *(Amended
+  28-12-2026: it gets what is left of the tick, or takes part again in the next one. Several
+  commands can be in flight for each light, and still nothing is queued.)*
 - **N6** Native effects always wait for the answer of a light, whatever the delivery mode of the
-  strip is.
+  strip is. *(Withdrawn 28-12-2026: they never wait, whatever that mode is.)*
 - **N7** They are pure functions of a light and a phase. Previews, restarts and stalls use the same
   function. Golden event traces take the place of golden frames, and simulated bulbs that of real
   ones, until somebody has filmed these ([ADR 0016](adr/0016-which-way-a-colour-takes.md)).
@@ -152,7 +157,7 @@ S6, H2 and §10. WLED's effects, and everything else in this document, stay as t
   than N4 allows. No knot is black ([ADR 0017](adr/0017-the-palette-compiler.md)). *(Replaced
   28-12-2026: a wave takes a ring of colours from its palette, which are equally far apart round the
   colour circle. In a rainbow, these are red, yellow, green, cyan, blue and magenta. No light is
-  told to go dark.)*
+  told to go dark, unless an effect wants just that, N11.)*
 - **N9** An effect declares what it needs. One that does not suit the lights of a strip is refused
   with the reason: whites for lights without an adjustable white, or a number of lights that it is
   not made for. It is never shown as something else. *(Withdrawn 28-12-2026: every effect that is
@@ -161,6 +166,11 @@ S6, H2 and §10. WLED's effects, and everything else in this document, stay as t
   drivers. What a light can do is a record of its backend. Another brand or system is another
   backend, and never a change of an effect. Where a light can do less, the engine does the best it
   can, and the effect means the same ([ADR 0026](adr/0026-the-engine-and-its-backends.md)).
+- **N11** *(Added 28-12-2026.)* An effect can want a light to be dark. Then it is off, and not only
+  faint. If it can fade, it goes down to its faintest light first. The strip stays on. Dark Runner
+  is the first of these: one spot of light runs from light to light in the six colours of N8, one
+  after another, and all other lights are dark
+  ([ADR 0027](adr/0027-the-pace-you-set.md#dark-runner)).
 
 ## 5. Concurrency & performance (K)
 - **K1** All fixtures of a strip are updated within one tick budget (target ≤ 50 ms for 8 fixtures).

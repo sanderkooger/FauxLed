@@ -210,5 +210,5 @@ def test_no_brand_is_known_on_this_side_of_the_boundary() -> None:
     paths = [path for pattern in SIDE for path in SOURCE.glob(pattern)]
     found = {path.name: BRANDS.findall(path.read_text(encoding="utf-8")) for path in paths}
 
-    assert len(found) == 10
+    assert len(found) == 11
     assert {name: brands for name, brands in found.items() if brands} == {}

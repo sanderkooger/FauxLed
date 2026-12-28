@@ -2,39 +2,36 @@
 
 Time is a grid of ticks. When a tick begins, every lamp that the effect has come to is told how it
 has to look at the end of it, and how long to take. It is told only once, and only what has changed.
-A lamp that is still busy then is told when it is free again, as long as there is enough left of the
-tick. Otherwise it waits for the next one. No other lamp waits for it, and nothing is made up for.
+Nobody waits until a lamp has answered, so a tick lasts as long as somebody wants, however slow the
+lamps are. Only one that answers nothing any more is left alone. When it is back, it is told what
+the tick wants that is on, as long as there is enough left of that. Otherwise it waits for the next
+one. No other lamp waits for it, and nothing is made up for.
 
 What a lamp can do decides how it gets there. One that can fade gets a single command, unless the
 fade is longer than it can be. One that cannot goes in steps, as many as it can follow. For the
-effect, there is no difference. docs/adr/0025 has the reasons, and docs/adr/0026 those of the
-boundary.
+effect, there is no difference.
+
+A lamp that has to go dark fades to its faintest light first, because not every lamp can fade until
+it is off. With the next tick, it is switched off. docs/adr/0025 has the reasons for all of this,
+docs/adr/0026 those of the boundary, and docs/adr/0027 those of the pace and of the dark.
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from math import ceil, floor, inf
 from typing import NamedTuple
 
 from fauxled.color import BLACK, RGB, mix, turned
-from fauxled.driver import Command, Lamp
-from fauxled.native import SHARPEST, Course, Look
+from fauxled.driver import Abilities, Command, Lamp
+from fauxled.native import DARK, SHARPEST, Course, Look
 
 # All times are in seconds.
 SOFT = 0.75  # how long a lamp takes to come to the path, if nobody has asked for something else
 _ON_TIME = 0.1  # a command that is no later than this is still on time
 _NOW = 0.001  # what is due so soon is due now
-# A change by the user waits for the next tick, unless that is further away than this.
+# A change by the user waits for the next tick, unless that is further away than this. So does
+# switching off a lamp that has faded out.
 _PATIENCE = 1.5
-# A tick is this much longer than the slowest answers, so that the lamps are free when it is over.
-_MARGIN = 1.1
-_ENOUGH = 10  # answers, before anybody can say how quick the lamps are
-# The lamps make a tick longer in steps of this, like those of the pace that people choose. Most of
-# them count the seconds of a fade in tenths too. If a tick was no whole number of these, they could
-# not fade up to its end, and would stand still for a moment each time.
-_GRAIN = 0.1
-# And it only gets shorter again if they are this much quicker. Otherwise it would go to and fro.
-_SLACK = 1.25
 # A lamp that cannot fade gets its next step after so many times what it takes to answer, but never
 # more often than this. Until it has answered, nobody knows how quick it is, and this is the guess.
 _STEP_MARGIN, _SHORTEST_STEP = 1.5, 0.1
@@ -50,29 +47,20 @@ class Cue(NamedTuple):
 
 
 def between(start: Look, end: Look, part: float) -> Look:
-    """Return what a lamp shows part of the way (0-1) from one look to another."""
-    light = end.light
-    if start.light is not None or end.light is not None:
-        one, other = (1.0 if look.light is None else look.light for look in (start, end))
-        light = one + (other - one) * part
-    return Look(turned(start.color, end.color, part), light)
+    """Return what a lamp shows part of the way (0-1) from one look to another.
 
-
-def needed(lamps: Sequence[Lamp | None]) -> float:
-    """Return how many seconds a tick has to last, so that these lamps and their network keep up.
-
-    One answer in ten may take longer than what counts here: a stall is made up for by skipping, and
-    must not slow down everything else.
+    A lamp that is off has no colour. So one that lights up has its new colour all the way, and one
+    that goes out keeps its old one.
     """
-    there = [lamp for lamp in lamps if lamp is not None]
-    times = sorted(time for lamp in there if lamp.abilities.reports for time in lamp.answers)
-    slow = times[ceil(0.9 * len(times)) - 1] * _MARGIN if len(times) >= _ENOUGH else 0.0
-    return round(ceil(max(slow, _airtime(there)) / _GRAIN - 1e-6) * _GRAIN, 3)
-
-
-def _airtime(lamps: Sequence[Lamp | None]) -> float:
-    """Return for how long the network is busy with one command to each lamp."""
-    return round(sum(lamp.abilities.airtime for lamp in lamps if lamp is not None), 3)
+    one, other = (
+        0.0 if look.dark else 1.0 if look.light is None else look.light for look in (start, end)
+    )
+    light = one + (other - one) * part
+    if start.dark or end.dark:
+        lit = end if start.dark else start
+        return DARK if lit.dark or light <= 0 else Look(lit.color, light)
+    told = start.light is not None or end.light is not None
+    return Look(turned(start.color, end.color, part), light if told else None)
 
 
 class _Step(NamedTuple):
@@ -144,8 +132,7 @@ class Planner:
 
     def fill(self) -> None:
         """Go on as if the effect had come to all lamps already."""
-        places = map(self.course.place, range(self.course.length))
-        self.phase = max(self.phase, 1.0 + max(places))
+        self.phase = max(self.phase, float(self.course.places))
 
     # --- changes ----------------------------------------------------------------------------------
 
@@ -177,15 +164,6 @@ class Planner:
                 told.due = -inf
                 told.stop = None if stop is None else self._clock + stop
 
-    def measure(self, lamps: Sequence[Lamp | None]) -> None:
-        """Make the ticks as long as the lamps need them.
-
-        That is at once if they have become slower, and only once it is clear if they are quicker.
-        """
-        least, course = needed(lamps), self.course
-        if least > course.least or least * _SLACK < course.least:
-            self.follow(replace(course, least=least))
-
     # --- commands ---------------------------------------------------------------------------------
 
     def plan(
@@ -195,17 +173,18 @@ class Planner:
 
         A lamp that cannot be reached is None. ``level`` returns the master level that the strip
         will have in so many seconds. Whoever asks has to tell the lamps, and to ask again when one
-        of them has answered.
+        of them is free again or has refused something.
         """
-        airtime = _airtime(lamps)
+        # How long the network is busy with one command to each lamp.
+        airtime = sum(lamp.abilities.airtime for lamp in lamps if lamp is not None)
         return tuple(self._next(number, lamp, level, airtime) for number, lamp in enumerate(lamps))
 
     @property
     def wake(self) -> float:
-        """In how many seconds a lamp needs something else, if none answers before.
+        """In how many seconds a lamp needs something else, if there is no news of one before.
 
-        That is never less than a moment. A lamp that is still busy when it is due would otherwise
-        be asked for again and again, at intervals too short for any clock.
+        That is never less than a moment. A lamp that is not free when it is due would otherwise be
+        asked for again and again, at intervals too short for any clock.
         """
         ahead = (told.due - self.phase for told in self._told if told.due > self.phase)
         return max(min(ahead, default=inf) * self.course.tick, _NOW)
@@ -230,22 +209,26 @@ class Planner:
             return None
 
         step = self._step(lamp, told, course.look(number, tick - 1), look, into, airtime)
-        after = tick + step.end / course.tick
         if step.seconds is None:
-            told.due = after
+            told.due = tick + step.end / course.tick
             return None
-        light = 1.0 if step.goal.light is None else step.goal.light
-        wanted = lamp.abilities.level(level(step.end - into) * light)
-        color = step.goal.color if step.goal.color != told.color else None
+        if step.goal.dark:
+            step = self._fade_out(step, lamp.abilities, told, into)
+        goal, wanted, color = step.goal, 0.0, None
+        if not goal.dark:
+            light = 1.0 if goal.light is None else goal.light
+            wanted = lamp.abilities.level(level(step.end - into) * light)
+            color = goal.color if goal.color != told.color else None
         brightness = wanted if wanted != told.level else None
         news = color is not None or brightness is not None
         missed = 0 if told.tick is None else max(tick - told.tick - 1, 0)
         sent = tick if news else told.sent
-        self._told[number] = _Told(step.goal.color, wanted, after, tick, sent)
+        # To a lamp that is off, every colour is another one. So it is told that with its light.
+        self._told[number] = _Told(goal.color, wanted, tick + step.end / course.tick, tick, sent)
         if not news:
             return None
-        fading = lamp.abilities.fading
-        transition = None if fading is None else 0.0 if told.cut else fading.fit(step.seconds)
+        fading, seconds = lamp.abilities.fading, step.seconds or 0.0
+        transition = None if fading is None else 0.0 if told.cut else fading.fit(seconds)
         command = Command(color, brightness, transition, anew=told.color is None)
         return Cue(command, _ON_TIME < overdue < inf or missed > 0, missed)
 
@@ -278,9 +261,30 @@ class Planner:
         left, least = over - into, min(length, SHARPEST if fading is None else fading.shortest)
         return _Step(goal, over, min(length, left) if left > least - _NOW else None)
 
+    def _fade_out(self, step: _Step, abilities: Abilities, told: _Told, into: float) -> _Step:
+        """Return how a lamp goes dark: in two steps, if it can fade and is known to be on.
+
+        In the first one it fades, but it is still on at the end. With the next tick it is switched
+        off, and it does not have to wait that long if the fade is over much earlier.
+        """
+        seconds, fading = step.seconds or 0.0, abilities.fading
+        if told.color is None or told.level is None or told.cut or fading is None:
+            return step
+        if told.level <= abilities.level(0):
+            return step._replace(seconds=0.0)  # there is nothing left that could fade
+        if not fading.fit(seconds):
+            return step
+        over = into + seconds
+        end = over if self.course.tick - over > _PATIENCE else step.end
+        return _Step(Look(told.color, 0.0), end, seconds)
+
 
 def _parts(lamp: Lamp, course: Course, airtime: float) -> int:
-    """Return in how many parts a lamp makes the fade of a tick."""
+    """Return in how many parts a lamp makes the fade of a tick.
+
+    That is one, unless the fade is longer than the lamp can do, or it cannot fade at all. Then it
+    goes in steps, as long as it and the network are quick enough for more than one.
+    """
     if (fading := lamp.abilities.fading) is not None:
         return max(ceil(course.transition / fading.longest - 1e-9), 1)
     busy = _USUAL_BUSY if lamp.busy is None else lamp.busy

@@ -8,7 +8,8 @@ ones needed, and what becomes of what a strip has saved. This supersedes
 [ADR 0018](0018-the-native-catalogue.md).
 
 *Amended later on 28 December 2026:* [ADR 0025](0025-the-tick-model.md) has rebuilt the three native
-effects and added Candle, so there are five effects. With that, `compiler.py` is gone as well, the
+effects and added Candle, so there are five effects, and six with Dark Runner of
+[ADR 0027](0027-the-pace-you-set.md#dark-runner). With that, `compiler.py` is gone as well, the
 golden traces are new, and there is an intensity again. It is another one: what a strip has saved as
 the intensity of one of WLED's effects is passed over, as this record says.
 

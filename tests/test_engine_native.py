@@ -284,14 +284,17 @@ def test_all_lights_can_be_told_another_brightness() -> None:
     assert not solid.native
 
 
-def test_a_strip_does_not_forget_how_slow_its_lights_are() -> None:
+def test_no_change_and_no_slow_light_has_a_say_in_the_pace() -> None:
     on = strip(AURORA)
-    show = over(on, busy=1.9)
+    on.motion = Motion(0.5)
+    show = over(on, busy=1.4)
 
     show.run(20)
     on.settings = replace(on.settings, palette=Meta.COLORS_ONLY)
+    show.run(20)
 
-    assert show.planner.course.tick == show.planner.course.least == 2.1
+    assert show.planner.course.tick == 0.5
+    assert not any(cue.late for _, _, cue in show.cues)
 
 
 # --- playlists ------------------------------------------------------------------------------------
@@ -349,7 +352,7 @@ def test_a_restored_strip_goes_on_where_it_was(effect: str) -> None:
     on.master_speed = 2
     over(on, busy=1.9).run(47.3)
     state = json.loads(json.dumps(on.snapshot()))
-    assert state["native"]["least"] == 2.1
+    assert state["native"] == {"phase": pytest.approx(47.3 / 0.8, abs=0.01)}
 
     restored = strip(SOLID, crossfade_ms=0)
     restored.restore(state)
@@ -376,7 +379,18 @@ def test_a_state_from_before_there_were_native_effects_is_fine() -> None:
     assert (on.effect, on.native) == (RUNNER, True)
 
 
-def test_the_state_of_the_last_release_is_fine() -> None:
+@pytest.mark.parametrize("least", [0.7, 2.1, 5000, "long", None])
+def test_a_strip_from_before_does_not_keep_the_pace_of_its_slow_lights(least: object) -> None:
+    # In 0.7.0, the answers of the lights made the ticks longer, and a strip saved by how much.
+    on = strip(SOLID)
+
+    on.restore({"effect": RUNNER, "seconds_per_spot": 0.5, "native": {"phase": 7, "least": least}})
+
+    assert on.snapshot()["native"] == {"phase": 7}
+    assert over(on).planner.course.tick == 0.5
+
+
+def test_the_state_of_an_older_release_is_fine() -> None:
     # The intensity was one of WLED's there, and 128 as long as nobody touched it. It would make a
     # snap of half of the glide. And how short a fade could be is not what a tick is about.
     entry = {"effect": RUNNER, "ms": 5000, "speed": 128, "intensity": 128, "direction": "backward"}
@@ -393,7 +407,7 @@ def test_the_state_of_the_last_release_is_fine() -> None:
     on.restore(state)
 
     assert on.motion == Motion(4)
-    assert on.snapshot()["native"] == {"phase": 12.5, "least": 0}
+    assert on.snapshot()["native"] == {"phase": 12.5}
     assert on.playlist is not None
     assert on.playlist.entry(0).motion == Motion(direction="backward")
     # What a strip saves from now on has its own intensity.
@@ -412,11 +426,10 @@ def test_the_state_of_the_last_release_is_fine() -> None:
         {"softness": 101},
         {"width": "wide"},
         {"native": 5},
-        {"native": {"phase": -1, "least": 1}},
-        {"native": {"phase": 1, "least": -1}},
-        {"native": {"phase": float("nan"), "least": 1}},
+        {"native": {"phase": -1}},
+        {"native": {"phase": float("nan")}},
         {"native": {"least": 1}},
-        {"native": {"phase": "1", "least": 1}},
+        {"native": {"phase": "1"}},
     ],
 )
 def test_a_damaged_state_is_refused_and_changes_nothing(damage: dict[str, Any]) -> None:

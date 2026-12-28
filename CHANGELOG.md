@@ -10,6 +10,8 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+## 0.7.0 — 28 December 2026
+
 ### Breaking change
 
 - **WLED's effects are gone, and so are ten of FauxLed's own.** The list has five effects now:

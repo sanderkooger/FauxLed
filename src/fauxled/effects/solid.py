@@ -4,10 +4,12 @@ Source: WLED's effect list, https://kno.wled.ge/features/effects/
 """
 
 from fauxled.color import RGB
-from fauxled.effect import Context, effect
+from fauxled.effect import SOLID, EffectSpec, Settings
 
 
-@effect("FX_MODE_STATIC")
-def solid(ctx: Context) -> RGB:
-    """Return the first colour."""
-    return ctx.color1
+def solid(settings: Settings, length: int) -> tuple[RGB, ...]:
+    """Return the first colour for every light."""
+    return (settings.colors[0],) * length
+
+
+SPEC = EffectSpec(code=SOLID, name="Solid", controls={"color1": "Fx"}, draw=solid)

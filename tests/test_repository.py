@@ -16,7 +16,6 @@ from check_commits import LIMIT, RULES, TYPES, Commit, broken
 from prepare_release import next_version
 
 import fauxled
-from fauxled.effects import EFFECTS
 
 ROOT = Path(__file__).parents[1]
 WORKFLOWS = sorted(path.stem for path in (ROOT / ".github/workflows").iterdir())
@@ -24,37 +23,35 @@ PACKAGE = ROOT / "src" / "fauxled"
 INTEGRATION = ROOT / "custom_components" / "fauxled"
 GATES = ("ruff check", "ruff format --check", "mypy src custom_components", "pytest -q")
 CARD_GATE = "node --test tests/js/*.test.mjs"
-EFFECT_COUNT = f"{len(EFFECTS)} of WLED's 165"
 ARCHITECTURE = "docs/architecture.md"
 DOCUMENTS = {
     "README.md": (
         "Phase 4",
-        EFFECT_COUNT,
         "source-available",
         "MITNC-1.1",
         "fauxled preview",
         "Custom repositories",
         "fauxled.zip",
-        "The list has two families",
-        "**L-Rainbow**",
+        "**Solid**",
+        "**Aurora (native)**",
+        "**Aurora 2 (native)**",
+        "**Candle**",
         "**Runner**",
+        "docs/removed-effects.md",
+        "docs/wled-1d-effects.md",
     ),
     "AGENTS.md": (
         "uv sync",
         *GATES,
         "build_manifest.py",
-        "tests/test_golden.py",
         "tests/test_golden_traces.py",
-        "tools/bench_frame.py",
         "tools/bench_lights.py",
         "tools/bench_load.py",
         "tools/build_bundle.py",
-        "tools/build_parity.py",
         "tests/ha",
         "The names of effects",
-        "Adding an effect",
-        "An effect with particles",
         "Adding a native effect",
+        "Adding a backend",
         "Adding a service or an entity",
         "Definition of done",
         "source-available",
@@ -94,7 +91,7 @@ DOCUMENTS = {
         "0.0.1",
         "25 December 2026",
         "first release",
-        EFFECT_COUNT,
+        "135 of WLED's 165",
         "Semantic Versioning",
         "flash",
         "### Breaking change",
@@ -110,32 +107,30 @@ DOCUMENTS = {
         "read in Phase 3",
         "read in Phase 4",
         "FauxLed's own effects",
+        "What remains of WLED are its palettes",
         "Undetermined",
     ),
-    "docs/parity.md": (
-        "parity.json",
-        "tools/build_parity.py",
-        "Flow Stripe",
-        "second batch",
-        "third batch",
-        "fourth batch",
-        "fifth batch",
-        "**Image**",
-        "last 20",
-        "last 14",
-        "The particle systems",
-        "`native`",
-        "`shown`",
+    "docs/removed-effects.md": (
+        "## Curtain",
+        "## Duet",
+        "## Embers",
+        "## Handover",
+        "## Horizon",
+        "## Spread",
+        "## Swell",
+        "## Tide",
+        "## Trail",
+        "## Weather",
+        "| Control | What it was for |",
+        "wled-1d-effects.md",
     ),
-    ARCHITECTURE: (EFFECT_COUNT, "custom_components/fauxled", "monotonic", "R2"),
+    ARCHITECTURE: ("custom_components/fauxled", "monotonic", "R2"),
     "docs/guide.md": (
-        EFFECT_COUNT,
         "Lights that work",
-        "The two families of effects",
-        'stands for "legacy"',
-        "it cannot show them exactly",
-        "The old names still work, and always will",
-        "silently never true again",
+        "Effects of earlier versions",
+        "goes on with Solid",
+        "removed-effects.md",
+        "wled-1d-effects.md",
         "Calibrat",
         "Playlists",
         "Frame rate",
@@ -143,9 +138,8 @@ DOCUMENTS = {
         "nobody notices if a light falls behind",
         "Native effects",
         "Seconds per spot",
+        "### Intensity",
         "Softness",
-        "`unsuitable_effects`",
-        "`unsuitable_reasons`",
         "## The FauxLed card",
         "`gradients`",
         "Fades on time",
@@ -242,7 +236,34 @@ DOCUMENTS = {
         "S5",
         "Left open",
     ),
-    "tools/PARSE_NOTES.md": ("219", "Flow Stripe", "Undetermined"),
+    "docs/adr/0024-the-legacy-family-is-removed.md": (
+        "This supersedes",
+        "What a strip had saved",
+        "`FX_MODE_`",
+        "`find_saved()`",
+        "keeps the frames",
+        "Left open",
+    ),
+    "docs/adr/0025-the-tick-model.md": (
+        "takes the place of the knots",
+        "one command at most",
+        "The transition is the intensity",
+        "intensity ÷ 255",
+        "red, yellow, green, cyan, blue and magenta",
+        "215 commands",
+        "S5",
+        "Left open",
+    ),
+    "docs/adr/0026-the-engine-and-its-backends.md": (
+        "Effects only ask the engine",
+        "`Driver`",
+        "`Abilities`",
+        "KAJPLATS",
+        "Adding a backend",
+        "K7",
+        "Left open",
+    ),
+    "tools/PARSE_NOTES.md": ("73", "565", "Undetermined"),
 }
 
 
@@ -289,7 +310,7 @@ def test_the_core_needs_only_the_standard_library() -> None:
 
 
 def test_an_effect_has_no_way_to_do_more_than_compute() -> None:
-    allowed = re.compile(r"math|collections\.abc|fauxled\.(color|effect|effects\.\w+|particles)")
+    allowed = re.compile(r"math|collections\.abc|fauxled\.(color|effect)")
 
     for path in (PACKAGE / "effects").glob("[!_]*.py"):
         assert all(allowed.fullmatch(name) for name in imports(path)), path
@@ -297,9 +318,8 @@ def test_an_effect_has_no_way_to_do_more_than_compute() -> None:
 
 
 def test_a_native_effect_can_only_compute_either() -> None:
-    allowed = re.compile(
-        r"bisect|math|typing|collections\.abc|fauxled\.(color|compiler|native|natives\.\w+)"
-    )
+    # Above all, it cannot know a lamp or how one is told something (ADR 0026).
+    allowed = re.compile(r"math|typing|collections\.abc|fauxled\.(color|native|natives\.\w+)")
 
     for path in (PACKAGE / "natives").glob("[!_]*.py"):
         assert all(allowed.fullmatch(name) for name in imports(path)), path
@@ -548,24 +568,10 @@ def test_the_guide_describes_every_service() -> None:
         assert f"`fauxled.{service}`" in guide, service
 
 
-@pytest.mark.parametrize(
-    "service",
-    [
-        "set_effect",
-        "next_effect",
-        "previous_effect",
-        "set_speed",
-        "set_palette",
-        "set_colors",
-        "start_playlist",
-        "self_test",
-    ],
-)
-def test_a_service_that_can_make_a_strip_flash_says_so(service: str) -> None:
-    strings = ROOT / "custom_components/fauxled/strings.json"
-    services = json.loads(strings.read_text(encoding="utf-8"))["services"]
+def test_the_service_that_can_make_a_strip_flash_says_so() -> None:
+    services = load_json("custom_components/fauxled/strings.json")["services"]
 
-    assert "flash" in services[service]["description"]
+    assert "flash" in services["set_speed"]["description"]
 
 
 def test_one_run_can_have_all_tests() -> None:

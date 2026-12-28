@@ -2,6 +2,10 @@
 
 Date: 25 December 2026 · Status: accepted · Scope: Phase 3, the core package
 
+*Amended on 28 December 2026:* **This is superseded by
+[ADR 0024](0024-the-legacy-family-is-removed.md).** WLED's effects are removed, and nothing asks for
+the past any more.
+
 ## Decision
 
 1. **An effect stays a pure function that keeps nothing** between two calls
@@ -53,4 +57,5 @@ dot went by.
 
 The particle systems need more than this: a state that goes on step by step. *Settled later in Phase
 3:* the engine keeps their particles as well ([ADR 0005](0005-particles-and-their-memory.md)). Fire
-2012 does without: its flames [follow from the time](../parity.md#the-fifth-batch).
+2012 does without: its flames
+[follow from the time](https://github.com/sanderkooger/FauxLed/blob/v0.6.0/docs/parity.md#the-fifth-batch).

@@ -4,9 +4,9 @@
     uv run python tools/bench_lights.py --ssh root@homeassistant.local
 
 It installs FauxLed as it is in the working tree in your Home Assistant, and RESTARTS that. Then it
-plays every effect on your strip, measures the frame rate while the strip shows L-Rainbow, and
-writes the result into Benchmarks.md, which says what the numbers mean. Afterwards the lights are as
-they were. docs/guide.md has the details.
+plays every effect on your strip, measures the frame rate while Solid goes from colour to colour,
+and writes the result into Benchmarks.md, which says what the numbers mean. Afterwards the lights
+are as they were. docs/guide.md has the details.
 """
 
 import argparse
@@ -40,6 +40,7 @@ import build_bundle
 
 import fauxled
 from fauxled.catalogue import NAMES, find, named
+from fauxled.effect import SOLID
 
 DOCUMENT = Path(__file__).parents[1] / "Benchmarks.md"
 START = "<!-- tools/bench_lights.py writes the table from here -->"
@@ -51,9 +52,10 @@ COLUMNS = (
     *("FauxLed", "Home Assistant", "Date"),
 )
 
-# The benchmark is the same for everybody, or the rows could not be compared. Rainbow gives every
-# bulb another colour in every frame, so none of them ever has a rest.
-EFFECT = find("FX_MODE_RAINBOW_CYCLE").name
+# The benchmark is the same for everybody, or the rows could not be compared. In a self-test, Solid
+# fades from colour to colour all the time. So every bulb needs another one in every frame, and none
+# of them ever has a rest.
+EFFECT = find(SOLID).name
 SECONDS = 60
 
 # How long to wait, in seconds.
@@ -423,7 +425,7 @@ def self_test(hass: HomeAssistant, strip: Strip, effects: Sequence[str], seconds
     """Say of each effect whether the lights coped with it, and stop if one did not."""
     minutes = ceil(len(effects) * (seconds + 0.5) / 60)
     print(f"\nSelf-test of {strip.light}: {len(effects)} x {seconds:g} s, about {minutes} min.")
-    print("Some effects flash. Leave the lights alone until this is over.")
+    print("Leave the lights alone until this is over.")
     failed: Counter[str] = Counter()
     bad: list[str] = []
     size = max(int(20 / seconds), 1)  # so that there is some news every 20 seconds
@@ -637,12 +639,9 @@ def _place(options: argparse.Namespace) -> Place:
 
 def _effects(hass: HomeAssistant, strip: Strip, wanted: Sequence[str] | None) -> list[str]:
     """Return the names of the effects to test, written the way the strip does."""
-    attributes = hass.states()[strip.light]["attributes"]
-    unsuitable: list[str] = attributes.get("unsuitable_effects", [])
     if wanted is None:
-        if unsuitable:
-            print(f"Without {', '.join(unsuitable)}, which {strip.light} does not have lights for.")
-        return [name for name in attributes["effect_list"] if name not in unsuitable]
+        listed: list[str] = hass.states()[strip.light]["attributes"]["effect_list"]
+        return listed
     if missing := [name for name in wanted if name.casefold() not in NAMES]:
         raise BenchError(f"there is no effect {', '.join(missing)}")
     return [named(name).name for name in wanted]

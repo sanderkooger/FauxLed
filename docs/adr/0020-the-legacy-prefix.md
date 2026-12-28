@@ -3,6 +3,11 @@
 Date: 27 December 2026 · Status: accepted · Scope: the names of effects in the core, in the
 integration, in `fauxled` and in the tools, and `parity.json`
 
+*Amended on 28 December 2026:* **This is superseded by
+[ADR 0024](0024-the-legacy-family-is-removed.md).** WLED's effects are removed. No effect has the
+prefix any more, and a name from before it finds nothing. The two auroras keep " (native)" in their
+names.
+
 ## Decision
 
 1. **WLED's effects are shown as `L-` and WLED's name**, such as L-Rainbow and L-Aurora. Solid keeps
@@ -76,7 +81,8 @@ prefix. The tests try each of them in every place of the table above, and fail u
 An alias helps whoever sets an effect. **Whoever reads it gets the new name.** A template, a
 condition or a trigger that compares the attribute `effect` with "Aurora" is silently false from now
 on. That breaks something, so the changelog has it under a heading of its own, and
-[the guide](../guide.md#old-names-of-effects) says how to find such places.
+[the guide](https://github.com/sanderkooger/FauxLed/blob/v0.6.0/docs/guide.md#old-names-of-effects)
+says how to find such places.
 
 | To avoid that | Why not |
 |---|---|

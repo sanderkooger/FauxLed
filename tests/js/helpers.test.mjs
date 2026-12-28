@@ -11,16 +11,14 @@ import {
   controlOf,
   effectsOf,
   entityOf,
-  EVEN,
   fractionOf,
   gradientCss,
+  hasPace,
   hsAt,
   hsToRgb,
   kelvinToRgb,
-  LOGARITHMIC,
   membersOf,
   numberAt,
-  paceOf,
   palettesOf,
   partOf,
   percentOf,
@@ -68,7 +66,6 @@ const MIXED = {
   palette: "select.living_spots_palette",
   direction: "select.living_room_living_spots_direction",
   seconds_per_spot: "number.living_room_living_spots_seconds_per_spot",
-  speed: "number.living_spots_effect_speed",
 };
 
 /** Returns a home with these entities, and with a registry if they are given by their devices. */
@@ -82,14 +79,13 @@ function homeOf(ids, devices) {
 
 const found = (hass, light) =>
   Object.fromEntries(Object.keys(MIXED).map((control) => [control, entityOf(hass, light, control)]));
-const NONE = { palette: undefined, direction: undefined, seconds_per_spot: undefined, speed: undefined };
+const NONE = { palette: undefined, direction: undefined, seconds_per_spot: undefined };
 
 test("an entity that has the name of the strip is the one, whatever else there is", () => {
   const usual = {
     palette: "select.shelf_palette",
     direction: "select.shelf_direction",
     seconds_per_spot: "number.shelf_seconds_per_spot",
-    speed: "number.shelf_effect_speed",
   };
   const others = Object.values(usual).map((id) => id.replace("shelf", "attic_shelf"));
   const ids = [...others, "light.shelf", ...Object.values(usual)];
@@ -100,13 +96,14 @@ test("an entity that has the name of the strip is the one, whatever else there i
 
 test("an entity with the name of the room in its ID is found by the device of the strip", () => {
   const strip = ["light.living_spots", ...Object.values(MIXED)];
-  const other = ["light.spots", "number.kitchen_spots_effect_speed", "number.kitchen_spots_master_speed"];
+  const other = ["light.spots", "number.kitchen_spots_seconds_per_spot", "number.kitchen_spots_master_speed"];
 
   // In whatever order Home Assistant lists them.
   for (const ids of [[...strip, ...other], [...other, ...strip].reverse()]) {
     const hass = homeOf(ids, { strip, other });
     assert.deepEqual(found(hass, "light.living_spots"), MIXED);
-    assert.deepEqual(found(hass, "light.spots"), { ...NONE, speed: "number.kitchen_spots_effect_speed" });
+    const own = { ...NONE, seconds_per_spot: "number.kitchen_spots_seconds_per_spot" };
+    assert.deepEqual(found(hass, "light.spots"), own);
   }
 });
 
@@ -116,29 +113,30 @@ test("the registry knows an entity by its kind, even if its ID says nothing", ()
   });
   assert.deepEqual(found(hass, "light.shelf"), NONE);
 
-  hass.entities["number.a"].translation_key = "speed";
+  hass.entities["number.a"].translation_key = "softness"; // which the card has no control for
   hass.entities["number.b"].translation_key = "seconds_per_spot";
   hass.entities["select.c"].translation_key = "palette";
   hass.entities["sensor.d"].translation_key = "direction"; // which has to be a list
-  const renamed = { ...NONE, palette: "select.c", seconds_per_spot: "number.b", speed: "number.a" };
+  const renamed = { ...NONE, palette: "select.c", seconds_per_spot: "number.b" };
   assert.deepEqual(found(hass, "light.shelf"), renamed);
 
   // Somebody may even have given another one an ID that would fit.
-  hass.entities["number.a_effect_speed"] = { device_id: "strip", translation_key: "intensity" };
-  hass.entities["number.0_effect_speed"] = { device_id: "strip", translation_key: "master_speed" };
+  hass.entities["number.a_seconds_per_spot"] = { device_id: "strip", translation_key: "depth" };
+  hass.entities["number.0_seconds_per_spot"] = { device_id: "strip", translation_key: "master_speed" };
   assert.deepEqual(found(hass, "light.shelf"), renamed);
 });
 
 test("an entity of another device is not the one, however well its name fits", () => {
   // The room of one strip and its name make the name of the other one.
-  const spots = ["light.spots", "number.living_spots_effect_speed"];
-  const living = ["light.living_spots", "number.living_spots_effect_speed_2"];
+  const spots = ["light.spots", "number.living_spots_seconds_per_spot"];
+  const living = ["light.living_spots", "number.living_spots_seconds_per_spot_2"];
   const hass = homeOf([...spots, ...living], { spots, living });
 
-  assert.equal(entityOf(hass, "light.spots", "speed"), "number.living_spots_effect_speed");
-  assert.equal(entityOf(hass, "light.living_spots", "speed"), undefined);
-  hass.entities["number.living_spots_effect_speed_2"].translation_key = "speed";
-  assert.equal(entityOf(hass, "light.living_spots", "speed"), "number.living_spots_effect_speed_2");
+  const pace = (light) => entityOf(hass, light, "seconds_per_spot");
+  assert.equal(pace("light.spots"), "number.living_spots_seconds_per_spot");
+  assert.equal(pace("light.living_spots"), undefined);
+  hass.entities["number.living_spots_seconds_per_spot_2"].translation_key = "seconds_per_spot";
+  assert.equal(pace("light.living_spots"), "number.living_spots_seconds_per_spot_2");
 });
 
 test("without a registry, an entity is found by the name of the strip in its ID", () => {
@@ -152,11 +150,10 @@ test("without a registry, an entity is found by the name of the strip in its ID"
     }
   }
   // If there are two of them, it is always the same one.
-  const two = ["number.b_shelf_effect_speed", "number.a_shelf_effect_speed"];
-  for (const order of [two, [...two].reverse()]) {
-    assert.equal(entityOf(homeOf(order), "light.shelf", "speed"), "number.a_shelf_effect_speed");
-  }
-  assert.equal(entityOf(homeOf(["number.bookshelf_effect_speed"]), "light.shelf", "speed"), undefined);
+  const pace = (ids) => entityOf(homeOf(ids), "light.shelf", "seconds_per_spot");
+  const two = ["number.b_shelf_seconds_per_spot", "number.a_shelf_seconds_per_spot"];
+  for (const order of [two, [...two].reverse()]) assert.equal(pace(order), "number.a_shelf_seconds_per_spot");
+  assert.equal(pace(["number.bookshelf_seconds_per_spot"]), undefined);
 });
 
 test("a strip without other entities is no error", () => {
@@ -173,15 +170,14 @@ test("the brightness is a percentage, and never 0 while the strip is on", () => 
   assert.equal(percentOf(undefined), 0);
 });
 
-test("the state says what is on, and how fast a native effect is", () => {
+test("the state says what is on, and how fast that is", () => {
   const status = (state) => statusOf({}, state).join(" · ");
 
   assert.equal(status(LIGHT), "On · Aurora (native) · 4 s/spot");
   assert.equal(status(light({ seconds_per_spot: 0.7 })), "On · Aurora (native) · 0.7 s/spot");
-  // Spread stands still, and WLED's effects have a speed instead.
-  assert.equal(status(light({ effect: "Spread", controls: { palette: "Its colors" } })), "On · Spread");
-  assert.equal(status(light({ effect: "L-Rainbow", controls: { speed: "Speed" } })), "On · L-Rainbow");
-  assert.equal(status(light({ effect: "Solid", controls: { color1: "Fx" } })), "On");
+  // An effect may stand still, and then its strip still has a number.
+  assert.equal(status(light({ effect: "Runner", controls: { palette: "Its colors" } })), "On · Runner");
+  assert.equal(status(light({ effect: "Solid", controls: { color1: "Color 1" } })), "On");
   assert.equal(status(light({ effect: null }, "off")), "Off");
   assert.equal(status({ state: "unavailable", attributes: {} }), "Unavailable");
   assert.equal(status({ state: "on", attributes: {} }), "On");
@@ -275,15 +271,6 @@ test("the effects are those of the strip, in its order, with the one that is on"
   assert.deepEqual(effects.filter((effect) => effect.chosen).map((effect) => effect.name), ["Aurora (native)"]);
 });
 
-test("an effect that does not suit the strip says why", () => {
-  const refused = (state) => effectsOf(state).filter((effect) => effect.refused).map(({ name, refused }) => [name, refused]);
-
-  assert.deepEqual(refused(LIGHT), [["Duet", "Duet is for at most 8 lights, and this strip has 9"]]);
-  // An older FauxLed names the effect, but gives no reason.
-  assert.deepEqual(refused(light({ unsuitable_reasons: undefined })), [["Duet", "Does not suit the lights of this strip"]]);
-  assert.deepEqual(refused(light({ unsuitable_effects: undefined })), []);
-});
-
 test("a strip that says nothing has no effects", () => {
   assert.deepEqual(effectsOf({ state: "unavailable", attributes: {} }), []);
   assert.deepEqual(effectsOf(undefined), []);
@@ -291,41 +278,37 @@ test("a strip that says nothing has no effects", () => {
 
 // --- the pace ------------------------------------------------------------------------------------
 
-test("a native effect has seconds per spot, and one of WLED's has a speed", () => {
-  const pace = (attributes, state) => paceOf(light(attributes, state));
+test("an effect has a pace if it needs the seconds per spot", () => {
+  const paced = (attributes, state) => hasPace(light(attributes, state));
 
-  assert.equal(paceOf(LIGHT), "seconds_per_spot");
-  assert.equal(pace({ effect: "L-Rainbow", controls: { speed: "Speed", palette: "Color palette" } }), "speed");
-  // Some have neither.
-  assert.equal(pace({ effect: "Spread", controls: { palette: "What lies along the strip" } }), undefined);
-  assert.equal(pace({ effect: "L-Fireworks", controls: { intensity: "Frequency" } }), undefined);
-  assert.equal(pace({ effect: "Solid", controls: { color1: "Fx" } }), undefined);
+  assert.equal(hasPace(LIGHT), true);
+  assert.equal(paced({ effect: "Runner", controls: { palette: "Its colors" } }), false);
+  assert.equal(paced({ effect: "Solid", controls: { color1: "Color 1" } }), false);
   // A strip that is off has no effect, but it still says what the one needs that it goes on with.
-  assert.equal(pace({ effect: null, controls: { speed: "Speed" } }, "off"), "speed");
-  assert.equal(paceOf({ state: "unavailable", attributes: {} }), undefined);
-  assert.equal(paceOf(undefined), undefined);
+  assert.equal(paced({ effect: null }, "off"), true);
+  assert.equal(paced({ effect: null, controls: { color1: "Color 1" } }, "off"), false);
+  assert.equal(hasPace({ state: "unavailable", attributes: {} }), false);
+  assert.equal(hasPace(undefined), false);
 });
 
 test("if a light does not say what an effect needs, the name of the effect decides", () => {
-  const pace = (effect) => paceOf(light({ effect, controls: undefined }));
+  const paced = (effect) => hasPace(light({ effect, controls: undefined }));
 
-  assert.deepEqual(["Runner", "Aurora (native)"].map(pace), ["seconds_per_spot", "seconds_per_spot"]);
-  assert.deepEqual(["L-Rainbow", "L-Aurora"].map(pace), ["speed", "speed"]);
-  assert.deepEqual(["Solid", null, undefined].map(pace), [undefined, undefined, undefined]);
+  assert.deepEqual(["Runner", "Aurora (native)"].map(paced), [true, true]);
+  assert.deepEqual(["Solid", null, undefined].map(paced), [false, false, false]);
 });
 
 const SECONDS = STRIP["number.shelf_seconds_per_spot"].attributes;
-const SPEED = STRIP["number.shelf_effect_speed"].attributes;
 
 test("seconds per spot are on a logarithmic scale, from one end of the entity to the other", () => {
-  const at = (part) => numberAt(part, SECONDS, LOGARITHMIC);
+  const at = (part) => numberAt(part, SECONDS);
 
   assert.deepEqual([at(0), at(1)], [SECONDS.min, SECONDS.max]);
   assert.deepEqual([at(-0.2), at(7)], [0.1, 60]); // a finger beyond the ends
-  assert.deepEqual([partOf(0.1, SECONDS, LOGARITHMIC), partOf(60, SECONDS, LOGARITHMIC)], [0, 1]);
+  assert.deepEqual([partOf(0.1, SECONDS), partOf(60, SECONDS)], [0, 1]);
   assert.deepEqual([0.25, 0.5, 0.75].map(at), [0.5, 2.4, 12.1]);
   // So the same way along the slider always makes them the same number of times larger.
-  const part = (seconds) => partOf(seconds, SECONDS, LOGARITHMIC);
+  const part = (seconds) => partOf(seconds, SECONDS);
   for (const seconds of [0.1, 0.4, 3, 20]) {
     assert.ok(Math.abs(part(3 * seconds) - part(seconds) - Math.log(3) / Math.log(600)) < 1e-9);
   }
@@ -334,35 +317,28 @@ test("seconds per spot are on a logarithmic scale, from one end of the entity to
 test("every number of seconds has its own place on the slider, and comes back from it", () => {
   let before = -1;
   for (let tenths = 1; tenths <= 600; tenths += 1) {
-    const part = partOf(tenths / 10, SECONDS, LOGARITHMIC);
+    const part = partOf(tenths / 10, SECONDS);
     assert.ok(part > before);
-    assert.equal(numberAt(part, SECONDS, LOGARITHMIC), tenths / 10); // and not 0.30000000000000004
+    assert.equal(numberAt(part, SECONDS), tenths / 10); // and not 0.30000000000000004
     before = part;
   }
   // The other way round, a finger gets the nearest number that the entity takes.
   for (let part = 0; part <= 1; part += 0.001) {
     const exact = 0.1 * 600 ** part;
-    assert.ok(Math.abs(numberAt(part, SECONDS, LOGARITHMIC) - exact) <= 0.05 + 1e-9, `${part}`);
-  }
-});
-
-test("a speed goes evenly from 0 to 255", () => {
-  assert.deepEqual([-1, 0, 0.2, 0.5, 1, 2].map((part) => numberAt(part, SPEED, EVEN)), [0, 0, 51, 128, 255, 255]);
-  for (let speed = 0; speed <= 255; speed += 1) {
-    assert.equal(numberAt(partOf(speed, SPEED, EVEN), SPEED, EVEN), speed);
+    assert.ok(Math.abs(numberAt(part, SECONDS) - exact) <= 0.05 + 1e-9, `${part}`);
   }
 });
 
 test("a number is one that its entity takes, whatever its limits are", () => {
   const limits = { min: 0.3, max: 3.2, step: 0.5 }; // its steps begin at 0.3, and the last one is cut off
-  assert.deepEqual([0, 0.5, 0.9, 1].map((part) => numberAt(part, limits, EVEN)), [0.3, 1.8, 2.8, 3.2]);
+  assert.deepEqual([0, 0.5, 0.9, 1].map((part) => numberAt(part, limits)), [0.3, 0.8, 2.3, 3.2]);
   // Nothing is so many times larger than 0, so a scale from there can only be an even one.
   const fromZero = { min: 0, max: 60, step: 0.1 };
-  assert.equal(numberAt(0.5, fromZero, LOGARITHMIC), 30);
-  assert.equal(partOf(30, fromZero, LOGARITHMIC), 0.5);
-  assert.equal(numberAt(0.7, { min: 4, max: 4, step: 1 }, LOGARITHMIC), 4);
-  assert.equal(partOf(4, { min: 4, max: 4, step: 1 }, LOGARITHMIC), 0);
-  assert.equal(partOf(undefined, SECONDS, LOGARITHMIC), 0);
+  assert.equal(numberAt(0.5, fromZero), 30);
+  assert.equal(partOf(30, fromZero), 0.5);
+  assert.equal(numberAt(0.7, { min: 4, max: 4, step: 1 }), 4);
+  assert.equal(partOf(4, { min: 4, max: 4, step: 1 }), 0);
+  assert.equal(partOf(undefined, SECONDS), 0);
 });
 
 test("the table of the logarithmic scale is right", () => {
@@ -374,8 +350,8 @@ test("the table of the logarithmic scale is right", () => {
   assert.ok(rows.length >= 5);
   assert.deepEqual([rows.at(0), rows.at(-1)], [[0.1, 0, 0], [60, 100, 100]]);
   for (const [seconds, ...percents] of rows) {
-    const places = [LOGARITHMIC, EVEN].map((scale) => Math.round(100 * partOf(seconds, SECONDS, scale)));
-    assert.deepEqual(places, percents, `${seconds}`);
+    const places = [partOf(seconds, SECONDS), fractionOf(seconds, SECONDS.min, SECONDS.max)];
+    assert.deepEqual(places.map((part) => Math.round(100 * part)), percents, `${seconds}`);
   }
 });
 

@@ -2,6 +2,10 @@
 
 Date: 25 December 2026 · Status: accepted · Scope: Phase 4, the integration
 
+*Amended on 28 December 2026:* The numbers below are for Rainbow, one of WLED's effects, which are
+removed ([ADR 0024](0024-the-legacy-family-is-removed.md)). `bench_load.py` lets Solid fade from
+colour to colour now. There are no numbers for that yet.
+
 ## Decision
 
 1. **The default stays at ten frames a second.** Eight lights then take 4.8 % of a processor core,

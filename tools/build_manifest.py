@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Generate FauxLed's effect and palette manifests from a WLED clone.
+"""Generate FauxLed's manifest of WLED's palettes from a WLED clone.
 
 Usage: tools/build_manifest.py <wled_ref_dir> --out data/
 
-Only names, metadata strings and palette colours are read. The same clone always gives the same
-bytes. PARSE_NOTES.md explains each rule and how it was verified. Anything the rules do not
-recognise is an error or an explicit null, never a guess.
+Only the names and the colours of the palettes are read, and no file with effects is opened. The
+same clone always gives the same bytes. PARSE_NOTES.md explains each rule and how it was verified.
+Anything the rules do not recognise is an error or an explicit null, never a guess.
 """
 
 import argparse
 import json
 import re
-from collections import Counter
 from collections.abc import Iterable, Sequence
 from itertools import batched
 from pathlib import Path
@@ -19,7 +18,6 @@ from pathlib import Path
 type Record = dict[str, object]
 
 REPOSITORY = "wled/WLED"
-FLAGS = frozenset("012vf")
 
 META_NOTE = "Computed at run time; the reference defines no colour stops."
 SIXTEEN_NOTE = "Sixteen evenly indexed colours; the reference gives no positions."
@@ -30,8 +28,6 @@ LITERAL_OR_COMMENT = re.compile(
     r"""  "(?:\\.|[^"\\\n])*"  |  '(?:\\.|[^'\\\n])+'  |  //[^\n]*  |  /\*.*?\*/  """,
     re.DOTALL | re.VERBOSE,
 )
-METADATA = re.compile(r'\b(_data_\w+)\s*\[\]\s*PROGMEM\s*=\s*"([^"\\]*)"\s*;')
-REGISTRATION = re.compile(r"\bfxList\.add\(\s*(FX_MODE_\w+)\s*,\s*&\w+\s*,\s*(_data_\w+)\s*\)\s*;")
 PALETTE_NAMES = re.compile(
     r'\bJSON_palette_names\[\]\s*PROGMEM\s*=\s*R"([^()\s]*)\((.*?)\)\1"', re.S
 )
@@ -46,73 +42,6 @@ class ManifestError(ValueError):
 def strip_comments(source: str) -> str:
     """Replace each C++ comment with a space, leaving string and character literals alone."""
     return LITERAL_OR_COMMENT.sub(lambda m: m[0] if m[0][0] in "\"'" else " ", source)
-
-
-def dimension(flags: str | None) -> int | None:
-    """Return 1 if the effect runs on a strip, 2 if it needs a matrix, None if undetermined."""
-    if not flags:
-        return 1  # WLED treats absent or empty flags as 1-D
-    if not FLAGS.issuperset(flags):
-        return None
-    return 1 if "1" in flags else 2 if "2" in flags else None
-
-
-def category(code: str, name: str) -> str | None:
-    """Classify an effect; None when its code and its name disagree about the particle system."""
-    if code == "FX_MODE_COPY":
-        return "copy"
-    by_code = code.startswith(("FX_MODE_PARTICLE", "FX_MODE_PS"))
-    by_name = name.startswith("PS ")
-    if by_code != by_name:
-        return None
-    return "particle" if by_code else "standard"
-
-
-def parse_effects(source: str) -> list[Record]:
-    """Return one record per live effect registration, in registry order."""
-    source = strip_comments(source)
-    metadata = _unique(METADATA.findall(source))
-    registrations = REGISTRATION.findall(source)
-    calls = source.count("fxList.add(")
-    if not calls:
-        raise ManifestError("no effect registrations found")
-    if len(registrations) != calls:
-        raise ManifestError(f"{calls - len(registrations)} unreadable registration(s)")
-
-    effects = []
-    for index, (code, symbol) in enumerate(registrations):
-        if symbol not in metadata:
-            raise ManifestError(f"{code} has no metadata string")
-        effects.append(_effect(index, code, metadata[symbol]))
-    return effects
-
-
-def _effect(index: int, code: str, raw: str) -> Record:
-    name, marker, rest = raw.partition("@")
-    fields: list[str | None] = [*rest.split(";")] if marker else []
-    if len(fields) > 5:
-        raise ManifestError(f"{code} has more than five fields: {raw!r}")
-    params, colors, palette, flags, defaults = fields + [None] * (5 - len(fields))
-    return {
-        "index": index,
-        "code": code,
-        "name": name,
-        "metadata_raw": raw,
-        "params_raw": _slots(params),
-        "colors_raw": _slots(colors),
-        "palette_raw": palette,
-        "flags_raw": flags,
-        "defaults_raw": defaults,
-        "dimension": dimension(flags),
-        "category": category(code, name),
-    }
-
-
-def _slots(field: str | None) -> list[str] | None:
-    """Split a field on commas. Slot order carries meaning, so empty slots are kept."""
-    if field is None:
-        return None
-    return field.split(",") if field else []
 
 
 def parse_palettes(names_source: str, palettes_source: str, colors_source: str) -> list[Record]:
@@ -203,45 +132,36 @@ def render(document: Record) -> str:
 
 
 def build(clone: Path, out: Path) -> str:
-    """Write both manifests to a directory and return a one-paragraph summary."""
+    """Write the manifest to a directory and return a summary of one line."""
     source = clone / "wled00"
-    if not (source / "FX.cpp").is_file():
+    if not (source / "palettes.cpp").is_file():
         raise ManifestError(f"{clone} is not a WLED clone")
 
     def read(name: str) -> str:
         return (source / name).read_text(encoding="utf-8")
 
-    effects = parse_effects(read("FX.cpp"))
     palettes = parse_palettes(
         read("FX_fcn.cpp"),
         read("palettes.cpp"),
         read("src/dependencies/fastled_slim/fastled_slim.h"),
     )
-    reference: Record = {
+    document: Record = {
         "reference_repository": REPOSITORY,
         "reference_commit": read_commit(clone),
+        "palettes": palettes,
     }
     out.mkdir(parents=True, exist_ok=True)
-    for name, document in {
-        "effects.json": reference | {"effects": effects},
-        "palettes.json": reference | {"palettes": palettes},
-    }.items():
-        (out / name).write_text(render(document), encoding="utf-8", newline="\n")
+    (out / "palettes.json").write_text(render(document), encoding="utf-8", newline="\n")
 
-    dimensions = Counter(effect["dimension"] for effect in effects)
     unclean = sum(palette["note"] == UNCLEAN_NOTE for palette in palettes)
-    return (
-        f"{len(effects)} effects: {dimensions[1]} 1-D, {dimensions[2]} 2-D, "
-        f"{dimensions[None]} undetermined\n"
-        f"{len(palettes)} palettes: {unclean} with unparsed colour data"
-    )
+    return f"{len(palettes)} palettes: {unclean} with unparsed colour data"
 
 
 def main(argv: Sequence[str] | None = None) -> None:
     """Run the command line."""
-    parser = argparse.ArgumentParser(description="Generate FauxLed's manifests from a WLED clone.")
+    parser = argparse.ArgumentParser(description="Generate FauxLed's manifest from a WLED clone.")
     parser.add_argument("wled_ref_dir", type=Path, help="WLED clone, or its wled00 directory")
-    parser.add_argument("--out", type=Path, required=True, help="directory to write the JSON to")
+    parser.add_argument("--out", type=Path, required=True, help="directory for palettes.json")
     args = parser.parse_args(argv)
 
     clone = args.wled_ref_dir.resolve()

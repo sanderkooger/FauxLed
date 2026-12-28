@@ -9,6 +9,7 @@ from typing import Any
 from homeassistant.const import Platform
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_registry import EventEntityRegistryUpdatedData
 from homeassistant.helpers.event import async_track_entity_registry_updated_event
 from homeassistant.helpers.typing import ConfigType
@@ -34,6 +35,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: FauxLedConfigEntry) -> b
     entry.runtime_data = Runtime(hass, entry)
     entry.runtime_data.async_start()
     _follow_new_names(hass, entry)
+    _forget_old_numbers(hass, entry)
     # The light comes first: it brings back what the strip showed before a restart, and the others
     # must not say anything else.
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS[:1])
@@ -68,6 +70,18 @@ def _follow_new_names(hass: HomeAssistant, entry: FauxLedConfigEntry) -> None:
     entry.async_on_unload(
         async_track_entity_registry_updated_event(hass, _fixtures(entry), renamed)
     )
+
+
+def _forget_old_numbers(hass: HomeAssistant, entry: FauxLedConfigEntry) -> None:
+    """Remove the two sliders that only the effects of WLED had (docs/adr/0024).
+
+    Home Assistant would otherwise keep them for ever, and call them unavailable.
+    """
+    registry = er.async_get(hass)
+    for name in ("speed", "intensity"):
+        unique_id = f"{entry.entry_id}_{name}"
+        if entity_id := registry.async_get_entity_id(Platform.NUMBER, DOMAIN, unique_id):
+            registry.async_remove(entity_id)
 
 
 def _fixtures(entry: FauxLedConfigEntry) -> list[str]:

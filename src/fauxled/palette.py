@@ -1,42 +1,20 @@
-"""Palettes: a colour for every position from 0 to 1, made from WLED's colour stops.
+"""Palettes: the colours that each of them is made of, and where they are, from 0 to 1.
 
-Stops are used as WLED stores them. WLED puts a gamma of 2.2 between them and its LEDs, so what it
-stores are monitor colours, and so is the ``rgb_color`` of a bulb: there is nothing to convert.
-Between two stops the colour changes evenly in Oklab (S3), where WLED blends the RGB values.
+The colours are used as WLED stores them. WLED puts a gamma of 2.2 between them and its LEDs, so
+what it stores are monitor colours, and so is the ``rgb_color`` of a bulb: there is nothing to
+convert. ``fauxled.ring`` makes colours of them that are equally far apart.
 """
 
-from bisect import bisect_right
-from enum import Enum, IntEnum
-from functools import cache, lru_cache
+from enum import IntEnum
+from functools import cache
 
-from fauxled.color import (
-    BLACK,
-    HSV,
-    RGB,
-    blend,
-    crossfade,
-    hsv_to_rgb,
-    oklab_to_rgb,
-    rgb_to_oklab,
-)
+from fauxled.color import BLACK, HSV, RGB, hsv_to_rgb
 from fauxled.manifest import load_palettes
 from fauxled.rng import Random
 
 type Colors = tuple[RGB, RGB, RGB]
 type Stops = list[tuple[float, RGB]]
 type Layout = list[tuple[float, int]]  # which of the strip's own colours is where, counted from 1
-
-
-class Wrap(Enum):
-    """What a palette does at its end: WLED's "Palette wrapping" setting.
-
-    The names, their order and the default, the first, are those of WLED's LED settings page.
-    """
-
-    IF_MOVING = "Linear (wrap if moving)"
-    ALWAYS = "Linear (always wrap)"
-    NEVER = "Linear (never wrap)"
-    NONE = "None (not recommended)"  # shows only the stops themselves, without blending
 
 
 class Meta(IntEnum):
@@ -54,63 +32,25 @@ class Meta(IntEnum):
 _SEAM = 1 / 16
 
 
-class Sampler:
-    """A palette that is ready to give colours."""
+def stops_of(palette: int, colors: Colors, random: Random, cycle: int, *, closed: bool) -> Stops:
+    """Return the stops of the palette with a WLED ID.
 
-    __slots__ = ("_colors", "_labs", "_positions", "_wrap")
+    The colours of the strip matter only to the palettes that are made of them, and chance only to
+    "* Random Cycle", which has other colours in every ``cycle``. "Default" is the first colour
+    here; an effect that wants another default asks for that one.
 
-    def __init__(self, stops: Stops, wrap: Wrap) -> None:
-        """Take stops in order of position, the first at 0."""
-        self._positions = [position for position, _ in stops]
-        self._colors = [color for _, color in stops]
-        self._labs = [rgb_to_oklab(color) for color in self._colors]
-        self._wrap = wrap
-
-    def __call__(self, position: float, *, moving: bool = False) -> RGB:
-        """Return the colour at a position, where 0 is the first stop and 1 the last.
-
-        An effect that slides the palette along the strip passes ``moving``. The palette then
-        repeats, so every position is valid, and the wrap mode decides how one round joins the next.
-        """
-        position = position % 1.0 if moving else min(max(position, 0.0), 1.0)
-        closed = self._wrap is Wrap.ALWAYS or (moving and self._wrap is Wrap.IF_MOVING)
-        if closed or self._wrap is Wrap.NONE:
-            position /= 1 - _SEAM  # moves the last stop forward, to make room behind it
-        after = bisect_right(self._positions, position)
-        if self._wrap is Wrap.NONE:
-            return self._colors[after - 1]
-        if after < len(self._positions):
-            start, end = self._positions[after - 1], self._positions[after]
-            return self._between(after - 1, after, (position - start) / (end - start))
-        if closed:
-            return self._between(-1, 0, (position - 1) * (1 - _SEAM) / _SEAM)
-        return self._colors[-1]
-
-    def stops(self, *, moving: bool) -> Stops:
-        """Return the colours that the palette is made of, and where each of them is.
-
-        ``moving`` puts them where they are if the palette slides along the strip. There is room
-        behind the last one then, unless it never wraps.
-        """
-        room = 1 - _SEAM if moving and self._wrap is not Wrap.NEVER else 1.0
-        places = (position * room for position in self._positions)
-        return [*zip(places, self._colors, strict=True)]
-
-    def _between(self, one: int, other: int, part: float) -> RGB:
-        return oklab_to_rgb(blend(self._labs[one], self._labs[other], part)).color
-
-
-def sampler(palette: int, colors: Colors, random: Random, strip_ms: float, wrap: Wrap) -> Sampler:
-    """Return the sampler for a WLED palette ID.
-
-    The colour selectors, the random numbers and the time matter only to the palettes made of them.
-    "Default" is the primary colour here; an effect that wants another default asks for that one.
+    A ``closed`` palette runs past a lamp again and again. So it has room behind its last colour, in
+    which that blends into the first one.
     """
     if palette == Meta.RANDOM_CYCLE:
-        return Sampler(_random_stops(random, strip_ms), wrap)
-    if palette <= Meta.COLORS_ONLY:
-        return _from_colors(Meta(palette), colors, wrap)
-    return _stored(palette, wrap)
+        found = _by_chance(random, cycle)
+    elif palette <= Meta.COLORS_ONLY:
+        layout = _layout(Meta(palette), colors[2])
+        found = [(position, colors[number - 1]) for position, number in layout]
+    else:
+        found = _stored(palette)
+    room = 1 - _SEAM if closed else 1.0
+    return [(position * room, color) for position, color in found]
 
 
 def gradient(palette: int, third: RGB) -> Stops | Layout | None:
@@ -124,29 +64,19 @@ def gradient(palette: int, third: RGB) -> Stops | Layout | None:
         return None
     if palette <= Meta.COLORS_ONLY:
         return _layout(Meta(palette), third)
-    return _stored(palette, Wrap.NEVER).stops(moving=False)
+    return [*_stored(palette)]
 
 
 @cache
-def _stored(palette: int, wrap: Wrap) -> Sampler:
+def _stored(palette: int) -> Stops:
     palettes = load_palettes()
     if palette >= len(palettes):
         raise ValueError(f"there is no palette {palette}; the last one is {len(palettes) - 1}")
-    stops = palettes[palette].stops or ()
-    return Sampler(
-        [
-            # Sixteen-colour palettes have no positions; their colours are spread evenly.
-            (i / 15 if stop.position is None else stop.position / 255, RGB(*stop.rgb))
-            for i, stop in enumerate(stops)
-        ],
-        wrap,
-    )
-
-
-@lru_cache(maxsize=32)
-def _from_colors(palette: Meta, colors: Colors, wrap: Wrap) -> Sampler:
-    layout = _layout(palette, colors[2])
-    return Sampler([(place, colors[number - 1]) for place, number in layout], wrap)
+    return [
+        # Sixteen-colour palettes have no positions; their colours are spread evenly.
+        (i / 15 if stop.position is None else stop.position / 255, RGB(*stop.rgb))
+        for i, stop in enumerate(palettes[palette].stops or ())
+    ]
 
 
 def _layout(palette: Meta, third: RGB) -> Layout:
@@ -173,8 +103,6 @@ def _bands(count: int) -> Layout:
 
 # --- "* Random Cycle" -----------------------------------------------------------------------------
 
-CYCLE_MS = 5000  # WLED's default "Random Palette Cycle Time"
-_CHANGE_MS = 750  # WLED's default transition time
 # WLED's default is to pick "colors that go together": here, four hues with these distances.
 _HARMONIES = (
     (0, 30, 60, 90),  # neighbours on the colour circle
@@ -185,18 +113,11 @@ _HARMONIES = (
 )
 
 
-def _random_stops(random: Random, strip_ms: float) -> Stops:
-    cycle, into = divmod(strip_ms, CYCLE_MS)
-    change = min(into / _CHANGE_MS, 1.0)
-    old, new = _harmony(random, int(cycle) - 1), _harmony(random, int(cycle))
-    pairs = zip(old, new, strict=True)
-    return [(i / 3, crossfade(before, after, change)) for i, (before, after) in enumerate(pairs)]
-
-
-def _harmony(random: Random, cycle: int) -> list[RGB]:
+def _by_chance(random: Random, cycle: int) -> Stops:
     base = 360 * random(cycle)
     steps = _HARMONIES[int(random(cycle, 0) * len(_HARMONIES))]
-    return [
+    colors = [
         hsv_to_rgb(HSV(base + step, 70 + 30 * random(cycle, 1, i), 60 + 40 * random(cycle, 2, i)))
         for i, step in enumerate(steps)
     ]
+    return [(i / 3, color) for i, color in enumerate(colors)]

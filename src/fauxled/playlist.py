@@ -5,12 +5,12 @@ it can do and what it leaves out is explained in docs/adr/0007.
 """
 
 from bisect import bisect_right
-from collections.abc import Mapping
+from collections.abc import Mapping, Set
 from dataclasses import dataclass, field, fields
 from itertools import accumulate
 from typing import Any, Self
 
-from fauxled.catalogue import find
+from fauxled.catalogue import find, find_saved
 from fauxled.effect import Settings, from_json, to_json
 from fauxled.native import Motion
 
@@ -21,6 +21,8 @@ MIN_MS, MAX_MS = 1000, 86_400_000
 
 _MOTION = frozenset(control.name for control in fields(Motion))
 _CONTROLS = _MOTION | {control.name for control in fields(Settings)}
+# The controls that went with the effects of WLED. Playlists from before may have saved them.
+_GONE = {"speed", "custom1", "custom2", "custom3", "check1", "check2", "check3"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,14 +35,14 @@ class Entry:
     effect: str  # its code; a name will do as well, and turns into the code
     ms: int = 10_000  # of real time, whatever the master speed; the default is WLED's
     changes: Mapping[str, Any] = field(default_factory=dict)  # controls that are not as usual
-    settings: Settings = field(init=False)  # all of WLED's controls
+    settings: Settings = field(init=False)  # the palette and the colours
     motion: Motion = field(init=False)  # and all that native effects have besides
 
     def __post_init__(self) -> None:
         """Check every value and work out the look.
 
-        A control that is not mentioned is as WLED presets it with the effect, or as it is at first.
-        So an entry looks the same in every round, whatever was shown before it.
+        A control that is not mentioned is as it is at first. So an entry looks the same in every
+        round, whatever was shown before it.
         """
         if not _is_whole(self.ms, MIN_MS, MAX_MS):
             raise ValueError(f"an entry lasts a whole number of ms, from {MIN_MS} to {MAX_MS}")
@@ -48,9 +50,8 @@ class Entry:
             raise ValueError(f"an entry of a playlist has no control called {min(unknown)}")
         motion = {name: value for name, value in self.changes.items() if name in _MOTION}
         others = {name: value for name, value in self.changes.items() if name not in _MOTION}
-        spec = find(self.effect)
-        object.__setattr__(self, "effect", spec.code)
-        object.__setattr__(self, "settings", Settings(**{**spec.presets, **others}))
+        object.__setattr__(self, "effect", find(self.effect).code)
+        object.__setattr__(self, "settings", Settings(**others))
         object.__setattr__(self, "motion", Motion(**motion))
 
 
@@ -88,14 +89,18 @@ class Playlist:
         object.__setattr__(self, "_starts", starts)
 
     @classmethod
-    def load(cls, saved: object) -> Self:
-        """Return the playlist from the values in ``saved``; raises ``ValueError`` for others."""
+    def load(cls, saved: object, *, without: Set[str] = frozenset()) -> Self:
+        """Return the playlist from the values in ``saved``; raises ``ValueError`` for others.
+
+        Solid takes the place of an effect that FauxLed does not have any more (ADR 0024).
+        ``without`` are controls that meant something else when the playlist was saved.
+        """
         match saved:
             case {"entries": [*entries], **rest}:
                 others: dict[str, Any] = {
                     name: rest[name] for name in ("repeat", "crossfade_ms") if name in rest
                 }
-                return cls(tuple(map(_entry, entries)), **others)
+                return cls(tuple(_entry(entry, without) for entry in entries), **others)
         raise ValueError("a playlist must have a list of entries")
 
     @property
@@ -127,10 +132,12 @@ class Playlist:
         return rounds * self._starts[-1] + self._starts[index]
 
 
-def _entry(saved: object) -> Entry:
+def _entry(saved: object, without: Set[str]) -> Entry:
     match saved:
         case {"effect": effect, "ms": ms, **changes}:
-            return Entry(effect, ms, {str(name): from_json(v) for name, v in changes.items()})
+            kept = changes.keys() - _GONE - without
+            controls = {str(name): from_json(v) for name, v in changes.items() if name in kept}
+            return Entry(find_saved(effect).code, ms, controls)
     raise ValueError("an entry of a playlist must have an effect and a time")
 
 

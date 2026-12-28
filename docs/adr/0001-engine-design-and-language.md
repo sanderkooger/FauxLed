@@ -2,6 +2,10 @@
 
 Date: 24 December 2026 · Status: accepted · Scope: Phase 1, the core package
 
+*Amended on 28 December 2026:* [ADR 0024](0024-the-legacy-family-is-removed.md) has removed WLED's
+effects, and with them what an effect could ask of a frame, the golden frames and `bench_frame.py`.
+What this record says about the strip, its colours and its crossfades still holds.
+
 *Phase 3, 25 December 2026:* 125 more effects, in seven batches. The first six needed no change to
 these decisions, but a third way to blend, a way to say that a control does nothing, and one frame
 of the past ([ADR 0004](0004-what-an-effect-knows-of-the-past.md)). The last 11 have particles,
@@ -260,9 +264,11 @@ ms for 8 fixtures. Only at the highest speeds do two of them take a little more 
   integration reports no colour while the first colour is idle.
 - **The price.** Effects that build on their previous frame do not fit this model. None of the first
   124 has to. Even the pile of Tetrix, the flames of Fire 2012 and the balls that collide in Rolling
-  Balls [follow from the time](../parity.md#the-fifth-batch). Only Slow Transition and Percent ask
-  for [one frame of the past](0004-what-an-effect-knows-of-the-past.md). The 11 particle systems do
-  need more, and [the engine keeps their particles for them](0005-particles-and-their-memory.md).
+  Balls
+  [follow from the time](https://github.com/sanderkooger/FauxLed/blob/v0.6.0/docs/parity.md#the-fifth-batch).
+  Only Slow Transition and Percent ask for
+  [one frame of the past](0004-what-an-effect-knows-of-the-past.md). The 11 particle systems do need
+  more, and [the engine keeps their particles for them](0005-particles-and-their-memory.md).
 
 ## The first ten effects
 

@@ -10,6 +10,71 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+### Breaking change
+
+- **WLED's effects are gone, and so are ten of FauxLed's own.** The list has five effects now:
+  Solid, Aurora (native), Aurora 2 (native), Candle and Runner. WLED's need a new colour for every
+  bulb ten times a second, and most bulbs answer once or twice. So what you saw was not what WLED
+  shows. [What the removed effects did](docs/removed-effects.md)
+- **A strip that was showing one of them goes on with Solid.** Its brightness, colours, palette and
+  pace stay as they were, and it is on or off as before. In a playlist that was playing, Solid takes
+  the place of such an effect for as long. The log says so when Home Assistant starts.
+- **An automation, a script or a scene that asks for one of them fails now**, and changes nothing.
+  The error is "FauxLed has no effect called L-Rainbow", or whichever name it was. That also goes
+  for the names from before the `L-`, such as "Rainbow", which were meant to work for ever.
+- **The controls that only WLED's effects had are gone too**: speed, intensity, the custom sliders
+  and the checkboxes, with the services `set_intensity`, `set_custom_sliders` and `set_checkboxes`,
+  the numbers "Effect speed" and "Effect intensity", and most of their fields in a playlist. There
+  is a new number called Intensity, which means something else.
+  `fauxled.set_speed` only has the master speed now. For the pace of an effect, set the seconds per
+  spot. [What to look for, and what to do instead](docs/guide.md#effects-of-earlier-versions)
+- **Every effect that is left suits every strip.** So the attributes `unsuitable_effects` and
+  `unsuitable_reasons` are gone. If you have a card or a template that reads them, leave that out.
+- **Runner and the auroras are made in another way, and look different.** Every bulb gets one
+  command in every tick, and fades until the next one. A rainbow was sent to five real bulbs like
+  that, by hand, and was completely smooth. This is what you will notice:
+  - **They start at one second per spot instead of four.** A strip keeps the number that it has. But
+    an entry of a playlist that names none is four times as fast now. If you want the old pace,
+    write `seconds_per_spot: 4` there.
+  - **Runner no longer changes the brightness.** It shows six full colours of its palette, equally
+    far apart. Dark parts of a palette are as bright as the others, and black gaps are left out. A
+    bulb that you have dimmed by itself stays dimmed.
+  - **If your pace is too fast for your lights, the effect is slower.** Before, Runner left out some
+    of its colours. A tick takes 0.1 seconds for each light of the strip at least, a tenth more than
+    your lights take to answer, and never less than half a second.
+    [How that works](docs/guide.md#seconds-per-spot)
+  - **An effect comes to the lights one by one**, when you choose it. The others stay as they were
+    until then.
+- **The sensor "Fades on time" has other attributes.** `spots_per_fade`, `palette_knots` and
+  `knots_skipped` are gone. `transition` is how long a fade takes, and `ticks_skipped` how many the
+  lights have missed.
+- **`intensity` in an entry of a playlist means something else.** It was how strong an effect of
+  WLED's was, and now it is how sharply the lights change. 128 was in the middle, and makes steps of
+  a wave that would glide. So leave it out where you had it.
+
+### Added
+
+- **Candle**, a new effect: the strip flickers like the light of a flame, or every light like a
+  candle of its own. It burns in the first colour, and goes towards the second one when it ducks.
+  Before 0.5.0, an effect of WLED had this name. An automation that still asks for it gets the new
+  one. So far, it has only been tried on simulated lights.
+  [The effects](docs/guide.md#native-effects)
+- **The number Intensity**, for all effects but Solid, on the page of the strip and in playlists. At
+  0, where it starts, a light glides from one colour to the next. The higher it is, the sooner a
+  light gets there and rests, and at 255 every change is a snap with a soft edge. In Candle, it also
+  is how much the flame flickers. [What it does](docs/guide.md#intensity)
+
+### Changed
+
+- **The self-test takes ten seconds instead of five minutes**, as it has five effects to play. Solid
+  goes from red to green to blue in it, so that the test still says how many commands a second your
+  bulbs take.
+- **The FauxLed card has one slider for the pace**, Seconds per spot. It is not there in Solid. If
+  your card has the option `speed_entity`, you can leave it out: it does nothing any more.
+- **No effect flashes more than three times a second any more**, whatever its settings are. More
+  than that may trigger seizures in people with photosensitive epilepsy.
+  [About flashing](docs/guide.md#flashing)
+
 ## 0.6.0 — 28 December 2026
 
 ### Added
@@ -56,10 +121,11 @@ break something that worked before, and this file says so.
 
 - **Whatever compares the attribute `effect` of a strip with an old name, such as "Aurora", is
   silently never true again.** The strip says "L-Aurora" now, because WLED's effects have
-  [new names](docs/guide.md#the-two-families-of-effects). That concerns templates, conditions and
-  triggers, and also cards that compare the effect. There is no error, and nothing in the log. So
-  search your automations and dashboards for `effect`, and write the new name there.
-  [How to do that](docs/guide.md#old-names-of-effects)
+  [new names](https://github.com/sanderkooger/FauxLed/blob/v0.6.0/docs/guide.md#the-two-families-of-effects).
+  That concerns templates, conditions and triggers, and also cards that compare the effect. There is
+  no error, and nothing in the log. So search your automations and dashboards for `effect`, and
+  write the new name there.
+  [How to do that](https://github.com/sanderkooger/FauxLed/blob/v0.6.0/docs/guide.md#old-names-of-effects)
 
 ### Added
 
@@ -107,8 +173,8 @@ break something that worked before, and this file says so.
   the update, a strip goes on with what it was showing. Only the list has no old names any more.
 - `fauxled list` has the families in the order of the list in Home Assistant. With `--json`, every
   effect has the name in that list as `shown`. So has
-  [`parity.json`](src/fauxled/data/parity.json), which now has the native effects too, and the
-  `family` of each effect.
+  [`parity.json`](https://github.com/sanderkooger/FauxLed/blob/v0.6.0/src/fauxled/data/parity.json),
+  which now has the native effects too, and the `family` of each effect.
 
 ## 0.4.0 — 27 December 2026
 
@@ -214,7 +280,8 @@ The first release.
   WLED strip, one light for each pixel. Pick the lights and put them in order; there is nothing else
   to set up.
 - **135 of WLED's 165 strip effects**, 11 of its particle systems among them, and all 73 palettes,
-  under WLED's names and with WLED's defaults. [All effects](docs/parity.md)
+  under WLED's names and with WLED's defaults.
+  [All effects](https://github.com/sanderkooger/FauxLed/blob/v0.6.0/docs/parity.md)
 - **A light like any other.** The strip works in dashboards, scenes, scripts and automations. Its
   brightness belongs to you: no effect changes it.
 - **Every control of WLED's effects.** There are services for speed, intensity, palette, all three

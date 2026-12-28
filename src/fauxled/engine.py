@@ -1,45 +1,37 @@
-"""The strip: turns elapsed time into a colour for every fixture.
+"""The engine: a strip that knows what to show, and what brings that to its lamps.
 
-A ``Strip`` does no I/O and starts no tasks; whoever owns it asks for a frame and sends it. It is
-not thread-safe: use it from one thread at a time.
+A ``Strip`` turns elapsed time into what every lamp has to do. It does no I/O and starts no tasks,
+and it is not thread-safe: use it from one thread at a time. Solid is made of frames, for which
+there is ``advance``. A native effect is made of ticks, for which there are ``let_pass`` and
+``plan``, whenever a lamp needs something. ``advance`` works for these too: it shows what lamps
+would do that are always on time.
 
-An effect of WLED is made of frames, for which there is ``advance``. A native one is made of fades:
-for them, ``let_pass`` and ``plan`` are asked each time when a light needs something. ``advance``
-works for these too, and shows what lights would do that are always in time.
+An ``Engine`` plays the native effect of a strip on lamps. It is the only one that talks to their
+drivers, and all it knows of them is in ``fauxled.driver``.
 """
 
 import sys
 import time
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, fields, replace
 from math import inf
-from statistics import mean
 from typing import Any, Literal
 
-from fauxled.catalogue import Spec, find
+from fauxled.catalogue import Spec, find, find_saved
 from fauxled.color import BLACK, RGB, ColorTemperature, crossfade, temperature_to_rgb
-from fauxled.effect import (
-    SOLID,
-    EffectSpec,
-    Memory,
-    Settings,
-    from_json,
-    is_color,
-    plain_white,
-    recall,
-    render,
-    to_json,
-)
-from fauxled.native import USUAL_WHITES, Course, Motion, NativeSpec, shortest_fade
-from fauxled.palette import Wrap
-from fauxled.particles import Particle
-from fauxled.planner import Fade, Lamp, Planner
+from fauxled.driver import Driver, Lamp
+from fauxled.effect import SOLID, EffectSpec, Settings, from_json, plain_white, to_json
+from fauxled.native import Course, Motion, NativeSpec
+from fauxled.planner import Cue, Planner
 from fauxled.playlist import Playlist
 
 MIN_SPEED, MAX_SPEED = 0.1, 5.0  # the limits of the master speed (P2a)
 MAX_FLOAT = sys.float_info.max  # leaves out infinity
-MAX_PARTICLE = 1e12  # the most for each of the numbers that a particle is made of
-_SHORTEST = 0.1, 3600  # what can be true of the shortest fade, in seconds
+_LONGEST_TICK = 3600  # seconds that a strip can have saved for slow lamps
+
+
+def _full(_seconds: float) -> float:
+    return 1.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,23 +65,21 @@ class Frame:
 class Plan:
     """What a native effect needs at one moment."""
 
-    fades: tuple[Fade | None, ...]  # for each fixture, in the order of the strip
+    cues: tuple[Cue | None, ...]  # for each fixture, in the order of the strip
     wake: float  # after so many seconds, a light needs something else; an answer can be sooner
     course: Course  # what is being played, and how fast that really is
 
 
 class Strip:
-    """An ordered group of fixtures that behaves as one WLED strip, one pixel each (R2)."""
+    """An ordered group of fixtures that behaves as one strip, one pixel each (R2)."""
 
     def __init__(
         self,
         fixtures: Iterable[str],
         *,
         seed: int = 0,
-        wrap: Wrap = Wrap.IF_MOVING,
         crossfade_ms: float = 750,
         white_apart: bool = False,
-        whites: tuple[int, int] | None = USUAL_WHITES,
         tolerance: int = 1,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -98,19 +88,15 @@ class Strip:
         ``crossfade_ms`` is how long a visible change takes; the default is WLED's, and 0 makes it a
         cut. It is an attribute too, and a new value counts from the next change. So is
         ``white_apart``, for lights that have one mode for colours and another for plain white. They
-        cannot fade from the one to the other, so such a change is always a cut (S4). ``whites`` are
-        the warmest and the coolest white that all lights have, in kelvins, or None if the white of
-        some of them cannot be adjusted. ``tolerance`` is the largest difference per colour channel
-        that is not worth sending.
+        cannot fade from the one to the other, so such a change is always a cut (S4). ``tolerance``
+        is the largest difference per colour channel that is not worth sending.
         """
         self.fixtures = tuple(fixtures)
         if not self.fixtures or len(set(self.fixtures)) < len(self.fixtures):
             raise ValueError("a strip needs at least one fixture, and each fixture only once")
         self._seed = seed
-        self._wrap = wrap
         self.crossfade_ms = crossfade_ms
         self.white_apart = white_apart
-        self._whites = whites
         self._tolerance = tolerance
         self._clock = clock
 
@@ -119,14 +105,6 @@ class Strip:
         self._motion = Motion()
         self._planner: Planner | None = None  # for a native effect
         self._master_speed = 1.0
-        # Time is added up tick by tick, already scaled, so a change of speed never makes it jump.
-        self._effect_ms = 0.0
-        self._strip_ms = 0.0
-        # What is kept of the past: the frame shown when the look was last changed (ADR 0004), and
-        # the particles of an effect that has some (ADR 0005).
-        self._before = (BLACK,) * len(self.fixtures)
-        self._changed_ms = 0.0  # the strip time of that moment
-        self._memory: Memory | None = None
         # The playlist, the number of the entry that is on, and how long it has been on.
         self._playlist: Playlist | None = None
         self._entry = 0
@@ -143,46 +121,37 @@ class Strip:
 
     @property
     def effect(self) -> str:
-        """The code of the active effect; those of WLED begin with ``FX_MODE_``."""
+        """The code of the active effect."""
         return self._spec.code
 
     @property
     def native(self) -> bool:
-        """Whether the active effect is made of fades, so that ``plan`` can be asked for them."""
+        """Whether the active effect is made of ticks, so that ``plan`` can be asked for them."""
         return self._planner is not None
 
     def select(self, effect: str) -> None:
-        """Start an effect, given by its code or a name, from its beginning.
+        """Start an effect, given by its code or its name, from its beginning.
 
-        The settings WLED presets with the effect are applied; all others stay as they are. A
-        playlist ends, because this is what the user wants to see now.
-        """
-        spec = self.check(effect)
-        self._playlist = None
-        self._change(spec, replace(self._settings, **spec.presets), self._motion, afresh=True)
-
-    def check(self, effect: str) -> Spec:
-        """Return the effect with a code or a name.
-
-        Raises ``ValueError`` if there is none, and ``UnfitError`` if these lights cannot show it.
+        All settings stay as they are. A playlist ends, because this is what the user wants to see
+        now. Raises ``ValueError`` and changes nothing if there is no such effect.
         """
         spec = find(effect)
-        if isinstance(spec, NativeSpec):
-            spec.check(len(self.fixtures), self._whites)
-        return spec
-
-    def _check_all(self, playlist: Playlist | None) -> None:
-        for entry in playlist.entries if playlist else ():
-            self.check(entry.effect)
+        self._playlist = None
+        self._change(spec, self._settings, self._motion, afresh=True)
 
     def restart(self) -> None:
         """Start the active effect from its beginning again, with its settings; a playlist ends."""
         self._playlist = None
         self._change(self._spec, self._settings, self._motion, afresh=True)
 
+    def fill(self) -> None:
+        """Go on as if a native effect had come to all lights already, for whoever cannot wait."""
+        if self._planner is not None:
+            self._planner.fill()
+
     @property
     def settings(self) -> Settings:
-        """The controls of the active effect; assign a changed copy to change them."""
+        """The palette and the colours; assign a changed copy to change them."""
         return self._settings
 
     @settings.setter
@@ -192,7 +161,7 @@ class Strip:
 
     @property
     def motion(self) -> Motion:
-        """How native effects move; assign a changed copy to change it. Others do not notice."""
+        """How native effects move; assign a changed copy to change it. Solid does not notice."""
         return self._motion
 
     @motion.setter
@@ -205,22 +174,8 @@ class Strip:
             self._change(self._spec, self._settings, motion)
 
     @property
-    def whites(self) -> tuple[int, int] | None:
-        """The warmest and the coolest white that all lights have, or None if some have only one.
-
-        An effect that needs them and is on already goes on with those that it had then.
-        """
-        return self._whites
-
-    @whites.setter
-    def whites(self, whites: tuple[int, int] | None) -> None:
-        self._whites = whites
-        if whites and self._planner is not None and self._planner.course.spec.white:
-            self._planner.follow(replace(self._planner.course, whites=whites))
-
-    @property
     def master_speed(self) -> float:
-        """How fast time runs for the whole strip, from 0.1 to 5 times (P2a)."""
+        """How fast time runs for native effects, from 0.1 to 5 times (P2a)."""
         return self._master_speed
 
     @master_speed.setter
@@ -239,36 +194,40 @@ class Strip:
         fade_ms: float | None = None,
     ) -> None:
         """Take over a new look, and fade over to it if it differs from the old one right now."""
-        old = self._draw()
+        old, begun = self._draw(), self._planner is not None and self._planner.phase > 0
         fade_ms = self.crossfade_ms if fade_ms is None else fade_ms
-        planner = self._led(spec, settings, motion, afresh, fade_ms)
-        if self._shown or self._strip_ms:  # else the strip is new, and all its lights are dark
-            if self.native and not self._fade_left_ms:
-                self._shown = old  # there may have been no frame for a long time
-            self._before = self._shown or old
-        self._changed_ms = self._strip_ms
+        shown = self._shown if self._planner is None else old
+        planner = self._led(spec, settings, motion, afresh, fade_ms, shown)
+        if self.native and (self._shown or begun) and not self._fade_left_ms:
+            self._shown = old  # there may have been no frame for a long time
         if planner is not self._planner:
             self._sent.clear()  # nobody knows how far the lights have come
-            if planner is not None:
-                # Neither can lights fade from a white to a colour if they make it with others.
-                was_white = self._mired is not None
-                cut = not fade_ms or (self.white_apart and was_white != planner.course.spec.white)
-                planner.disturb(fade_ms / 1000, cut=cut)
+            # Lights cannot fade from a white to a colour if they make it with others.
+            if planner and (not fade_ms or (self.white_apart and self._mired is not None)):
+                planner.disturb(cut=True)
+        # A native effect that begins comes to the lights one by one. That is its way to fade over.
+        begins = planner is not None and planner is not self._planner
         self._spec, self._settings, self._motion, self._planner = spec, settings, motion, planner
-        if afresh:
-            self._effect_ms = 0.0
-            self._memory = Memory(0, ()) if isinstance(spec, EffectSpec) and spec.step else None
-        if self._draw() != old:
+        if begins:
+            self._fade_left_ms = 0.0
+        elif self._draw() != old:
             self._fade_left_ms = fade_ms
 
     def _led(
-        self, spec: Spec, settings: Settings, motion: Motion, afresh: bool, fade_ms: float
+        self,
+        spec: Spec,
+        settings: Settings,
+        motion: Motion,
+        afresh: bool,
+        fade_ms: float,
+        shown: Sequence[RGB] | None,
     ) -> Planner | None:
-        """Return who leads the lights from now on: nobody if the effect is made of frames."""
+        """Return who leads the lights from now on: nobody if that is Solid."""
         if not isinstance(spec, NativeSpec):
             return None
         if self._planner is None or afresh:
-            return Planner(self._course(spec, settings, motion, self._master_speed, self._seed))
+            course = self._course(spec, settings, motion, self._master_speed, self._seed)
+            return Planner(course, before=shown)
         course = replace(self._planner.course, settings=settings, motion=motion)
         self._planner.follow(course, fade_ms / 1000)
         return self._planner
@@ -280,19 +239,10 @@ class Strip:
         motion: Motion,
         speed: float,
         seed: int,
-        shortest: float = shortest_fade(()),
+        least: float = 0.0,
     ) -> Course:
-        return Course(
-            spec,
-            settings,
-            motion,
-            length=len(self.fixtures),
-            speed=speed,
-            shortest=shortest,
-            seed=seed,
-            wrap=self._wrap,
-            whites=self._whites or USUAL_WHITES,
-        )
+        length = len(self.fixtures)
+        return Course(spec, settings, motion, length=length, speed=speed, least=least, seed=seed)
 
     # --- playlists (ADR 0007) ---------------------------------------------------------------------
 
@@ -305,10 +255,8 @@ class Strip:
         """Show the entries of a playlist one after another, from the beginning of the first.
 
         Settings that are changed in the meantime hold until the next entry. After the last round,
-        the strip stays on the last entry. None ends a playlist and leaves its look as it is. Raises
-        ``UnfitError`` if these lights cannot show one of the entries.
+        the strip stays on the last entry. None ends a playlist and leaves its look as it is.
         """
-        self._check_all(playlist)
         self._playlist = playlist
         if playlist is not None:
             self._turn_to(playlist, 0, self.crossfade_ms, afresh=True)
@@ -401,39 +349,16 @@ class Strip:
         return Frame(tuple(map(self._target, self.fixtures, colors)), white)
 
     def _pass(self, elapsed_ms: float) -> None:
-        """Let time pass for the effect and its particles."""
-        passed = elapsed_ms * self._master_speed
-        self._strip_ms += passed
+        """Let time pass for the effect. In Solid, nothing depends on it."""
         if self._planner is not None:
             self._planner.let_pass(elapsed_ms / 1000)  # it knows of the master speed
-            return
-        assert isinstance(self._spec, EffectSpec)
-        self._effect_ms += passed * self._spec.pace(self._settings)
-        self._memory = recall(
-            self._spec,
-            self._settings,
-            length=len(self.fixtures),
-            t=self._effect_ms,
-            seed=self._seed,
-            memory=self._memory,
-        )
 
     def _draw(self) -> tuple[RGB, ...]:
+        """Return what the effect wants to show now, without any crossfade."""
         if self._planner is not None:
             return self._planner.colors
         assert isinstance(self._spec, EffectSpec)
-        return render(
-            self._spec,
-            self._settings,
-            length=len(self.fixtures),
-            t=self._effect_ms,
-            strip_t=self._strip_ms,
-            seed=self._seed,
-            wrap=self._wrap,
-            before=self._before,
-            since=self._strip_ms - self._changed_ms,
-            memory=self._memory,
-        )
+        return self._spec.draw(self._settings, len(self.fixtures))
 
     def _target(self, fixture: str, color: RGB) -> Target:
         sent = self._sent.get(fixture)
@@ -456,7 +381,7 @@ class Strip:
             raise ValueError(f"{fixture} is not a fixture of this strip")
         self._sent.pop(fixture, None)
 
-    # --- fades (ADR 0013) -------------------------------------------------------------------------
+    # --- ticks (ADR 0025) -------------------------------------------------------------------------
 
     def let_pass(self, elapsed_ms: float) -> None:
         """Let time pass without a frame. Afterwards, a playlist may have another effect on."""
@@ -466,36 +391,26 @@ class Strip:
         self._pass(elapsed_ms)
         self._fade_left_ms = max(self._fade_left_ms - elapsed_ms, 0.0)
 
-    def plan(
-        self,
-        lamps: Sequence[Lamp | None],
-        level: Callable[[float], float] = lambda _: 1.0,
-        *,
-        times: Collection[float] = (),
-    ) -> Plan:
-        """Return which fades a native effect needs now, and when it needs the next ones.
+    def plan(self, lamps: Sequence[Lamp | None], level: Callable[[float], float] = _full) -> Plan:
+        """Return what the lights have to be told now, and when to ask again at the latest.
 
-        ``lamps`` has what is known of each fixture, or None for one that cannot be reached.
-        ``level`` returns the master level in so many seconds, and ``times`` is how many seconds the
-        lights took to answer lately. Ask again when a light has answered.
+        ``lamps`` has what is known of each light, or None for one that cannot be reached. ``level``
+        returns the master level in so many seconds. Ask again when a light has answered, too.
         """
         if self._planner is None:
             raise ValueError(f"{self._spec.name} is made of frames")
-        self._planner.measure(shortest_fade(times))
-        fades = self._planner.plan(lamps, level)
-        # Whites that differ from light to light still are whites, so what counts is their middle.
-        ends = [1e6 / kelvin for kelvin in self._planner.course.whites]
-        self._mired = mean(ends) if self._planner.course.spec.white else None
-        self._sent_white = None
+        self._planner.measure(lamps)
+        cues = self._planner.plan(lamps, level)
+        self._mired = self._sent_white = None  # it only has colours
         left = inf
         if self._playlist is not None:
             left = (self._playlist.entry(self._entry).ms - self._entry_ms) / 1000
-        return Plan(fades, min(self._planner.wake, left), self._planner.course)
+        return Plan(cues, min(self._planner.wake, left), self._planner.course)
 
     def aim_again(self, seconds: float) -> None:
-        """Give all lights of a native effect a new aim, because the master level changes.
+        """Have all lights of a native effect take over another master level.
 
-        So many seconds from now, they have to be on the path again, in their new light.
+        So many seconds from now, they have it, as far as their ticks allow.
         """
         if self._planner is not None:
             self._planner.disturb(seconds)
@@ -505,19 +420,14 @@ class Strip:
     def snapshot(self) -> dict[str, Any]:
         """Return everything that is needed to go on from here, as plain JSON values (S9, H5)."""
         names, moves = (field.name for field in fields(Settings)), fields(Motion)
-        memory, playlist, planner = self._memory, self._playlist, self._planner
+        playlist, planner = self._playlist, self._planner
         return {
             "effect": self.effect,
             **{name: to_json(getattr(self._settings, name)) for name in names},
             **{field.name: getattr(self._motion, field.name) for field in moves},
-            "native": planner and {"phase": planner.phase, "shortest": planner.course.shortest},
+            "native": planner and {"phase": planner.phase, "least": planner.course.least},
             "master_speed": self._master_speed,
             "seed": self._seed,
-            "effect_ms": self._effect_ms,
-            "strip_ms": self._strip_ms,
-            "before": [list(color) for color in self._before],
-            "changed_ms": self._changed_ms,
-            "memory": memory and [memory.step, [list(particle) for particle in memory.particles]],
             "playlist": playlist
             and {**playlist.saved, "entry": self._entry, "entry_ms": self._entry_ms},
         }
@@ -525,35 +435,31 @@ class Strip:
     def restore(self, state: Mapping[str, Any]) -> None:
         """Go on from a saved state, and send every fixture its target again.
 
-        What the state does not mention gets its default. Raises ``ValueError`` and changes nothing
-        if a value is not valid, and ``UnfitError`` if these lights cannot show it any more.
+        What the state does not mention gets its default. Solid takes the place of an effect that
+        FauxLed does not have any more, also in a playlist, and everything else stays as it was (ADR
+        0024). Raises ``ValueError`` and changes nothing if a value is not valid.
         """
-        spec = self.check(state.get("effect", SOLID))
+        spec = find_saved(state.get("effect", SOLID))
+        # Up to 0.6.0, a strip had the speed and the intensity of WLED's effects. That intensity was
+        # another one: it would make the glide of a native effect a snap.
+        wled = {"intensity"} if "speed" in state else set()
         names = [field.name for field in fields(Settings) if field.name in state]
         settings = Settings(**{name: from_json(state[name]) for name in names})
-        moves = [field.name for field in fields(Motion) if field.name in state]
+        moves = [field.name for field in fields(Motion) if field.name in state.keys() - wled]
         motion = Motion(**{name: state[name] for name in moves})
         master_speed = _number("master_speed", state.get("master_speed", 1.0), MIN_SPEED, MAX_SPEED)
-        effect_ms = _number("effect_ms", state.get("effect_ms", 0.0), 0)
-        strip_ms = _number("strip_ms", state.get("strip_ms", 0.0), 0)
-        before = _frame("before", state.get("before", []), len(self.fixtures))
-        changed_ms = _number("changed_ms", state.get("changed_ms", 0.0), 0, strip_ms)
-        memory = _memory("memory", state.get("memory"))
-        playlist, entry, entry_ms = _playlist("playlist", state.get("playlist"))
-        self._check_all(playlist)
+        playlist, entry, entry_ms = _playlist("playlist", state.get("playlist"), wled)
         seed = state.get("seed", 0)
         if not isinstance(seed, int):
             raise ValueError("seed must be a whole number")
         planner = None
         if isinstance(spec, NativeSpec):
-            phase, shortest = _native("native", state.get("native"))
-            course = self._course(spec, settings, motion, master_speed, seed, shortest=shortest)
+            phase, least = _native("native", state.get("native"))
+            course = self._course(spec, settings, motion, master_speed, seed, least)
             planner = Planner(course, phase)
 
         self._spec, self._settings, self._motion = spec, settings, motion
-        self._planner, self._master_speed = planner, master_speed
-        self._effect_ms, self._strip_ms, self._seed = effect_ms, strip_ms, seed
-        self._before, self._changed_ms, self._memory = before, changed_ms, memory
+        self._planner, self._master_speed, self._seed = planner, master_speed, seed
         self._playlist, self._entry, self._entry_ms = playlist, entry, entry_ms
         self._fade_left_ms = self.crossfade_ms
         self._sent.clear()
@@ -566,52 +472,75 @@ def _number(name: str, value: object, low: float, high: float = MAX_FLOAT) -> fl
     return value
 
 
-def _frame(name: str, value: object, length: int) -> tuple[RGB, ...]:
-    """Return a saved frame, cut or filled up with dark lights to fit a strip of this length."""
-    colors = tuple(map(from_json, value)) if isinstance(value, list | tuple) else ()
-    if not isinstance(value, list | tuple) or not all(map(is_color, colors)):
-        raise ValueError(f"{name} must be a list of RGB colours with channels from 0 to 255")
-    return (*colors, *(BLACK,) * length)[:length]
-
-
-def _memory(name: str, value: object) -> Memory | None:
-    """Return the saved memory of an effect that has particles."""
-    match value:
-        case None:
-            return None
-        case [int(step), [*particles]] if step >= 0:
-            return Memory(step, tuple(_particle(name, particle) for particle in particles))
-    raise ValueError(f"{name} must be the number of a step and a list of particles")
-
-
-def _particle(name: str, value: object) -> Particle:
-    match value:
-        case [x, v, tail, age, hue, int(kind)]:
-            limits = -MAX_PARTICLE, MAX_PARTICLE
-            place, speed, end, old, color = (
-                _number(name, n, *limits) for n in (x, v, tail, age, hue)
-            )
-            return place, speed, end, old, color, int(_number(name, kind, *limits))
-    raise ValueError(f"{name} must have six numbers for every particle, the last a whole one")
-
-
 def _native(name: str, value: object) -> tuple[float, float]:
-    """Return how far a native effect had come, and the shortest fade that its lights needed."""
+    """Return how many ticks of a native effect have passed, and how long its lights need them."""
     match value:
         case None:
-            return 0.0, shortest_fade(())
-        case {"phase": phase, "shortest": shortest}:
-            return _number("phase", phase, 0), _number("shortest", shortest, *_SHORTEST)
-    raise ValueError(f"{name} must have a phase and the shortest fade")
+            return 0.0, 0.0
+        case {"phase": phase, **others}:  # up to 0.6.0, the others were about another way to fade
+            least = others.get("least", 0.0)
+            return _number("phase", phase, 0), _number("least", least, 0, _LONGEST_TICK)
+    raise ValueError(f"{name} must have a phase")
 
 
-def _playlist(name: str, value: Any) -> tuple[Playlist | None, int, float]:
+def _playlist(name: str, value: Any, wled: Set[str]) -> tuple[Playlist | None, int, float]:
     """Return a saved playlist, the number of the entry that was on, and how long it had been on."""
     if value is None:
         return None, 0, 0.0
-    playlist = Playlist.load(value)
+    playlist = Playlist.load(value, without=wled)
     number, ms = value.get("entry", 0), value.get("entry_ms", 0.0)
     last = MAX_FLOAT if playlist.last is None else playlist.last
     if not isinstance(number, int):
         raise ValueError(f"the entry of a {name} must be a whole number")
     return playlist, int(_number("entry", number, 0, last)), _number("entry_ms", ms, 0)
+
+
+# --- the lamps ------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Round[MessageT]:
+    """What a plan becomes in the words of the backends: a message for each lamp, or None."""
+
+    plan: Plan
+    messages: tuple[MessageT | None, ...]
+
+
+class Engine[MessageT]:
+    """Plays the native effect of a strip on lamps, and is the only one that commands them.
+
+    A round has three steps, because a backend may need them in different places: ``ask`` and
+    ``tell`` belong where its drivers live, and ``plan`` is only computing. Whoever has a single
+    thread calls ``drive``, which does all three.
+    """
+
+    def __init__(self, strip: Strip, drivers: Sequence[Driver[MessageT]]) -> None:
+        """Take over the lamps of a strip, which have to be in its order."""
+        if len(drivers) != len(strip.fixtures):
+            raise ValueError("every fixture of the strip needs a driver")
+        self.strip = strip
+        self.drivers = drivers
+
+    def ask(self) -> list[Lamp | None]:
+        """Ask every driver how its lamp is doing."""
+        return [driver.lamp() for driver in self.drivers]
+
+    def plan(
+        self, lamps: Sequence[Lamp | None], level: Callable[[float], float] = _full
+    ) -> Round[MessageT]:
+        """Work out what every lamp has to be told now, in the words of its backend."""
+        plan = self.strip.plan(lamps, level)
+        pairs = zip(self.drivers, plan.cues, strict=True)
+        return Round(plan, tuple(cue and driver.translate(cue.command) for driver, cue in pairs))
+
+    def tell(self, round_: Round[MessageT]) -> None:
+        """Send what was worked out."""
+        for driver, message in zip(self.drivers, round_.messages, strict=True):
+            if message is not None:
+                driver.send(message)
+
+    def drive(self, level: Callable[[float], float] = _full) -> Plan:
+        """Do a whole round. Do the next one after ``wake`` seconds, or when a lamp has answered."""
+        round_ = self.plan(self.ask(), level)
+        self.tell(round_)
+        return round_.plan

@@ -6,8 +6,8 @@ tell it in the meantime is dropped, never queued (S6). docs/adr/0003 explains th
 In the mode Send only, nobody waits for the light: it is busy until Home Assistant has accepted the
 command. Such a command never counts as answered. docs/adr/0011 says what that is good for.
 
-A native effect gives the light fades instead of frames. Then it says by itself when it can be told
-something again, because the next frame that would ask it can be a minute away (docs/adr/0015).
+For the engine, which plays native effects, a fixture is the driver of its light: the one way to it
+through Home Assistant. What such a driver promises is in ``fauxled.driver`` (docs/adr/0026).
 """
 
 import asyncio
@@ -25,10 +25,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ENTITY_ID, SERVICE_TURN_OFF, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, State, callback
 
-from fauxled.native import USUAL_BUSY, NativeSpec
-from fauxled.planner import Fade, Lamp
+from fauxled.driver import Command, Lamp
+from fauxled.planner import Cue
 
-from .adapters import ABILITIES, Adapter, Calibration, Capabilities, Command
+from .adapters import ABILITIES, Adapter, Calibration, Capabilities, Message
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -39,6 +39,9 @@ CALL_TIMEOUT = 10  # after which a command counts as failed
 # state arrives, or is given up on after _PATIENCE. In Send only, that does not matter.
 _AT_ONCE = 0.01
 _PATIENCE = 1.0
+# In a native effect, it is given up on a little sooner. A tick usually lasts a second, and a light
+# that never reports would otherwise be a bit later in each of them.
+_PATIENCE_IN_TICKS = 0.9
 _LONGEST_PAUSE = 30  # between two attempts to reach a light that keeps failing
 _WORTH_A_WARNING = 3  # failures in a row
 _A_MOMENT = 0.001  # after which a time limit has passed for certain
@@ -54,7 +57,7 @@ class Order(NamedTuple):
     transition: float = 0
 
 
-type Outcome = Command | Literal["skipped", "dropped"] | None
+type Outcome = Message | Literal["skipped", "dropped"] | None
 
 
 class Fixture:
@@ -81,7 +84,7 @@ class Fixture:
         self.sent = self.skipped = self.dropped = self.failed = 0
         self.accepted = 0  # by Home Assistant, which did not report an error
         self.answered = 0  # by the light, if somebody waited for that
-        self.fades = self.late_fades = self.knots_skipped = 0  # of native effects
+        self.fades = self.late_fades = self.ticks_skipped = 0  # of native effects
         self.last_error: str | None = None
         # The usual time that a command takes, which is the median of the last ones: until the light
         # answers or, in Send only, until Home Assistant has accepted it.
@@ -96,7 +99,6 @@ class Fixture:
         self._available = False
         self._abilities: tuple[Any, ...] | None = None  # the attributes that say what it can do
         self._clipping_logged = False
-        self._left_out_logged = False
 
         self._joining: float | None = SOFT  # the transition of the command that joins the light in
         self._again = False
@@ -209,7 +211,7 @@ class Fixture:
         """Carry out what the frame has for the fixture, and count it."""
         if order is None or outcome is None:
             return
-        if isinstance(outcome, Command) and self._busy():
+        if isinstance(outcome, Message) and self._busy():
             outcome = "dropped"  # the mode has changed while the frame was drawn
         if outcome == "skipped":
             self.skipped += 1
@@ -217,65 +219,37 @@ class Fixture:
             self.dropped += 1
             self._again = True
         else:
-            self._send(outcome, rest=order.transition if order.join and order.adapter.fades else 0)
-            self._warn_if_clipped()
+            self.send(outcome, rest=order.transition if order.join and order.adapter.fades else 0)
 
-    def _warn_if_clipped(self) -> None:
-        if self.clipped and not self._clipping_logged:
-            self._clipping_logged = True
-            _LOGGER.warning(
-                "%s cannot show all colours of the strip %s; it shows the nearest white",
-                self.entity_id,
-                self._entry.title,
-            )
-
-    # --- fades ------------------------------------------------------------------------------------
+    # --- the driver of the light, for the engine --------------------------------------------------
 
     @callback
     def lamp(self) -> Lamp | None:
-        """Say what the planner of a native effect has to know; None leaves the fixture out."""
-        busy = self._busy()
+        """Say how the light is doing; None if it cannot be reached or driven."""
+        busy = self._busy(_PATIENCE_IN_TICKS)
         if self.adapter is None or not self._available:
             return None
-        joining = self._joining
+        known = self._joining is None
         if not busy:
-            self._joining = None  # because now it will be told
-        white = self.capabilities is not None and self.capabilities.white is not None
-        return Lamp(not busy, self.latency or USUAL_BUSY, self.adapter.fades, joining, white)
+            self._joining = None  # because now the engine will tell it everything
+        return Lamp(self.adapter.abilities, not busy, known, self.latency, tuple(self.latencies))
+
+    def translate(self, command: Command) -> Message | None:
+        """Put a command in the words of Home Assistant; runs in the worker thread."""
+        return None if self.adapter is None else self.adapter.translate(command)
 
     @callback
-    def warn_if_left_out(self, spec: NativeSpec) -> None:
-        """Say so if an effect is made of whites, and this light has only one (ADR 0018).
+    def count(self, cue: Cue, *, sent: bool) -> bool:
+        """Count what the engine had for the light, and return whether that was on time.
 
-        Nobody could know that when the effect was chosen, or it would have been refused.
+        A light that has to be told again is late, because it did not take the last command. Nothing
+        is sent if the difference is too small for it.
         """
-        if not spec.white or self.capabilities is None or self.capabilities.white is not None:
-            return
-        if not self._left_out_logged:
-            self._left_out_logged = True
-            _LOGGER.warning(
-                "%s has no adjustable white, so the strip %s leaves it out of %s",
-                self.entity_id,
-                self._entry.title,
-                spec.name,
-            )
-
-    @callback
-    def begin(self, fade: Fade, command: Command | None) -> bool:
-        """Let the light begin a fade, and count it; return whether that is on time.
-
-        The command is None if the light needs none, because the difference is too small for it. A
-        fade that has to be told again is late, because the light did not take the last command.
-        """
-        late = fade.late or self._failures > 0
+        late = cue.late or self._failures > 0
         self.fades += 1
         self.late_fades += late
-        self.knots_skipped += fade.skipped
-        if command is None:
-            self.skipped += 1
-        else:
-            self._send(command)
-            self._warn_if_clipped()
+        self.ticks_skipped += cue.skipped
+        self.skipped += not sent
         return not late
 
     @property
@@ -284,7 +258,7 @@ class Fixture:
         if self._command is not None and not self._command.done():
             when = inf if self._late else self._sent_at + CALL_TIMEOUT
         else:
-            when = self._sent_at + _PATIENCE if self._waiting else self._rests_until
+            when = self._sent_at + _PATIENCE_IN_TICKS if self._waiting else self._rests_until
         return when + _A_MOMENT if when > monotonic() else inf
 
     async def switch_off(self, transition: float) -> None:
@@ -292,7 +266,7 @@ class Fixture:
         await self.finish()
         if self.adapter is not None and self._available:
             data = {ATTR_TRANSITION: transition} if self.adapter.fades else {}
-            self._send(Command(SERVICE_TURN_OFF, data))
+            self.send(Message(SERVICE_TURN_OFF, data))
             await self.finish()
 
     async def finish(self) -> None:
@@ -306,14 +280,34 @@ class Fixture:
 
     # --- commands ---------------------------------------------------------------------------------
 
-    def _busy(self) -> bool:
+    @callback
+    def send(self, message: Message, rest: float = 0) -> None:
+        """Set a command on its way. Afterwards the light rests, if it is asked to."""
+        self.sent += 1
+        self._sent_at = monotonic()
+        self._rests_until = self._sent_at + rest
+        self._confirmed = self._waiting = self._late = False
+        self._command = self._entry.async_create_background_task(
+            self._hass,
+            self._perform(message, self._send_only),
+            f"{self._entry.title} to {self.entity_id}",
+        )
+        if self.clipped and not self._clipping_logged:
+            self._clipping_logged = True
+            _LOGGER.warning(
+                "%s cannot show all colours of the strip %s; it shows the nearest white",
+                self.entity_id,
+                self._entry.title,
+            )
+
+    def _busy(self, patience: float = _PATIENCE) -> bool:
         now = monotonic()
         if self._command is not None and not self._command.done():
             # A timer for each command would do this too, but cost more (docs/adr/0008).
             if now - self._sent_at >= CALL_TIMEOUT:
                 self._call_off(self._command)
             return True
-        if self._waiting and now - self._sent_at >= _PATIENCE:
+        if self._waiting and now - self._sent_at >= patience:
             self._waiting = False
         return self._waiting or now < self._rests_until
 
@@ -322,29 +316,18 @@ class Fixture:
             self._late = True
             command.cancel()
 
-    def _send(self, command: Command, rest: float = 0) -> None:
-        self.sent += 1
-        self._sent_at = monotonic()
-        self._rests_until = self._sent_at + rest
-        self._confirmed = self._waiting = self._late = False
-        self._command = self._entry.async_create_background_task(
-            self._hass,
-            self._perform(command, self._send_only),
-            f"{self._entry.title} to {self.entity_id}",
-        )
-
-    async def _perform(self, command: Command, send_only: bool) -> None:
+    async def _perform(self, message: Message, send_only: bool) -> None:
         try:
-            await self._carry_out(command, send_only)
+            await self._carry_out(message, send_only)
         finally:
             self._news()
 
-    async def _carry_out(self, command: Command, send_only: bool) -> None:
+    async def _carry_out(self, message: Message, send_only: bool) -> None:
         try:
             await self._hass.services.async_call(
                 LIGHT_DOMAIN,
-                command.service,
-                {ATTR_ENTITY_ID: self.entity_id, **command.data},
+                message.service,
+                {ATTR_ENTITY_ID: self.entity_id, **message.data},
                 blocking=True,
             )
         except asyncio.CancelledError:

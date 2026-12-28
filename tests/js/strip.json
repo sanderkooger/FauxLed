@@ -12,15 +12,12 @@
       "min_color_temp_kelvin": 1801,
       "max_color_temp_kelvin": 6535,
       "effect": "Aurora (native)",
-      "effect_list": ["Solid", "Aurora (native)", "Duet", "Runner", "Swell", "Tide", "L-Aurora", "L-Rainbow"],
-      "unsuitable_effects": ["Duet"],
-      "unsuitable_reasons": {
-        "Duet": "Duet is for at most 8 lights, and this strip has 9"
-      },
+      "effect_list": ["Solid", "Aurora (native)", "Aurora 2 (native)", "Candle", "Runner"],
       "controls": {
         "palette": "The colors of the sky",
         "seconds_per_spot": "How long a lamp takes for a step",
         "direction": "Where the light drifts",
+        "intensity": "How sharply a lamp changes",
         "softness": "How gently the light comes and goes",
         "depth": "How dark it gets between two swells",
         "width": "How many lamps a swell covers"
@@ -73,15 +70,6 @@
       "max": 60.0,
       "step": 0.1,
       "unit_of_measurement": "s"
-    }
-  },
-  "number.shelf_effect_speed": {
-    "state": "128",
-    "attributes": {
-      "friendly_name": "Shelf Effect speed",
-      "min": 0,
-      "max": 255,
-      "step": 1
     }
   }
 }

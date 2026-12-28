@@ -3,6 +3,21 @@
 Date: 26 December 2026 · Status: accepted · Scope: `src/fauxled/natives/`, `src/fauxled/native.py`,
 and the controls in the integration
 
+*Amended on 28 December 2026:* [ADR 0024](0024-the-legacy-family-is-removed.md) has removed ten of
+these thirteen effects. Aurora (native), Aurora 2 (native) and Runner are left, and each of them
+suits every strip. So whites in effects, `unsuitable_effects` and `unsuitable_reasons` are gone.
+[removed-effects.md](../removed-effects.md) describes the ten.
+[ADR 0025](0025-the-tick-model.md) has rebuilt the three and added Candle. So there are four native
+effects, and these things are different from what is said below:
+
+- **What they cost** only depends on how many lights there are, and is
+  [in ADR 0025](0025-the-tick-model.md#how-long-a-tick-is). The table below is about versions up to
+  0.6.0, and nothing checks it any more.
+- **No light has a moment of its own.** All of them are told at the beginning of a tick.
+- **There is a fourth control, the intensity**, and every native effect has it. Width also belongs
+  to Candle now. A tick has the same length in all effects.
+- **Candle has the name of an effect of WLED's.** That was not allowed as long as FauxLed had both.
+
 ## Decision
 
 1. **There are thirteen native effects.** Trail, Curtain, Swell, Tide, Weather, Embers, Horizon,

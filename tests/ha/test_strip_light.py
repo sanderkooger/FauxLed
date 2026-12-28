@@ -1,9 +1,9 @@
 """The strip as a light entity: what it advertises, what it can be told, and what it remembers."""
 
-from dataclasses import replace
 from typing import Any
 
 import pytest
+from courses import course, looks
 from homeassistant.components.light import LightEntityFeature
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, HomeAssistant, State
@@ -12,15 +12,15 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 
-from fakes import FakeLight, FakeTime, add_lights, add_strip, call
-from fauxled.catalogue import CATALOGUE
+from fakes import FakeLight, FakeTime, add_lights, add_strip, call, control
+from fauxled.catalogue import CATALOGUE, Spec
 from fauxled.color import RGB
-from fauxled.effect import Settings, defaults, render
-from fauxled.effects import EFFECTS
-from fauxled.natives import NATIVES
+from fauxled.effect import EffectSpec, Settings
+from fauxled.manifest import load_palettes
 from harness import async_capture_events, mock_restore_cache_with_extra_data
 
-NAMES = {spec.name for spec in CATALOGUE.values()}
+NAMES = ["Solid", "Aurora (native)", "Aurora 2 (native)", "Candle", "Runner"]
+SECONDS = "number.shelf_seconds_per_spot"
 
 
 def shelf(hass: HomeAssistant) -> State:
@@ -51,17 +51,10 @@ async def test_a_strip_is_one_light_and_one_device(hass: HomeAssistant) -> None:
 async def test_the_effects_are_those_that_are_built(hass: HomeAssistant) -> None:
     await add_strip(hass, FakeLight("a"))
 
-    assert set(attribute(hass, "effect_list")) == NAMES
+    assert attribute(hass, "effect_list") == NAMES
     assert attribute(hass, "supported_features") == (
         LightEntityFeature.EFFECT | LightEntityFeature.TRANSITION
     )
-
-
-async def test_the_list_begins_with_solid_and_the_native_effects(hass: HomeAssistant) -> None:
-    await add_strip(hass, FakeLight("a"))
-
-    first = ["Solid", *(spec.name for spec in NATIVES.values())]
-    assert attribute(hass, "effect_list") == [*first, *sorted(NAMES - set(first))]
 
 
 @pytest.mark.parametrize(
@@ -111,38 +104,42 @@ async def test_the_colour_picker_goes_away_when_colour_does_not_matter(
 ) -> None:
     await add_strip(hass, FakeLight("a", clock))
 
-    await call(hass, "light.turn_on", effect="L-Rainbow")
+    await call(hass, "light.turn_on", effect="Runner")
     assert (attribute(hass, "color_mode"), attribute(hass, "rgb_color")) == ("brightness", None)
 
     await call(hass, "fauxled.set_palette", palette="* Color 1")
     assert attribute(hass, "color_mode") == "rgb"
 
-    await call(hass, "light.turn_on", effect="L-Breathe")
+    await call(hass, "fauxled.set_palette", palette="Party")
+    await call(hass, "light.turn_on", effect="Solid")
     assert attribute(hass, "color_mode") == "rgb"
 
 
-async def test_the_colour_picker_is_there_if_colour_matters_without_a_palette(
+async def test_the_colour_picker_is_there_if_the_colour_changes_what_the_lights_show(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     await add_strip(hass, FakeLight("a", clock))
     offered, matters = {}, {}
 
-    for code, spec in EFFECTS.items():
-        await call(hass, "light.turn_on", effect=spec.name)
-        await call(hass, "fauxled.set_palette", palette="Default")
-        offered[spec.name] = attribute(hass, "color_mode") == "rgb"
-        settings = Settings(**defaults(spec.meta) | {"palette": 0})
-        films = [
-            [draw(code, replace(settings, color1=color), ms) for ms in range(0, 40_000, 250)]
-            for color in (RGB(255, 0, 0), RGB(0, 0, 255))
-        ]
-        matters[spec.name] = films[0] != films[1]
+    for spec in CATALOGUE.values():
+        for number, palette in enumerate(load_palettes()[:7]):
+            await call(hass, "light.turn_on", effect=spec.name)
+            await call(hass, "fauxled.set_palette", palette=palette.name)
+            look = (spec.name, palette.name)
+            offered[look] = attribute(hass, "color_mode") == "rgb"
+            red, blue = (shown(spec, number, RGB(*color)) for color in ((255, 0, 0), (0, 0, 255)))
+            matters[look] = red != blue
 
     assert offered == matters
+    assert {*matters.values()} == {True, False}
 
 
-def draw(code: str, settings: Settings, ms: float) -> tuple[RGB, ...]:
-    return render(EFFECTS[code], settings, length=3, t=ms, strip_t=ms, seed=1)
+def shown(spec: Spec, palette: int, color: RGB) -> Any:
+    """Return what three lamps show with a palette, if this is the first colour."""
+    if isinstance(spec, EffectSpec):
+        return spec.draw(Settings(palette, color), 3)
+    on = course(spec, 3, palette=palette, color1=color)
+    return [looks(on, lamp, 30) for lamp in range(3)]
 
 
 # --- on, off, effect, brightness and colour -------------------------------------------------------
@@ -169,14 +166,15 @@ async def test_everything_at_once(hass: HomeAssistant, clock: FakeTime) -> None:
     light = FakeLight("a", clock)
     await add_strip(hass, light)
 
-    await call(hass, "light.turn_on", effect="L-Breathe", brightness=128, rgb_color=(0, 0, 255))
+    await call(hass, "fauxled.set_palette", palette="* Color 1")
+    await call(hass, "light.turn_on", effect="Runner", brightness=128, rgb_color=(0, 0, 255))
     await clock.passes(0.5)
 
-    assert attribute(hass, "effect") == "L-Breathe"
+    assert attribute(hass, "effect") == "Runner"
     assert attribute(hass, "brightness") == 128
     assert attribute(hass, "rgb_color") == (0, 0, 255)
     assert light.last["rgb_color"] == (0, 0, 255)
-    assert light.last["brightness"] <= 128
+    assert light.last["brightness"] == 128
 
 
 async def test_switching_off_and_on_again_keeps_the_look(
@@ -184,7 +182,7 @@ async def test_switching_off_and_on_again_keeps_the_look(
 ) -> None:
     light = FakeLight("a", clock)
     await add_strip(hass, light)
-    await call(hass, "light.turn_on", effect="L-Breathe", brightness=99)
+    await call(hass, "light.turn_on", effect="Runner", brightness=99)
     await clock.passes(1)
 
     await call(hass, "light.turn_off")
@@ -194,15 +192,14 @@ async def test_switching_off_and_on_again_keeps_the_look(
 
     await call(hass, "light.turn_on")
 
-    assert (attribute(hass, "effect"), attribute(hass, "brightness")) == ("L-Breathe", 99)
+    assert (attribute(hass, "effect"), attribute(hass, "brightness")) == ("Runner", 99)
 
 
-@pytest.mark.parametrize("effect", sorted(NAMES))
+@pytest.mark.parametrize("effect", NAMES)
 async def test_no_effect_changes_the_brightness_the_user_set(
     hass: HomeAssistant, clock: FakeTime, effect: str
 ) -> None:
-    # Tide needs an adjustable white, and all others show colours.
-    lights = [FakeLight(f"l{i}", clock, modes=("rgb", "color_temp")) for i in range(5)]
+    lights = [FakeLight(f"l{i}", clock) for i in range(5)]
     await add_strip(hass, *lights)
     await call(hass, "light.turn_on", effect=effect, brightness=80)
     states = async_capture_events(hass, "state_changed")
@@ -210,7 +207,7 @@ async def test_no_effect_changes_the_brightness_the_user_set(
     await clock.passes(20)
 
     assert attribute(hass, "brightness") == 80
-    # Frames do not write the state of the strip at all, so they cannot fill the history with it.
+    # Neither frames nor fades write the state of the strip, so they cannot fill the history.
     assert not [event for event in states if event.data["entity_id"] == "light.shelf"]
     # The lights never get brighter than the user wants.
     assert max(call.data.get("brightness", 0) for light in lights for call in light.calls) <= 80
@@ -279,73 +276,44 @@ async def test_the_colours_fade_over_in_the_time_that_was_asked_for(
     assert light.calls[-1].at - light.calls[0].at == pytest.approx(2.9, abs=0.11)
 
 
-async def test_choosing_an_effect_brings_its_own_settings(
-    hass: HomeAssistant, clock: FakeTime
-) -> None:
-    await add_strip(hass, FakeLight("a", clock))
-
-    await call(hass, "light.turn_on", effect="L-Color Clouds")
-
-    # What WLED presets with this effect, from the manifest.
-    presets = EFFECTS["FX_MODE_COLORCLOUDS"].meta.defaults_raw
-    assert presets is not None
-    assert f"sx={attribute(hass, 'speed')}" in presets
-    assert f"ix={attribute(hass, 'intensity')}" in presets
-
-
 async def test_choosing_the_running_effect_again_changes_nothing(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
-    entry = await add_strip(hass, FakeLight("a", clock))
-    await call(hass, "light.turn_on", effect="L-Breathe")
-    await call(hass, "fauxled.set_speed", speed=200)
+    light = FakeLight("a", clock)
+    entry = await add_strip(hass, light)
+    await call(hass, "light.turn_on", effect="Runner")
+    await control(hass, SECONDS, 2)
     await clock.passes(5)
-    before = entry.runtime_data.look["effect_ms"]
+    told = len(light.calls)
 
-    await call(hass, "light.turn_on", effect="L-Breathe")
+    await call(hass, "light.turn_on", effect="Runner")
 
-    assert entry.runtime_data.look["effect_ms"] == before > 0
-    assert attribute(hass, "speed") == 200
+    # It just goes on: five seconds are two and a half ticks.
+    assert entry.runtime_data.look["native"]["phase"] == pytest.approx(5 / 2)
+    assert len(light.calls) == told
+    assert attribute(hass, "seconds_per_spot") == 2
 
 
 async def test_an_effect_begins_again_when_the_strip_is_switched_on_with_it(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     light = FakeLight("a", clock)
-    await add_strip(hass, light)
-    await call(hass, "light.turn_on", effect="L-Sunrise", brightness=255)
-    await call(hass, "fauxled.set_speed", speed=1)  # a sunrise of a minute
-    await clock.passes(70)
-    assert (light.is_on, light.rgb_color, light.brightness) == (True, (255, 255, 255), 255)
+    entry = await add_strip(hass, light)
+    await call(hass, "light.turn_on", effect="Runner")
+    await control(hass, SECONDS, 2)
+    await clock.passes(1)
+    first = light.last
+    await clock.passes(20)
+    assert light.last != first
 
     await call(hass, "light.turn_off")
     await clock.passes(1)
-    await call(hass, "light.turn_on", effect="L-Sunrise")  # the next morning
+    await call(hass, "light.turn_on", effect="Runner")  # the next evening
+
+    assert entry.runtime_data.look["native"]["phase"] == 0
+    assert attribute(hass, "seconds_per_spot") == 2
     await clock.passes(1)
-
-    assert not light.is_on
-    assert attribute(hass, "speed") == 1
-    await clock.passes(70)
-    assert (light.is_on, light.rgb_color, light.brightness) == (True, (255, 255, 255), 255)
-
-
-async def test_a_slow_transition_starts_from_what_the_strip_showed(
-    hass: HomeAssistant, clock: FakeTime
-) -> None:
-    light = FakeLight("a", clock)
-    await add_strip(hass, light)
-    await call(hass, "light.turn_on", effect="L-Rainbow", brightness=255)
-    await clock.passes(3)
-    shown = light.rgb_color
-
-    await call(hass, "fauxled.set_effect", effect="L-Slow Transition")
-    await call(hass, "fauxled.set_speed", speed=1)  # a minute
-    await call(hass, "fauxled.set_palette", palette="Sunset")
-    await clock.passes(1)
-
-    assert light.rgb_color == pytest.approx(shown, abs=8)
-    await clock.passes(60)
-    assert (light.rgb_color, light.brightness) == ((255, 0, 0), 181)  # where the palette starts
+    assert light.last["rgb_color"] == first["rgb_color"]
 
 
 async def test_a_scene_brings_back_the_effect_the_brightness_and_the_colour(
@@ -354,23 +322,23 @@ async def test_a_scene_brings_back_the_effect_the_brightness_and_the_colour(
     await add_strip(hass, FakeLight("a", clock))
     assert await async_setup_component(hass, "scene", {})
     await hass.async_block_till_done()
-    await call(hass, "light.turn_on", effect="L-Breathe", brightness=77, rgb_color=(0, 255, 0))
+    await call(hass, "light.turn_on", effect="Solid", brightness=77, rgb_color=(0, 255, 0))
     snapshot = {"scene_id": "calm", "snapshot_entities": ["light.shelf"]}
     await hass.services.async_call("scene", "create", snapshot, blocking=True)
-    await call(hass, "light.turn_on", effect="L-Rainbow", brightness=200)
+    await call(hass, "light.turn_on", effect="Runner", brightness=200)
 
     calm = {"entity_id": "scene.calm"}
     await hass.services.async_call("scene", "turn_on", calm, blocking=True)
 
     look = [attribute(hass, name) for name in ("effect", "brightness", "rgb_color")]
-    assert look == ["L-Breathe", 77, (0, 255, 0)]
+    assert look == ["Solid", 77, (0, 255, 0)]
 
 
 async def test_an_unknown_effect_is_refused(hass: HomeAssistant, clock: FakeTime) -> None:
     await add_strip(hass, FakeLight("a", clock))
 
-    with pytest.raises(ServiceValidationError, match="Image"):
-        await call(hass, "light.turn_on", effect="Image")
+    with pytest.raises(ServiceValidationError, match="FauxLed has no effect called Sunbeam"):
+        await call(hass, "light.turn_on", effect="Sunbeam")
 
     assert shelf(hass).state == "off"
 
@@ -380,12 +348,15 @@ async def test_the_controls_are_attributes(hass: HomeAssistant, clock: FakeTime)
     await call(hass, "light.turn_on")
 
     attributes = shelf(hass).attributes
-    assert {name: attributes[name] for name in ("speed", "intensity", "palette")} == {
-        "speed": 128,
-        "intensity": 128,
+    wanted = {
         "palette": "Default",
+        "master_speed": 1,
+        "seconds_per_spot": 1,
+        "direction": "forward",
+        "intensity": 0,
     }
-    assert attributes["master_speed"] == 1
+    wanted |= {"softness": 100, "depth": 80, "width": 0}
+    assert {name: attributes[name] for name in wanted} == wanted
     assert attributes["colors"] == [[255, 160, 0], [0, 0, 0], [0, 0, 0]]
     assert len(attributes["palette_list"]) == 73
 
@@ -413,7 +384,7 @@ async def test_the_strip_is_available_as_long_as_one_light_is(hass: HomeAssistan
 # --- what it remembers (S9, H5) -------------------------------------------------------------------
 
 
-RUNNING = {"on": True, "brightness": 77, "strip": {"effect": "FX_MODE_RAINBOW_CYCLE"}}
+RUNNING = {"on": True, "brightness": 77, "strip": {"effect": "FAUXLED_RUNNER"}}
 
 
 def remembered(hass: HomeAssistant, saved: Any) -> None:
@@ -423,10 +394,10 @@ def remembered(hass: HomeAssistant, saved: Any) -> None:
 async def saved_look(hass: HomeAssistant, clock: FakeTime) -> dict[str, Any]:
     """Return what a strip saves after it was used for a while, and remove it."""
     entry = await add_strip(hass, FakeLight("a", clock))
-    await call(hass, "light.turn_on", effect="L-Color Clouds", brightness=77)
+    await call(hass, "light.turn_on", effect="Runner", brightness=77)
     await call(hass, "fauxled.set_palette", palette="Ocean")
-    await call(hass, "fauxled.set_speed", speed=33, master_speed=2.5)
-    await call(hass, "fauxled.set_intensity", intensity=44)
+    await call(hass, "fauxled.set_speed", master_speed=2.5)
+    await control(hass, SECONDS, 7)
     await clock.passes(10)
     saved: dict[str, Any] = entry.runtime_data.saved
     await hass.config_entries.async_remove(entry.entry_id)
@@ -444,17 +415,17 @@ async def test_the_strip_goes_on_after_a_restart(hass: HomeAssistant, clock: Fak
     assert state.state == "on"
     assert {
         name: state.attributes[name]
-        for name in ("effect", "brightness", "palette", "speed", "master_speed", "intensity")
+        for name in ("effect", "brightness", "palette", "master_speed", "seconds_per_spot")
     } == {
-        "effect": "L-Color Clouds",
+        "effect": "Runner",
         "brightness": 77,
         "palette": "Ocean",
-        "speed": 33,
         "master_speed": 2.5,
-        "intensity": 44,
+        "seconds_per_spot": 7,
     }
-    # It goes on with the next frame, not from the beginning.
-    assert entry.runtime_data.look["effect_ms"] == pytest.approx(saved["strip"]["effect_ms"])
+    # It goes on from there, and not from the beginning.
+    assert entry.runtime_data.look["native"] == saved["strip"]["native"]
+    assert saved["strip"]["native"]["phase"] > 1
     await clock.passes(1)
     assert light.calls
 
@@ -470,7 +441,7 @@ async def test_a_strip_that_was_off_stays_off(hass: HomeAssistant, clock: FakeTi
     assert shelf(hass).state == "off"
     assert light.calls == []
     await call(hass, "light.turn_on")
-    assert (attribute(hass, "effect"), attribute(hass, "brightness")) == ("L-Color Clouds", 77)
+    assert (attribute(hass, "effect"), attribute(hass, "brightness")) == ("Runner", 77)
 
 
 async def test_lights_that_are_late_after_a_restart_join_in(
@@ -484,8 +455,7 @@ async def test_lights_that_are_late_after_a_restart_join_in(
     await add_lights(hass, late)
     await clock.passes(1)
 
-    assert late.calls[0].data["transition"] == 0.75
-    assert len(late.calls) > 1
+    assert {*late.calls[0].data} == {"rgb_color", "brightness", "transition"}
 
 
 async def test_the_animation_waits_until_home_assistant_has_started(
@@ -507,7 +477,7 @@ async def test_the_animation_waits_until_home_assistant_has_started(
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
     await clock.passes(1)
 
-    assert len(light.calls) > 1
+    assert light.calls
 
 
 @pytest.mark.parametrize("service", ["turn_on", "turn_off"])
@@ -526,7 +496,7 @@ async def test_the_user_can_switch_before_home_assistant_has_started(
 
     assert shelf(hass).state == service.removeprefix("turn_")
     assert light.is_on == (service == "turn_on")
-    assert (len(light.calls) > 1) == (service == "turn_on")
+    assert {call.service for call in light.calls} == {service}
 
 
 @pytest.mark.parametrize(
@@ -536,8 +506,8 @@ async def test_the_user_can_switch_before_home_assistant_has_started(
         {"on": "yes", "brightness": 1, "strip": {}},
         {"on": True, "brightness": 0, "strip": {}},
         {"on": True, "brightness": 1, "strip": None},
-        {"on": True, "brightness": 1, "strip": {"effect": "FX_MODE_GONE"}},
-        {"on": True, "brightness": 1, "strip": {"speed": 256}},
+        {"on": True, "brightness": 1, "strip": {"effect": "Sunbeam"}},
+        {"on": True, "brightness": 1, "strip": {"palette": 73}},
     ],
 )
 async def test_damaged_memory_is_reported_and_ignored(
@@ -554,14 +524,15 @@ async def test_damaged_memory_is_reported_and_ignored(
 async def test_a_reload_does_not_interrupt_the_show(hass: HomeAssistant, clock: FakeTime) -> None:
     light = FakeLight("a", clock)
     entry = await add_strip(hass, light)
-    await call(hass, "light.turn_on", effect="L-Rainbow", brightness=50)
-    await clock.passes(3)
-    before = entry.runtime_data.look["effect_ms"]
+    await call(hass, "light.turn_on", effect="Runner", brightness=50)
+    await clock.passes(30)
+    before = entry.runtime_data.look["native"]["phase"]
     light.calls.clear()
 
     assert await hass.config_entries.async_reload(entry.entry_id)
     await clock.passes(1)
 
     assert (shelf(hass).state, attribute(hass, "brightness")) == ("on", 50)
-    assert entry.runtime_data.look["effect_ms"] == pytest.approx(before + 1000, abs=1)
+    # It went on for a second, which is one tick.
+    assert before < entry.runtime_data.look["native"]["phase"] <= before + 1
     assert {call.service for call in light.calls} == {"turn_on"}

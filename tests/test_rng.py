@@ -1,6 +1,6 @@
 """Random numbers depend on the seed and the key, and on nothing else."""
 
-from statistics import correlation, fmean
+from statistics import fmean
 
 import pytest
 from hypothesis import given
@@ -9,7 +9,6 @@ from hypothesis import strategies as st
 from fauxled.rng import Random, scramble
 
 keys = st.lists(st.integers(-(2**70), 2**70), max_size=4)
-places = st.floats(-1e6, 1e6)
 
 
 def test_the_generator_is_splitmix64() -> None:
@@ -50,32 +49,3 @@ def test_numbers_are_spread_evenly() -> None:
 
     assert fmean(draws) == pytest.approx(0.5, abs=0.01)
     assert all(900 < count < 1100 for count in tenths)
-
-
-@given(places, places)
-def test_noise_stays_within_0_and_1(x: float, y: float) -> None:
-    assert 0 <= Random(5).noise(0, x, y) <= 1
-
-
-@given(st.floats(-1000, 1000), st.floats(-1000, 1000))
-def test_noise_has_no_steps(x: float, y: float) -> None:
-    random = Random(5)
-
-    # Smoothstep is never steeper than 1.5, and two numbers never differ by more than 1.
-    assert abs(random.noise(0, x + 0.01, y) - random.noise(0, x, y)) < 0.0151
-    assert abs(random.noise(0, x, y + 0.01) - random.noise(0, x, y)) < 0.0151
-
-
-def test_noise_passes_through_the_numbers_of_its_grid() -> None:
-    random = Random(5)
-
-    assert random.noise(4, 3.0, -2.0) == random(4, -2, 3)
-
-
-def test_distant_points_and_other_channels_are_unrelated() -> None:
-    random = Random(5)
-    points = [(i * 1.7, i * 0.9) for i in range(5000)]
-    here = [random.noise(0, x, y) for x, y in points]
-
-    assert abs(correlation(here, [random.noise(0, x + 2, y) for x, y in points])) < 0.05
-    assert abs(correlation(here, [random.noise(1, x, y) for x, y in points])) < 0.05

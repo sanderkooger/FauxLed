@@ -1,8 +1,10 @@
-"""Fixture adapters: from a colour of the strip to what one light can be told.
+"""Fixture adapters: from a command of the engine to what Home Assistant can tell one light.
 
 An adapter speaks the best colour mode of its light, leaves out what the light was already told and
 notices colours the light cannot show. It knows nothing of Home Assistant's event loop: the worker
 thread of the strip uses it. docs/adr/0003 explains the choices.
+
+It also is what the engine knows of a light of Home Assistant: its ``abilities`` (docs/adr/0026).
 """
 
 from collections.abc import Mapping
@@ -29,7 +31,12 @@ from homeassistant.components.light.const import (
     ColorMode,
     LightEntityFeature,
 )
-from homeassistant.const import ATTR_SUPPORTED_FEATURES, SERVICE_TURN_OFF, SERVICE_TURN_ON
+from homeassistant.const import (
+    ATTR_ASSUMED_STATE,
+    ATTR_SUPPORTED_FEATURES,
+    SERVICE_TURN_OFF,
+    SERVICE_TURN_ON,
+)
 from homeassistant.util.color import color_rgb_to_rgbww, color_temperature_to_rgbww
 
 from fauxled.color import (
@@ -44,6 +51,7 @@ from fauxled.color import (
     rgb_to_xy,
     temperature_to_rgb,
 )
+from fauxled.driver import Abilities, Command, Fading, Mode
 
 # Modes that show colour, best first: white LEDs make better whites than coloured ones do, and xy
 # says exactly which colour is meant, while hs depends on the light.
@@ -60,7 +68,16 @@ ABILITIES = (
     ATTR_SUPPORTED_FEATURES,
     ATTR_MIN_COLOR_TEMP_KELVIN,
     ATTR_MAX_COLOR_TEMP_KELVIN,
+    ATTR_ASSUMED_STATE,
 )
+
+# What Home Assistant does not say about a light, as it was measured on 28 December 2026 on five
+# KAJPLATS bulbs of IKEA, over Matter: they keep to every transition from 0.3 to 10 seconds, in
+# tenths. Nobody knows yet of a light that is different, so all of them are driven like this.
+FADING = Fading(step=0.1, shortest=0.3, longest=10.0)
+LEVELS = 255  # the steps of a brightness in Home Assistant
+# How long a command keeps the network busy. With five bulbs, that allows ticks of half a second.
+AIRTIME = 0.1
 
 # The largest difference per channel that is not worth sending, as in fauxled.engine (S7).
 _TOLERANCE = 1
@@ -81,16 +98,12 @@ class Capabilities:
     transition: bool  # it can change over a while by itself
     min_kelvin: int
     max_kelvin: int
-
-    @property
-    def white_apart(self) -> bool:
-        """Whether the light makes plain white light in another way than colours (S4)."""
-        return self.white is not None and self.mode in COLOR_MODES
+    reports: bool = True  # Home Assistant hears from it what it does, and does not only assume it
 
     @classmethod
     def probe(cls, attributes: Mapping[str, Any]) -> Self:
         """Read the capabilities from the attributes of a light's state."""
-        modes, features, min_kelvin, max_kelvin = map(attributes.get, ABILITIES)
+        modes, features, min_kelvin, max_kelvin, assumed = map(attributes.get, ABILITIES)
 
         def best(known: tuple[ColorMode, ...]) -> ColorMode | None:
             return next((mode for mode in known if mode in (modes or ())), None)
@@ -101,6 +114,7 @@ class Capabilities:
             transition=bool((features or 0) & LightEntityFeature.TRANSITION),
             min_kelvin=min_kelvin or DEFAULT_MIN_KELVIN,
             max_kelvin=max_kelvin or DEFAULT_MAX_KELVIN,
+            reports=not assumed,
         )
 
 
@@ -112,8 +126,8 @@ class Calibration:
     transition: bool = True  # false for a light that handles transitions badly
 
 
-class Command(NamedTuple):
-    """A service of the light integration, and its data without the light."""
+class Message(NamedTuple):
+    """A command in the words of Home Assistant: a service for lights, and its data."""
 
     service: str
     data: dict[str, Any]
@@ -134,34 +148,51 @@ class Adapter:
         """Start with a light that has not been told anything."""
         self.fades = capabilities.transition and calibration.transition
         self.clipped = False  # true once a colour came along that the light cannot show (C3)
+        self.abilities = _abilities(capabilities, fades=self.fades)
         self._capabilities = capabilities
         self._share = calibration.brightness / 100
         self.forget()
 
     def forget(self) -> None:
         """Assume nothing about the light, so that the next command tells it everything."""
+        self._color: RGB | None = None  # what it was asked for last,
+        self._level: float | None = None  # which holds until something else is
         self._full: RGB | None = None  # the last colour, at full value
         self._white: ColorTemperature | None = None  # and its temperature, if that was asked for
         self._look = _Look({}, 0, False)
         self._told: dict[str, Any] = {}
         self._off = False
 
-    def command(
+    def translate(self, command: Command) -> Message | None:
+        """Put a command of the engine in the words of Home Assistant.
+
+        What it leaves out stays as it is. Return None if the light has nothing to do for it.
+        """
+        if command.anew:
+            self.forget()
+        color = self._color if command.color is None else command.color
+        level = self._level if command.level is None else command.level
+        if color is None or level is None:
+            return None  # this light was just exchanged for another one, and will join in
+        message = self.message(color, level, command.transition, command.white)
+        self._color, self._level = color, level
+        return message
+
+    def message(
         self,
         color: RGB,
         level: float,
-        transition: float,
+        transition: float | None,
         white: ColorTemperature | None = None,
-    ) -> Command | None:
-        """Return what to tell the light to show a colour, or None if it already does.
+    ) -> Message | None:
+        """Return what to tell the light, or None if it already shows this colour at this level.
 
-        ``level`` is the master level of the strip, 0-1, and ``transition`` is in seconds. The
-        colour is always sent at its full value, and how dark it is goes into the brightness. Each
-        of the two is left out while it stays the same, so a frame that changes only the colour does
-        not touch the brightness (S5).
+        The colour is always sent at its full value, and how dark it is goes into the brightness.
+        Each of the two is left out while it stays the same, so a command that changes only the
+        colour does not touch the brightness (S5). Black switches the light off.
 
-        ``white`` is the temperature of the colour if the strip is plain white light. Then the light
-        shows it with its white LEDs, if it has some that can (ADR 0010).
+        Plain white light has a temperature as well. The light shows it with its white LEDs, if it
+        has some that can (ADR 0010).
         """
         value = max(color)
         if value == 0:
@@ -169,7 +200,7 @@ class Adapter:
                 return None
             self.forget()
             self._off = True
-            return Command(SERVICE_TURN_OFF, self._timed({}, transition))
+            return Message(SERVICE_TURN_OFF, self._timed({}, transition))
 
         # A dark colour is made of small whole numbers and gives only a rough idea of its hue. The
         # colour stays while it explains the target as well as whole numbers can.
@@ -192,10 +223,25 @@ class Adapter:
         if not news:
             return None
         self._told, self._off = wanted, False
-        return Command(SERVICE_TURN_ON, self._timed(news, transition))
+        return Message(SERVICE_TURN_ON, self._timed(news, transition))
 
-    def _timed(self, data: dict[str, Any], transition: float) -> dict[str, Any]:
-        return {**data, ATTR_TRANSITION: round(transition, 3)} if self.fades else data
+    def _timed(self, data: dict[str, Any], transition: float | None) -> dict[str, Any]:
+        if transition is None or not self.fades:
+            return data
+        return {**data, ATTR_TRANSITION: round(transition, 3)}
+
+
+def _abilities(light: Capabilities, *, fades: bool) -> Abilities:
+    """Return what the engine has to know of a light."""
+    modes = {Mode.COLOR} if light.mode in COLOR_MODES else set()
+    modes |= {Mode.TEMPERATURE} if light.white is not None else set()
+    return Abilities(
+        modes=frozenset(modes or {Mode.WHITE}),
+        fading=FADING if fades else None,
+        levels=LEVELS,
+        reports=light.reports,
+        airtime=AIRTIME,
+    )
 
 
 def _translate(color: RGB, white: ColorTemperature | None, light: Capabilities) -> _Look:

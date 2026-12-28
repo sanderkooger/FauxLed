@@ -3,6 +3,10 @@
 Date: 27 December 2026 · Status: accepted · Scope: the card for dashboards, how a browser gets it,
 and what the integration tells it. This amends H7, which left a card out of v1.
 
+*Amended on 28 December 2026:* [ADR 0024](0024-the-legacy-family-is-removed.md) has removed
+`unsuitable_reasons`, because every effect suits every strip now. A list has nothing pale in it any
+more.
+
 ## Decision
 
 1. **FauxLed brings a card**, `custom:fauxled-card`: a tile like Home Assistant's own for a light,

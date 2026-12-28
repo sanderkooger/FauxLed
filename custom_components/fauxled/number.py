@@ -1,4 +1,4 @@
-"""The speeds, the frame rate and other controls of a strip that are numbers (H2, P2a, K5)."""
+"""The master speed, the frame rate and other controls that are numbers (H2, P2a, K5)."""
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -10,7 +10,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from fauxled.catalogue import CATALOGUE
-from fauxled.effect import TOPS
 from fauxled.engine import MAX_SPEED, MIN_SPEED
 from fauxled.native import LIMITS, MAX_SECONDS, MIN_SECONDS
 
@@ -28,7 +27,7 @@ class FauxLedNumberDescription(NumberEntityDescription):
     value: Callable[[Runtime], float]
     set: Callable[[Runtime, float], Awaitable[None]]
     for_frames: bool = False  # it means nothing while a native effect is on
-    if_used: bool = False  # it means nothing for an effect that does not list this control
+    control: str | None = None  # it means nothing for an effect that does not list this one
     mode: NumberMode = NumberMode.SLIDER
 
 
@@ -36,42 +35,29 @@ async def _set_frame_rate(runtime: Runtime, value: float) -> None:
     runtime.async_set_frame_rate(int(value))
 
 
-def _of_native_effects(name: str, unit: str, mode: NumberMode) -> FauxLedNumberDescription:
-    """Return a control that only some of the native effects have."""
+def _of_native_effects(
+    name: str,
+    unit: str | None = None,
+    mode: NumberMode = NumberMode.SLIDER,
+    key: str | None = None,
+) -> FauxLedNumberDescription:
+    """Return a control that only native effects have, or only some of them."""
     low, high = LIMITS[name]
     return FauxLedNumberDescription(
-        key=name,
+        key=key or name,
         translation_key=name,
         native_min_value=low,
         native_max_value=high,
         native_step=1,
         native_unit_of_measurement=unit,
         mode=mode,
-        if_used=True,
+        control=name,
         value=lambda runtime: runtime.look[name],
         set=lambda runtime, value: runtime.async_set(**{name: value}),
     )
 
 
 NUMBERS = (
-    FauxLedNumberDescription(
-        key="speed",
-        translation_key="speed",
-        native_min_value=0,
-        native_max_value=TOPS["speed"],
-        native_step=1,
-        value=lambda runtime: runtime.look["speed"],
-        set=lambda runtime, value: runtime.async_set(speed=int(value)),
-    ),
-    FauxLedNumberDescription(
-        key="intensity",
-        translation_key="intensity",
-        native_min_value=0,
-        native_max_value=TOPS["intensity"],
-        native_step=1,
-        value=lambda runtime: runtime.look["intensity"],
-        set=lambda runtime, value: runtime.async_set(intensity=int(value)),
-    ),
     FauxLedNumberDescription(
         key="master_speed",
         translation_key="master_speed",
@@ -92,8 +78,11 @@ NUMBERS = (
         value=lambda runtime: runtime.look["seconds_per_spot"],
         set=lambda runtime, value: runtime.async_set(seconds_per_spot=value),
     ),
-    _of_native_effects("softness", PERCENTAGE, NumberMode.SLIDER),
-    _of_native_effects("depth", PERCENTAGE, NumberMode.SLIDER),
+    # Up to 0.6.0, there was a slider with this key for the effects of WLED. It is removed, and
+    # whoever had set it up for one of them must not find it on this.
+    _of_native_effects("intensity", key="native_intensity"),
+    _of_native_effects("softness", PERCENTAGE),
+    _of_native_effects("depth", PERCENTAGE),
     _of_native_effects("width", "spots", NumberMode.BOX),
     FauxLedNumberDescription(
         key="frame_rate",
@@ -134,12 +123,10 @@ class StripNumber(StripControl, NumberEntity):
     def available(self) -> bool:
         """Return whether the number means something for the effect that was chosen."""
         description, runtime = self.entity_description, self._runtime
-        if (
-            description.if_used
-            and description.key not in CATALOGUE[runtime.look["effect"]].controls
-        ):
+        if description.for_frames and runtime.fading:
             return False
-        return not (description.for_frames and runtime.fading)
+        controls = CATALOGUE[runtime.look["effect"]].controls
+        return description.control is None or description.control in controls
 
     @property
     def native_value(self) -> float:

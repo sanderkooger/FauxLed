@@ -17,11 +17,7 @@ from fauxled.color import (
     XY,
     ColorTemperature,
     Oklab,
-    added,
-    cover,
     crossfade,
-    faint,
-    hs_to_rgb,
     hsv_to_rgb,
     linear_to_rgb,
     mix,
@@ -146,7 +142,7 @@ def test_lossless_round_trips(color: RGB) -> None:
 @given(colors)
 @example(BLACK)
 def test_hs_round_trip_keeps_everything_but_brightness(color: RGB) -> None:
-    assert furthest(hs_to_rgb(rgb_to_hs(color)), full_brightness(color)) <= 1
+    assert furthest(hsv_to_rgb(HSV(*rgb_to_hs(color), 100)), full_brightness(color)) <= 1
 
 
 @given(colors)
@@ -330,92 +326,6 @@ def test_a_crossfade_taken_in_steps_is_even_and_arrives() -> None:
 
     assert shown == BLUE
     assert max(strides) < 1.6 * min(strides)
-
-
-@given(colors, colors, amounts)
-def test_a_pixel_that_is_covered_or_not_shows_one_colour(
-    under: RGB, over: RGB, part: float
-) -> None:
-    assert cover(under, over, 0) == under
-    assert cover(under, over, 1) == over
-    assert cover(under, under, part) == under
-
-
-def luminance(color: RGB) -> float:
-    red, green, blue = rgb_to_linear(color)
-    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
-
-
-@pytest.mark.parametrize("ground", [BLACK, RGB(60, 60, 60), BLUE, RGB(255, 160, 0)])
-@pytest.mark.parametrize("light", [WHITE, YELLOW, GREEN, RED])
-def test_a_pixel_gives_as_much_light_as_its_two_parts(ground: RGB, light: RGB) -> None:
-    brighter = max(luminance(ground), luminance(light))
-    for part in (i / 20 for i in range(21)):
-        parts = luminance(ground) * (1 - part) + luminance(light) * part
-        covered = luminance(cover(ground, light, part, mix))
-        assert covered == pytest.approx(parts, abs=0.1 * brighter)
-
-    # This is why it exists: evenly blended, a light between two black pixels almost goes out.
-    assert 2 * luminance(mix(BLACK, light, 0.5)) < 0.3 * luminance(light)
-
-
-def test_a_covered_pixel_does_not_light_up_at_once() -> None:
-    # A hundredth of the light of white looks a fifth as light as white.
-    levels = [rgb_to_oklab(cover(BLACK, WHITE, i / 100)).lightness for i in range(101)]
-
-    assert levels[1] < 0.1
-    assert max(after - before for before, after in pairwise(levels)) < 0.07
-
-
-@pytest.mark.parametrize("light", [WHITE, YELLOW, GREEN, RED, BLUE, RGB(130, 0, 255)])
-def test_on_black_both_blends_cover_a_pixel_alike(light: RGB) -> None:
-    for i in range(1, 20):
-        assert furthest(cover(BLACK, light, i / 20), cover(BLACK, light, i / 20, mix)) <= 1
-
-
-@given(colors, colors, amounts)
-def test_it_does_not_matter_which_colour_covers_the_other(
-    one: RGB, other: RGB, part: float
-) -> None:
-    assert furthest(cover(one, other, part), cover(other, one, 1 - part)) <= 2
-
-
-def test_colours_that_are_equally_light_share_a_pixel_evenly() -> None:
-    red, green = RGB(200, 60, 60), RGB(0, 141, 55)
-    assert rgb_to_oklab(red).lightness == pytest.approx(rgb_to_oklab(green).lightness, abs=0.01)
-
-    for blend in (mix, crossfade):
-        assert furthest(cover(red, green, 0.3, blend), blend(red, green, 0.3)) <= 2
-
-
-@given(colors)
-def test_a_pixel_without_lights_stays_as_it_is(color: RGB) -> None:
-    assert added(color, []) == color
-    assert added(color, [(WHITE, 0)]) == color
-    assert added(BLACK, [(color, 1)]) == color
-
-
-def test_light_adds_up() -> None:
-    assert added(BLACK, [(RED, 1), (GREEN, 1)]) == YELLOW
-    assert added(RED, [(BLUE, 1)]) == MAGENTA
-    assert added(BLACK, [(WHITE, 0.5)]) == RGB(188, 188, 188)  # half the light, not half the value
-    assert added(BLACK, [(WHITE, 0.25)] * 4) == WHITE
-
-
-def test_too_much_light_keeps_its_hue() -> None:
-    orange = RGB(255, 160, 0)
-
-    assert added(BLACK, [(orange, 1)] * 5) == orange
-    assert added(WHITE, [(orange, 1)]).red == 255
-    assert rgb_to_hsv(added(BLACK, [(RED, 3), (BLUE, 1)])).saturation == 100
-
-
-def test_faint_light_is_less_than_a_tenth_of_that_of_white() -> None:
-    assert faint(WHITE) == pytest.approx(0.09)
-    assert faint(GREEN) == pytest.approx(0.126, abs=0.001)
-    assert faint(RED) == pytest.approx(0.423, abs=0.001)
-    assert faint(BLUE) == 1  # all of its light is less
-    assert faint(BLACK) == 1
 
 
 # --- types ----------------------------------------------------------------------------------------

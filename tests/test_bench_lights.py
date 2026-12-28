@@ -35,11 +35,9 @@ from bench_lights import (
     updated,
     version_of,
 )
-from old_names import NAMES
 
 import fauxled
-from fauxled.effects import EFFECTS
-from fauxled.engine import Strip
+from fauxled.catalogue import CATALOGUE
 
 DOCUMENT = f"# Benchmarks\n\nWhat they mean.\n\n{START}\n\n{END}\n\nAfter.\n"
 
@@ -203,28 +201,18 @@ def test_the_framerate_is_what_the_bulbs_answered_or_home_assistant_accepted_in_
     assert re.fullmatch(r"\d{4}-\d\d-\d\d", cells["Date"])
 
 
-def test_every_effect_can_be_asked_for_by_its_old_name(monkeypatch: pytest.MonkeyPatch) -> None:
-    old, new = [name for _, name, _ in NAMES], [name for _, _, name in NAMES]
+def test_the_effects_to_test_can_be_chosen(monkeypatch: pytest.MonkeyPatch) -> None:
+    names = [spec.name for spec in CATALOGUE.values()]
     hass = HomeAssistant("http://nowhere", "")
-    attributes = {"effect_list": new, "unsuitable_effects": []}
+    attributes = {"effect_list": names}
     monkeypatch.setattr(hass, "states", lambda: {"light.shelf": {"attributes": attributes}})
     strip = bench_lights.Strip("light.shelf", ["light.a"], "number.rate", "select.mode")
 
-    for wanted in (old, new, [name.lower() for name in old], None):
-        assert bench_lights._effects(hass, strip, wanted) == new
-    with pytest.raises(BenchError, match=r"there is no effect Disco, L-Solid$"):
-        bench_lights._effects(hass, strip, ["Disco", "Rainbow", "L-Solid"])
-
-
-@pytest.mark.parametrize("length", [1, 2, 5, 8, 20])
-def test_the_effect_gives_no_bulb_a_rest(length: int) -> None:
-    (code,) = [code for code, spec in EFFECTS.items() if spec.name == EFFECT]
-    strip = Strip([str(i) for i in range(length)])
-    strip.select(code)
-
-    frames = [strip.advance(100) for _ in range(SECONDS * 10)]
-
-    assert all(target.changed for frame in frames for target in frame.targets)
+    for wanted in (names, [name.lower() for name in names], None):
+        assert bench_lights._effects(hass, strip, wanted) == names
+    assert bench_lights._effects(hass, strip, ["runner", "SOLID"]) == ["Runner", "Solid"]
+    with pytest.raises(BenchError, match=r"there is no effect Disco, L-Rainbow$"):
+        bench_lights._effects(hass, strip, ["Disco", "Runner", "L-Rainbow"])
 
 
 # --- what is installed ----------------------------------------------------------------------------
@@ -283,7 +271,7 @@ def test_the_working_tree_takes_the_place_of_what_was_installed(
     assert manifest["version"] == "0.0.1+abc"
     for name, origin in {
         "light.py": build_bundle.INTEGRATION / "light.py",
-        "core/data/effects.json": build_bundle.CORE / "data" / "effects.json",
+        "core/data/palettes.json": build_bundle.CORE / "data" / "palettes.json",
         "LICENSE": build_bundle.ROOT / "LICENSE",
     }.items():
         assert (installed / name).read_bytes() == origin.read_bytes()

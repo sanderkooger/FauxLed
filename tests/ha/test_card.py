@@ -18,9 +18,8 @@ from homeassistant.setup import async_setup_component
 
 import fauxled
 from custom_components.fauxled import card
-from fakes import FakeLight, FakeTime, add_strip, call
+from fakes import FakeLight, FakeTime, add_strip, call, control
 from fauxled.catalogue import CATALOGUE
-from fauxled.natives import NATIVES
 from harness import MockConfigEntry
 
 ROOT = Path(__file__).parents[2]
@@ -117,6 +116,7 @@ async def test_the_card_is_tested_with_what_a_strip_really_reports(
         light._attr_min_color_temp_kelvin, light._attr_max_color_temp_kelvin = 1801, 6535
     await add_strip(hass, *lights)
     await call(hass, "light.turn_on", effect="Aurora (native)", brightness=158)
+    await control(hass, "number.shelf_seconds_per_spot", 4)
 
     # The tests in tests/js begin with these states. They have all that the card reads, but only
     # some of the effects and palettes.
@@ -139,23 +139,17 @@ async def test_the_card_is_tested_with_what_a_strip_really_reports(
 
 async def test_the_strip_says_which_number_is_the_pace_of_an_effect(hass: HomeAssistant) -> None:
     await add_strip(hass, *(FakeLight(f"l{i}", modes=("color_temp", "xy")) for i in range(5)))
-    numbers = {"seconds_per_spot": "seconds_per_spot", "speed": "effect_speed"}
 
-    seen = {}
+    with_a_pace = []
     for spec in CATALOGUE.values():
         await call(hass, "fauxled.set_effect", effect=spec.name)
         strip = hass.states.get("light.shelf")
+        number = hass.states.get("number.shelf_seconds_per_spot")
         assert strip is not None
-        seen[spec.name] = [name for name in numbers if name in strip.attributes["controls"]]
-        for name in seen[spec.name]:
-            number = hass.states.get(f"number.shelf_{numbers[name]}")
-            assert number is not None
-            assert float(number.state) == strip.attributes[name]
+        assert number is not None
+        if "seconds_per_spot" in strip.attributes["controls"]:
+            with_a_pace.append(spec.name)
+            assert float(number.state) == strip.attributes["seconds_per_spot"]
 
-    # The popup of the card has a row for that number, and none for an effect without a pace.
-    paces = {
-        spec.name: ["seconds_per_spot" if code in NATIVES else "speed"]
-        for code, spec in CATALOGUE.items()
-    }
-    still = ("Solid", "Spread", "L-Fireworks", "L-Solid Glitter", "L-Solid Pattern Tri")
-    assert seen == paces | {name: [] for name in still}
+    # The popup of the card has a row for that number, and none for Solid, where nothing moves.
+    assert with_a_pace == ["Aurora (native)", "Aurora 2 (native)", "Candle", "Runner"]

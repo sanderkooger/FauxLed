@@ -12,21 +12,23 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from fauxled.catalogue import CATALOGUE
 from fauxled.color import (
     BLACK,
     RGB,
-    WHITE,
     ColorTemperature,
     rgb_to_hsv,
     rgb_to_oklab,
     temperature_to_rgb,
 )
 from fauxled.effect import Settings
-from fauxled.effects import EFFECTS
 from fauxled.engine import Frame, Strip, Target
+from fauxled.native import Motion
 
 RED, GREEN, BLUE = RGB(255, 0, 0), RGB(0, 255, 0), RGB(0, 0, 255)
-CODES = {spec.meta.name: code for code, spec in EFFECTS.items()}
+CODES = {spec.name: code for code, spec in CATALOGUE.items()}
+MOVING = sorted(CODES.keys() - {"Solid"})
+PARTY = 6
 
 
 def strip(effect: str = "Solid", *, length: int = 8, **options: Any) -> Strip:
@@ -88,7 +90,7 @@ def test_the_tick_rate_does_not_change_what_is_shown(name: str) -> None:
 
 def test_ticks_follow_a_monotonic_clock() -> None:
     times = iter([1000.0, 1000.1, 1000.35])
-    ticking, advancing = strip("Rainbow", clock=lambda: next(times)), strip("Rainbow")
+    ticking, advancing = strip("Runner", clock=lambda: next(times)), strip("Runner")
 
     assert [ticking.tick() for _ in range(3)] == [advancing.advance(ms) for ms in (0, 100, 250)]
     assert signature(Strip).parameters["clock"].default is time.monotonic
@@ -101,22 +103,21 @@ def test_time_never_runs_backwards(elapsed: float) -> None:
 
 
 def test_the_master_speed_scales_time() -> None:
-    normal, double = strip("Rainbow"), strip("Rainbow")
+    normal, double = strip("Aurora (native)"), strip("Aurora (native)")
     double.master_speed = 2
 
-    assert normal.advance(500).colors == double.advance(250).colors
+    assert normal.advance(5000).colors == double.advance(2500).colors
 
 
 def test_a_change_of_speed_never_jumps() -> None:
-    rainbow = strip("Rainbow")
-    before = rainbow.advance(12_345)
+    aurora = strip("Aurora (native)")
+    before = aurora.advance(12_345)
 
-    rainbow.settings = replace(rainbow.settings, speed=255)
-    rainbow.master_speed = 5
-    after = rainbow.advance(0)
+    aurora.master_speed = 2
+    after = aurora.advance(0)
 
     assert after.colors == before.colors
-    assert rainbow.advance(10).colors != after.colors  # it goes on at once, without a crossfade
+    assert aurora.advance(100).colors != after.colors  # it goes on at once, without a crossfade
 
 
 @pytest.mark.parametrize("speed", [0, 0.09, 5.1, nan])
@@ -129,80 +130,73 @@ def test_the_master_speed_has_limits(speed: float) -> None:
 
 
 def test_an_effect_can_begin_again_with_its_settings() -> None:
-    wipe = strip("Wipe", crossfade_ms=0)
-    wipe.settings = replace(wipe.settings, speed=200)
-    first = wipe.advance(0).colors
-    assert wipe.advance(500).colors != first
+    runner = strip("Runner", crossfade_ms=0)
+    runner.settings = replace(runner.settings, palette=PARTY)
+    runner.advance(0)
+    first, later = runner.advance(20_000).colors, runner.advance(8000).colors
+    assert later != first
 
-    wipe.restart()
+    runner.restart()
 
-    assert wipe.settings.speed == 200
-    assert wipe.advance(0).colors == first
-
-
-def test_selecting_an_effect_starts_it_with_wleds_defaults() -> None:
-    fireworks = strip("Fireworks")
-
-    assert fireworks.effect == "FX_MODE_FIREWORKS"
-    assert (fireworks.settings.intensity, fireworks.settings.palette) == (192, 11)
+    assert runner.settings.palette == PARTY
+    assert runner.advance(0).colors == later  # until the effect comes to a light
+    assert runner.advance(20_000).colors == first
 
 
-def test_an_effect_without_defaults_keeps_what_was_set() -> None:
-    changed = strip("Solid")
-    changed.settings = replace(changed.settings, intensity=7, color1=RED)
-    changed.select(CODES["Blink"])
+@pytest.mark.parametrize("name", CODES)
+def test_an_effect_keeps_what_was_set(name: str) -> None:
+    changed = strip("Runner")
+    changed.settings = settings = Settings(palette=PARTY, color1=RED)
+    changed.motion = motion = Motion(9, softness=20)
+    changed.select(name)
 
-    assert (changed.settings.intensity, changed.settings.color1) == (7, RED)
+    assert changed.effect == CODES[name]
+    assert (changed.settings, changed.motion) == (settings, motion)
 
 
 def test_an_effect_starts_at_its_beginning() -> None:
-    wipe = strip("Rainbow", crossfade_ms=0)
-    wipe.advance(5000)
-    wipe.select(CODES["Wipe"])
+    runner = strip("Aurora (native)", crossfade_ms=0)
+    runner.advance(5000)
+    runner.select(CODES["Runner"])
 
-    assert wipe.advance(0).colors == strip("Wipe").advance(0).colors
+    assert runner.advance(6000).colors == strip("Runner").advance(6000).colors
 
 
-def test_an_effect_that_is_not_there_yet_is_refused_and_changes_nothing() -> None:
-    unchanged = strip("Rainbow")
+@pytest.mark.parametrize("effect", ["Disco", "", "L-Rainbow", "FX_MODE_RAINBOW_CYCLE", "Swell"])
+def test_an_effect_that_is_not_there_is_refused_and_changes_nothing(effect: str) -> None:
+    # Also one that was there once. Only what a strip has saved may still have it.
+    unchanged = strip("Runner")
     before = unchanged.snapshot()
 
-    with pytest.raises(ValueError, match="FX_MODE_IMAGE"):
-        unchanged.select("FX_MODE_IMAGE")
+    with pytest.raises(ValueError, match=f"there is no effect {effect!r}"):
+        unchanged.select(effect)
     assert unchanged.snapshot() == before
 
 
-@pytest.mark.parametrize("change", [{"color1": BLUE}, {"palette": 11}])
-def test_a_visible_change_fades_over(change: dict[str, Any]) -> None:
-    fading = strip("Breathe", length=3)
-    fading.settings = replace(fading.settings, color1=RED)
-    frames = [fading.advance(1000)]
+@pytest.mark.parametrize(
+    ("name", "change"), [("Solid", {"color1": BLUE}), ("Runner", {"palette": PARTY})]
+)
+def test_a_visible_change_fades_over(name: str, change: dict[str, Any]) -> None:
+    fading = strip(name, length=3)
+    fading.settings, fading.motion = replace(fading.settings, color1=RED), Motion(4)
+    frames = [fading.advance(15_000)]
     fading.settings = replace(fading.settings, **change)
     frames += [fading.advance(25) for _ in range(40)]
 
-    assert largest_step(frames) < 0.1
+    assert 0 < largest_step(frames) < 0.1
 
 
-@pytest.mark.parametrize("name", sorted(CODES.keys() - {"Solid Glitter"}))  # it has the next test
+@pytest.mark.parametrize("name", MOVING)
 def test_selecting_an_effect_never_flashes(name: str) -> None:
     changing = strip("Solid", length=5)
     changing.settings = replace(changing.settings, color1=BLUE)
     frames = [changing.advance(0)]
     changing.select(CODES[name])
-    frames += [changing.advance(25) for _ in range(20)]  # not the end, where sparks may flash again
+    frames += [changing.advance(25) for _ in range(40)]
+    changing.select("Solid")
+    frames += [changing.advance(25) for _ in range(40)]
 
     assert largest_step(frames) < 0.12
-
-
-def test_an_effect_that_looks_like_the_one_before_it_needs_no_crossfade() -> None:
-    changing = strip("Solid", length=5)
-    changing.settings = replace(changing.settings, color1=BLUE)
-    changing.advance(0)
-    changing.select(CODES["Solid Glitter"])
-    frames = [changing.advance(25).colors for _ in range(80)]
-
-    assert set(frames[0]) == {BLUE}
-    assert {color for frame in frames for color in frame} == {BLUE, WHITE}  # its own sparkles
 
 
 def test_a_crossfade_takes_the_set_time_and_never_shows_white() -> None:
@@ -233,12 +227,14 @@ def test_nothing_fades_before_the_first_frame() -> None:
     assert set(fresh.advance(0).colors) == {GREEN}
 
 
-def test_a_change_that_does_not_show_yet_needs_no_crossfade() -> None:
-    blinking = strip("Blink")
-    blinking.advance(100)
-    blinking.settings = replace(blinking.settings, color2=BLUE)  # Blink now shows its first colour
+def test_a_change_that_does_not_show_needs_no_crossfade() -> None:
+    changed, other = strip("Runner"), strip("Runner")
+    for running in (changed, other):
+        running.advance(1000)
+    changed.settings = replace(changed.settings, color2=BLUE)  # its palette is made of others
 
-    assert set(blinking.advance(1300).colors) == {BLUE}
+    # During a crossfade, it would be behind.
+    assert changed.advance(300).colors == other.advance(300).colors
 
 
 # --- skipped targets ------------------------------------------------------------------------------
@@ -285,213 +281,6 @@ def test_only_a_fixture_of_the_strip_can_be_sent_again() -> None:
         strip().resend("light.99")
 
 
-# --- what the strip showed before the last change -------------------------------------------------
-
-
-def changing(minutes: int = 10, *, start: RGB = RED, end: RGB = BLUE, length: int = 2) -> Strip:
-    """Return a strip that has just begun to change its colour slowly."""
-    slow = strip("Solid", length=length, crossfade_ms=0)
-    slow.settings = replace(slow.settings, color1=start)
-    slow.advance(60_000)
-    slow.select(CODES["Slow Transition"])
-    slow.settings = replace(slow.settings, color1=end, speed=minutes)
-    return slow
-
-
-def test_a_slow_transition_starts_from_what_the_strip_showed() -> None:
-    slow = changing(10)
-
-    assert slow.advance(0).colors == (RED,) * 2
-    assert slow.advance(599_000).colors != (BLUE,) * 2
-    assert slow.advance(1000).colors == (BLUE,) * 2
-
-
-def test_another_colour_starts_a_slow_transition_anew_without_a_jump() -> None:
-    slow = changing(10)
-    halfway = slow.advance(300_000).colors
-    slow.settings = replace(slow.settings, color1=GREEN)
-
-    assert halfway not in ((RED,) * 2, (BLUE,) * 2)
-    assert slow.advance(0).colors == halfway
-    assert slow.advance(599_000).colors != (GREEN,) * 2
-    assert slow.advance(1000).colors == (GREEN,) * 2
-
-
-def test_a_slow_transition_starts_from_the_middle_of_a_crossfade_if_that_is_shown() -> None:
-    fading = strip("Solid", length=1, crossfade_ms=1000)
-    fading.settings = replace(fading.settings, color1=RED)
-    fading.advance(1000)
-    fading.settings = replace(fading.settings, color1=BLUE)
-    between = fading.advance(500).colors
-
-    fading.crossfade_ms = 0
-    fading.select(CODES["Slow Transition"])
-    fading.settings = replace(fading.settings, speed=10)
-
-    assert between not in ((RED,), (BLUE,))
-    assert fading.advance(0).colors == between
-    assert fading.advance(300_000).colors not in (between, (BLUE,))
-    assert fading.advance(300_000).colors == (BLUE,)
-
-
-def test_the_same_settings_again_do_not_start_a_slow_transition_anew() -> None:
-    slow = changing(10)
-    slow.advance(300_000)
-    slow.settings = replace(slow.settings)
-
-    assert slow.advance(300_000).colors == (BLUE,) * 2
-
-
-def test_a_strip_that_has_not_shown_anything_comes_up_from_dark() -> None:
-    fresh = strip("Slow Transition", length=1)
-    fresh.settings = replace(fresh.settings, color1=WHITE, speed=1)
-
-    assert fresh.advance(0).colors == (BLACK,)
-    assert BLACK < fresh.advance(30_000).colors[0] < WHITE
-    assert fresh.advance(30_000).colors == (WHITE,)
-
-
-def test_a_slow_transition_goes_on_after_a_restart() -> None:
-    old = changing(10)
-    old.advance(200_000)
-    new = Strip(old.fixtures)
-    new.restore(json.loads(json.dumps(old.snapshot())))
-
-    assert new.advance(100_000).colors == old.advance(100_000).colors
-    assert new.advance(300_000).colors == (BLUE,) * 2
-
-
-def test_a_restored_strip_that_is_changed_before_its_first_frame_starts_from_its_old_look() -> None:
-    old = changing(10)
-    old.advance(600_000)
-    new = Strip(old.fixtures, crossfade_ms=0)
-    new.restore(old.snapshot())
-    new.settings = replace(new.settings, color1=GREEN)
-
-    assert new.advance(0).colors == (BLUE,) * 2
-
-
-def test_a_light_that_was_added_since_the_state_was_saved_comes_up_from_dark() -> None:
-    state = changing(10, length=2).snapshot()
-    longer, shorter = Strip("abc"), Strip("a")
-    longer.restore(state)
-    shorter.restore(state)
-
-    assert longer.advance(0).colors == (RED, RED, BLACK)
-    assert shorter.advance(0).colors == (RED,)
-
-
-# --- particles, which an effect remembers from step to step ---------------------------------------
-
-PARTICLES = sorted(name for name, code in CODES.items() if EFFECTS[code].step)
-
-
-def places(playing: Strip) -> list[float]:
-    """Return where the particles are."""
-    memory = playing.snapshot()["memory"]
-    assert memory is not None
-    return [particle[0] for particle in memory[1]]
-
-
-def busy(name: str, **options: Any) -> Strip:
-    """Return a strip on which an effect has had some time, and has particles right now."""
-    playing = strip(name, **options)
-    playing.advance(4000)
-    while not places(playing):
-        playing.advance(100)
-    return playing
-
-
-def test_only_an_effect_with_a_step_has_a_memory() -> None:
-    assert all(strip(name).snapshot()["memory"] is None for name in ("Solid", "Fire 2012"))
-    assert {name for name in CODES if name.startswith("PS ")} == set(PARTICLES)
-
-
-def test_a_strip_shows_the_particles_where_they_are() -> None:
-    playing, seen = strip("PS Hourglass"), set()
-    for _ in range(200):
-        first = playing.advance(250).colors[0]
-        memory = playing.snapshot()["memory"]
-        if not any(v for _, v, *_ in memory[1]):  # all grains lie still, either below or above
-            assert (first != BLACK) == (0 in places(playing))
-            seen.add(first != BLACK)
-
-    assert seen == {True, False}
-
-
-@pytest.mark.parametrize("name", PARTICLES)
-def test_no_change_of_speed_moves_a_particle(name: str) -> None:
-    playing = busy(name)
-    before = playing.advance(0).colors
-    memory = playing.snapshot()["memory"]
-
-    playing.master_speed = 5
-    assert playing.advance(0).colors == before
-    playing.settings = replace(playing.settings, speed=255 - playing.settings.speed)
-
-    assert playing.snapshot()["memory"] == memory
-
-
-@pytest.mark.parametrize(
-    ("name", "change"),
-    [
-        ("PS Pinball", {"custom3": 31}),
-        ("PS DripDrop", {"custom3": 0}),
-        ("PS Starburst", {"check1": True}),
-        ("PS Spray 1D", {"custom3": 31}),
-    ],
-)
-def test_another_gravity_pulls_at_the_particles_that_there_are(
-    name: str, change: dict[str, int]
-) -> None:
-    changed, other = strip(name), strip(name)
-    for playing in (changed, other):
-        playing.settings = replace(playing.settings, intensity=255)  # so that there are always some
-        playing.advance(3000)
-    changed.settings = replace(changed.settings, **change)
-
-    assert changed.advance(0).colors == other.advance(0).colors  # so it needs no crossfade
-    assert places(changed) == places(other)
-    changed.advance(150)
-    other.advance(150)
-    assert places(changed) != places(other)
-
-
-def test_an_effect_that_begins_again_has_forgotten_its_particles() -> None:
-    playing = strip("PS Pinball")
-    first = [playing.advance(100).colors for _ in range(50)]
-
-    playing.restart()
-    assert places(playing) == []
-    again = [playing.advance(100).colors for _ in range(50)]
-    assert again[20:] == first[20:]  # when the crossfade is over
-
-    playing.select(CODES["PS Chase"])
-    assert places(playing) == []
-
-
-@pytest.mark.parametrize("name", PARTICLES)
-def test_the_particles_of_a_restored_strip_go_on_from_where_they_were(name: str) -> None:
-    old = busy(name, seed=7)
-    new = Strip(old.fixtures)
-    new.restore(json.loads(json.dumps(old.snapshot())))
-
-    assert places(new) == places(old)
-    assert [new.advance(130).colors for _ in range(40)] == [
-        old.advance(130).colors for _ in range(40)
-    ]
-
-
-@pytest.mark.parametrize("name", PARTICLES)
-@pytest.mark.parametrize("length", [1, 3, 30])
-def test_the_particles_find_their_way_on_a_strip_of_another_length(name: str, length: int) -> None:
-    new = Strip([str(i) for i in range(length)])
-    new.restore(busy(name).snapshot())
-
-    assert len(new.advance(0).colors) == length
-    assert len({new.advance(500).colors for _ in range(40)}) > 1 or length == 1
-
-
 # --- plain white light ----------------------------------------------------------------------------
 
 
@@ -516,7 +305,7 @@ def test_a_strip_is_plain_white_with_solid_and_a_temperature() -> None:
     assert (frame.white, frame.colors) == (WARM, shown(WARM))
 
 
-@pytest.mark.parametrize("name", sorted(CODES.keys() - {"Solid"}))
+@pytest.mark.parametrize("name", MOVING)
 def test_no_other_effect_is_plain_white(name: str) -> None:
     moving = strip(name)
     turn_white(moving, WARM)
@@ -526,7 +315,7 @@ def test_no_other_effect_is_plain_white(name: str) -> None:
     assert {moving.advance(250).white for _ in range(8)} == {None}
 
 
-@pytest.mark.parametrize("name", ["Solid", "Rainbow"])
+@pytest.mark.parametrize("name", ["Solid", "Runner"])
 def test_lights_with_a_mode_for_white_change_to_it_and_back_at_once(name: str) -> None:
     cut = strip(name, crossfade_ms=5000, white_apart=True)
     cut.advance(0)
@@ -541,8 +330,11 @@ def test_lights_with_a_mode_for_white_change_to_it_and_back_at_once(name: str) -
     cut.settings = replace(cut.settings, color1=BLUE)
     twin = strip(name)
     twin.settings = cut.settings
-    frame = cut.advance(100)
-    assert (frame.white, frame.colors) == (None, twin.advance(100).colors)
+    # Runner comes to the lights one by one. Those that wait for it stay as they are.
+    seconds = 9 if cut.native else 0
+    assert cut.advance(100).white is None
+    frame = cut.advance(1000 * seconds)
+    assert (frame.white, frame.colors) == (None, twin.advance(100 + 1000 * seconds).colors)
 
     # All other changes still fade.
     cut.settings = replace(cut.settings, color1=RGB(255, 0, 0), palette=2)
@@ -550,8 +342,8 @@ def test_lights_with_a_mode_for_white_change_to_it_and_back_at_once(name: str) -
 
 
 def test_white_comes_at_once_whatever_was_set_on_the_way_to_it() -> None:
-    cut = strip("Rainbow", white_apart=True)
-    turn_white(cut, WARM)  # Rainbow does not show it
+    cut = strip("Runner", white_apart=True)
+    turn_white(cut, WARM)  # Runner does not show it
     cut.advance(0)
 
     cut.select(CODES["Solid"])
@@ -559,7 +351,7 @@ def test_white_comes_at_once_whatever_was_set_on_the_way_to_it() -> None:
     assert cut.advance(100).white == COLD
 
     # And white stays white, although there was an effect in between that nobody has seen.
-    cut.select(CODES["Rainbow"])
+    cut.select(CODES["Runner"])
     cut.select(CODES["Solid"])
     turn_white(cut, WARM)
     whites = [cut.advance(100).white for _ in range(8)]
@@ -666,7 +458,7 @@ def test_a_white_and_a_colour_that_look_the_same_are_not_the_same() -> None:
 
 
 def test_a_white_first_colour_waits_for_solid() -> None:
-    white = strip("Breathe")
+    white = strip("Runner")
     turn_white(white, WARM)
     assert white.advance(0).white is None
 
@@ -706,30 +498,22 @@ def test_plain_white_goes_on_after_a_restart() -> None:
 # --- saved state ----------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("name", PARTICLES)
-def test_the_particles_are_saved_as_plain_json(name: str) -> None:
-    state = busy(name).snapshot()
+@pytest.mark.parametrize("name", CODES)
+def test_the_saved_state_is_plain_json(name: str) -> None:
+    state = strip(name).snapshot()
 
     assert json.loads(json.dumps(state, allow_nan=False)) == state
-
-
-def test_the_saved_state_is_plain_json() -> None:
-    state = strip("Fireworks").snapshot()
-
-    assert json.loads(json.dumps(state)) == state
-    assert state["effect"] == "FX_MODE_FIREWORKS"
-    assert (state["palette"], state["speed"], state["intensity"]) == (11, 128, 192)
-    assert state["color1"] == [255, 160, 0]
+    assert state["effect"] == CODES[name]
+    assert (state["palette"], state["color1"]) == (0, [255, 160, 0])
+    names = "effect palette color1 color2 color3 native playlist master_speed seed"
+    moves = "seconds_per_spot direction intensity softness depth width"
+    assert state.keys() == {*names.split(), *moves.split()}
 
 
 LEVEL = st.integers(0, 255)
 COLOR = st.builds(RGB, LEVEL, LEVEL, LEVEL)
 SETTINGS = st.builds(
     Settings,
-    speed=LEVEL,
-    intensity=LEVEL,
-    custom3=st.integers(0, 31),
-    check3=st.booleans(),
     palette=st.integers(0, 72),
     color1=COLOR | st.builds(ColorTemperature, st.integers(1000, 15000)),
     color2=COLOR,
@@ -767,20 +551,21 @@ def test_every_fixture_is_sent_its_target_after_a_restore() -> None:
 
 
 def test_what_a_saved_state_does_not_mention_starts_afresh() -> None:
-    restored = strip("Rainbow")
-    restored.restore({"effect": "FX_MODE_BLINK", "speed": 9, "from_the_future": 1})
+    restored = strip("Solid")
+    restored.restore({"effect": "FAUXLED_RUNNER", "palette": 9, "from_the_future": 1})
 
-    assert restored.effect == "FX_MODE_BLINK"
-    assert restored.settings == Settings(speed=9)
+    assert restored.effect == "FAUXLED_RUNNER"
+    assert (restored.settings, restored.motion) == (Settings(palette=9), Motion())
     assert restored.master_speed == 1
 
 
 @pytest.mark.parametrize(
     "state",
     [
-        {"effect": "FX_MODE_DISCO"},
+        {"effect": "disco"},
         {"effect": None},
-        {"speed": 256},
+        {"effect": ["FX_MODE_STATIC"]},
+        {"palette": 73},
         {"color1": [1, 2]},
         {"color1": "red"},
         {"color1": 5},
@@ -790,29 +575,77 @@ def test_what_a_saved_state_does_not_mention_starts_afresh() -> None:
         {"color2": {"kelvin": 2700}},
         {"master_speed": 9},
         {"master_speed": "fast"},
-        {"effect_ms": -1},
-        {"strip_ms": None},
-        {"before": "red"},
-        {"before": [[1, 2]]},
-        {"before": [[1, 2, 300]]},
-        {"changed_ms": -1},
-        {"changed_ms": 1},  # later than the strip time, which is 0 here
         {"seed": 1.5},
-        {"memory": "red"},
-        {"memory": [1]},
-        {"memory": [-1, []]},
-        {"memory": [0.5, []]},
-        {"memory": [0, [[1, 2, 3]]]},
-        {"memory": [0, [[0, 0, 0, 0, 0, "red"]]]},
-        {"memory": [0, [[0, 0, 0, 0, 0, 1.5]]]},
-        {"memory": [0, [[nan, 0, 0, 0, 0, 0]]]},
-        {"memory": [0, [[1e300, 0, 0, 0, 0, 0]]]},
     ],
 )
 def test_a_damaged_state_is_refused_and_changes_nothing(state: dict[str, Any]) -> None:
-    unchanged = strip("Rainbow", seed=3)
+    unchanged = strip("Runner", seed=3)
     before = unchanged.snapshot()
 
     with pytest.raises(ValueError, match=next(iter(state))):
-        unchanged.restore({"effect": "FX_MODE_BLINK", "palette": 4} | state)
+        unchanged.restore({"effect": "FAUXLED_AURORA", "palette": 4} | state)
     assert unchanged.snapshot() == before
+
+
+# --- effects that are gone (ADR 0024) -------------------------------------------------------------
+
+# What FauxLed 0.6.0 saved for a strip of two lights on which an effect with particles was on.
+SAVED: dict[str, Any] = {
+    **{"effect": "FX_MODE_PSPINBALL", "speed": 200, "intensity": 220},
+    **{"custom1": 128, "custom2": 0, "custom3": 8, "check1": True, "check2": False},
+    **{"check3": False, "palette": 11, "color1": [1, 2, 3], "color2": [4, 5, 6]},
+    **{"color3": [7, 8, 9], "seconds_per_spot": 2, "direction": "backward", "softness": 30},
+    **{"depth": 40, "width": 5, "native": None, "master_speed": 2, "seed": 7},
+    **{"effect_ms": 1308.6, "strip_ms": 600.0, "changed_ms": 0.0},
+    **{"before": [[0, 0, 0], [0, 0, 0]], "memory": [52, [[0.2, 1.26, 0.2, 1050, 0.28, 0]]]},
+    "playlist": None,
+}
+
+
+@pytest.mark.parametrize(
+    "effect",
+    ["FX_MODE_PSPINBALL", "FX_MODE_RAINBOW_CYCLE", "L-Rainbow", "l-fire 2012", "FAUXLED_SWELL"],
+)
+def test_solid_takes_the_place_of_a_saved_effect_that_is_gone(effect: str) -> None:
+    # The phase is that of a native effect. Solid has none.
+    native = {"phase": 0.5, "shortest": 1.0} if effect == "FAUXLED_SWELL" else None
+    restored = Strip(["light.a", "light.b"])
+
+    restored.restore({**SAVED, "effect": effect, "native": native})
+
+    assert (restored.effect, restored.native) == ("FX_MODE_STATIC", False)
+    # Everything else is as it was, also for the next effect that somebody chooses.
+    colors = [RGB(1, 2, 3), RGB(4, 5, 6), RGB(7, 8, 9)]
+    assert restored.settings == Settings(11, *colors)
+    assert restored.motion == Motion(2, "backward", softness=30, depth=40, width=5)
+    assert restored.master_speed == 2
+    assert restored.snapshot()["seed"] == 7
+    assert restored.advance(0).colors == (RGB(1, 2, 3),) * 2
+    # And that is what it saves from now on.
+    again = Strip(["light.a", "light.b"])
+    again.restore(json.loads(json.dumps(restored.snapshot())))
+    assert again.snapshot() == restored.snapshot()
+
+
+def test_a_saved_playlist_goes_on_with_solid_for_what_is_gone() -> None:
+    entries = [
+        {"effect": "FX_MODE_RAINBOW_CYCLE", "ms": 5000, "speed": 9, "color1": [255, 0, 0]},
+        {"effect": "FAUXLED_SWELL", "ms": 6000, "depth": 20, "color1": [0, 0, 255]},
+        {"effect": "FAUXLED_RUNNER", "ms": 7000, "direction": "backward"},
+    ]
+    playlist = {"entries": entries, "repeat": 3, "crossfade_ms": 0, "entry": 1, "entry_ms": 1000.0}
+    restored = Strip(["light.a", "light.b"])
+
+    restored.restore({**SAVED, "effect": "FAUXLED_SWELL", "playlist": playlist})
+
+    assert restored.effect == "FX_MODE_STATIC"
+    # The second entry has five seconds left, and then comes the third one, as it always did.
+    restored.advance(4900)
+    assert restored.effect == "FX_MODE_STATIC"
+    restored.advance(200)
+    assert (restored.effect, restored.motion.direction) == ("FAUXLED_RUNNER", "backward")
+    # In the next round, the entries that had other effects are in the colours that were set there.
+    restored.advance(7000)
+    assert restored.advance(100).colors == (RED,) * 2
+    restored.advance(5000)
+    assert restored.advance(100).colors == (BLUE,) * 2

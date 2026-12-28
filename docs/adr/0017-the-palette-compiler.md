@@ -3,6 +3,11 @@
 Date: 26 December 2026 · Status: accepted · Scope: `src/fauxled/compiler.py`, and the native effects
 that take their colours from a palette
 
+*Amended on 28 December 2026:* **[ADR 0025](0025-the-tick-model.md) has removed the compiler.**
+Runner has a ring of six colours that are equally far apart, at any pace. The auroras go through
+their palette as it is. What this record says about black still holds for them. Everything below is
+about versions up to 0.6.0.
+
 ## Decision
 
 1. **A palette is compiled into knots**: the fewest colours with which fades still show it. Each of

@@ -44,8 +44,9 @@ def test_the_zip_holds_the_integration_the_core_and_the_licence(bundle: Path) ->
         "brand/icon.png",
         "www/fauxled-card.js",
         "core/__init__.py",
-        "core/effects/blink.py",
-        "core/data/effects.json",
+        "core/effects/solid.py",
+        "core/natives/runner.py",
+        "core/data/palettes.json",
         "LICENSE",
         "NOTICE",
     } <= set(names)

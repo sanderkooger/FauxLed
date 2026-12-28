@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "fauxled"
 dynamic = ["version"]
-description = "Renders WLED 1-D effects across ordinary Home Assistant bulbs (in development)."
+description = "Turns ordinary Home Assistant bulbs into one light strip (in development)."
 readme = "README.md"
 requires-python = ">=3.13"
 license = "LicenseRef-MITNC-1.1"
@@ -110,6 +110,7 @@ addopts = [
   "--strict-config",
   "--strict-markers",
   "-p", "no:respx", # Home Assistant 2026.12 has to patch httpx before respx is loaded
+  "-p", "no:aiohttp", # its aiohttp_client may come before Home Assistant's, which the card needs
 ]
 filterwarnings = [
   "error",

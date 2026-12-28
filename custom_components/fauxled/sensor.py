@@ -65,14 +65,12 @@ def _pace(runtime: Runtime) -> dict[str, Any] | None:
     if runtime.plan is None:
         return None
     course, measured = runtime.plan.course, runtime.commands_per_second
-    still = course.spec.still
     return {
-        "seconds_per_spot": None if still else round(course.seconds_per_spot, 2),
-        "spots_per_fade": None if still else course.spots,
-        "palette_knots": len(course.knots) or None,
+        "seconds_per_spot": round(course.tick, 2),
+        "transition": round(course.transition, 2),
         "commands_per_second": round(course.load, 2),
         "commands_per_second_measured": None if measured is None else round(measured, 2),
-        "knots_skipped": sum(fixture.knots_skipped for fixture in runtime.fixtures),
+        "ticks_skipped": sum(fixture.ticks_skipped for fixture in runtime.fixtures),
     }
 
 

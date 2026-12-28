@@ -2,6 +2,12 @@
 
 Date: 26 December 2026 · Status: accepted · Scope: native effects
 
+*Amended on 28 December 2026:* FauxLed reckons with the way round the colour circle now, and no
+longer with the straight one in Oklab ([ADR 0025](0025-the-tick-model.md#the-ring)). The colours of
+a wave are equally far apart there, and the previews show that way. For a rainbow, it makes hardly
+any difference: its steps are 60 degrees, and between two of them no way is further than 0.10 from
+another. The knots and the paces below are those of versions up to 0.6.0.
+
 ## Decision
 
 1. **FauxLed says where a colour has to be, and when.** Which way a light takes there is up to the

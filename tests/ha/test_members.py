@@ -6,7 +6,7 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from fakes import FakeLight, FakeTime, add_lights, add_strip, call
+from fakes import FakeLight, FakeTime, add_lights, add_strip, call, keep_fading
 
 
 def members(hass: HomeAssistant) -> Any:
@@ -170,7 +170,7 @@ async def test_a_lamp_can_be_on_while_its_strip_is_off(
     assert strip.state == "off"
 
 
-@pytest.mark.parametrize("effect", ["L-Breathe", "Swell"])
+@pytest.mark.parametrize("effect", ["Aurora (native)", "Candle"])
 async def test_an_effect_that_dims_the_lamps_takes_a_lamp_back(
     hass: HomeAssistant, clock: FakeTime, effect: str
 ) -> None:
@@ -188,20 +188,23 @@ async def test_an_effect_that_dims_the_lamps_takes_a_lamp_back(
     await stop(hass, clock)
 
 
-async def test_an_effect_of_colours_alone_leaves_the_brightness_and_switches_the_lamp_on(
-    hass: HomeAssistant, clock: FakeTime
+@pytest.mark.parametrize("effect", ["Solid", "Runner"])
+async def test_colours_alone_leave_the_brightness_and_switch_the_lamp_on(
+    hass: HomeAssistant, clock: FakeTime, effect: str
 ) -> None:
     light = FakeLight("a", clock, modes=("xy",))
     await add_strip(hass, light)
-    await call(hass, "light.turn_on", effect="L-Rainbow", brightness=255)
-    await call(hass, "fauxled.set_palette", palette="Fireworks")  # its colours are all at full
-    await clock.passes(5)
+    await call(hass, "light.turn_on", brightness=255)
+    await keep_fading(hass)
+    if effect == "Runner":
+        await call(hass, "light.turn_on", effect=effect)
+    await clock.passes(3)
 
     await by_hand(hass, light, brightness_pct=20)
     told = len(light.calls)
-    await clock.passes(30)
+    await clock.passes(5)
 
-    # Only what changes is sent (S5), and in this effect that is never the brightness.
+    # Only what changes is sent (S5), and in both of them that is never the brightness.
     assert len(light.calls) > told
     assert not any("brightness" in one.data for one in light.calls[told:])
     assert level(hass, light) == ("on", 51)

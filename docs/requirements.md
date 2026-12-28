@@ -6,8 +6,13 @@ and the WLED palettes rendered across N separate fixtures in real time.
 
 **Status:** approved 24-12-2026, all decisions closed. Phases 0 to 3 are built: manifest, engine,
 Home Assistant integration and effects. Phase 4 (hardening and release) is under way.
-[architecture.md](architecture.md#open-questions) says which requirements are still open, and
-[parity.md](parity.md) how far P1 is.
+[architecture.md](architecture.md#open-questions) says which requirements are still open.
+
+**Amended 28-12-2026: WLED's effects are removed**
+([ADR 0024](adr/0024-the-legacy-family-is-removed.md)). FauxLed has Solid, two auroras and Runner,
+and WLED's palettes. So P1, P2, P4, P6 and P7 do not hold any more, nor do other parts of this
+document as far as they are about WLED's effects. They stay as they were written, with a note at
+each of them.
 
 **Reference read (behaviour only, clean room):** `wled/WLED` commit `8122976c6c2acfe03bd150af198edee12ea3be12`
 (24-12-2026). Measured on that tree by the Phase 0 manifest (counts cross-checked by compiling
@@ -27,28 +32,34 @@ custom1–3 controls. (An earlier provisional count of 220 included a commented-
 - **P1** Every WLED 1-D effect is available, under its exact WLED name; the 31 particle-system
   effects included if they fit the performance budget (Sander, 24-12), else deferred and marked
   partial in the manifest. *(Amended 27-12-2026: people see that name with a prefix, P7. The
-  manifests keep it byte for byte.)*
-- **P2** Each effect exposes the controls WLED exposes for it — speed, intensity, palette,
-  colour 1/2/3, custom 1–3, checkboxes — with the same meaning and the same 0–255 scale, and
-  the WLED metadata defaults.
+  manifests keep it byte for byte. Withdrawn 28-12-2026: none of WLED's effects is available.)*
+- **P2** Each effect exposes the controls WLED exposes for it — speed, intensity, palette, colour
+  1/2/3, custom 1–3, checkboxes — with the same meaning and the same 0–255 scale, and the WLED
+  metadata defaults. *(Withdrawn 28-12-2026, except for the palette and the three colours.)*
 - **P2a** Animation speed is controllable: a strip-level master speed control (live, persisted,
   e.g. 0–255 or 0.1×–5×) that scales effect time uniformly, in addition to each effect's own
   WLED speed parameter. Speed changes apply mid-animation — no jump, no restart, no state reset.
+  *(Since 28-12-2026, the seconds per spot of N3 are the only other one.)*
 - **P3** All WLED palettes (73) with their WLED names and colour stops; the meta-palettes
   (`Default`, `* Random Cycle`, `* Color 1`, `* Colors 1&2`, `* Color Gradient`, `* Colors Only`)
   are computed from the live colour selectors.
 - **P4** An effect renders at the strip's own resolution — one virtual pixel per fixture (R2).
 - **P5** Only effect names, descriptions, palette names and palette colour data may match
-  WLED; no WLED source is copied (§7).
+  WLED; no WLED source is copied (§7). *(This holds as before.)*
 - **P6** A parity manifest lists every effect as implemented / partial / out-of-scope with reason;
   published in docs and enforced in CI (a missing entry fails the build). It has the native effects
-  too, and the family and the shown name of every effect.
+  too, and the family and the shown name of every effect. *(Withdrawn 28-12-2026: there is nothing
+  to compare.)*
 - **P7** *(Added 27-12-2026.)* An effect has a code, which is what gets saved, and a name that
   people see. For WLED's effects, that is `L-` and the WLED name; Solid and the native effects have
   no prefix. The list is Solid, then the native effects, then WLED's by name. The plain WLED names,
   which people saw before that, stay valid for ever wherever an effect is named: in every service,
   in scenes, in saved state and playlists, in the CLI and the tools. They lead to the same effect,
-  and are never listed ([ADR 0020](adr/0020-the-legacy-prefix.md)).
+  and are never listed ([ADR 0020](adr/0020-the-legacy-prefix.md)). *(Amended 28-12-2026: an effect
+  still has a code and a name, and the list is Solid, then the native effects. No name of WLED's is
+  valid. Where a strip has saved the code of an effect that is gone, it shows Solid. Whoever asks
+  for one by name gets an error,
+  [ADR 0024](adr/0024-the-legacy-family-is-removed.md#what-a-strip-had-saved).)*
 
 ## 2. Fixture compatibility (C)
 - **C1** Works with every colour mode HA reports: `rgb`, `rgbw`, `rgbww`, `hs`, `xy`, `color_temp`
@@ -86,46 +97,70 @@ custom1–3 controls. (An earlier provisional count of 220 included a commented-
 - **S4** Mode changes are either a cut or a short crossfade that never passes through white;
   no crossfade between a colour state and a colour-temperature state.
 - **S5** Brightness independence: animation commands carry colour only; the HA brightness slider
-  stays the master level and is never overwritten by an animation frame.
+  stays the master level and is never overwritten by an animation frame. *(Amended 28-12-2026: a
+  native effect that is made of light puts a brightness into its commands, as a part of the master
+  level, N2. All others leave it out.)*
 - **S6** Latency adaptation: measured command latency sets the minimum tick; a fixture never gets
   a second command while one is in flight — frames are dropped, never queued. *(Amended 26-12-2026
   for native effects: there, an answer is also a reason to decide anew what the light needs, N5.)*
 - **S7** Unchanged targets are skipped (with tolerance) to reduce traffic.
 - **S8** A lost fixture does not stall the strip; it rejoins when it returns.
-- **S9** Active effect, palette, speed and intensity survive an HA restart and resume.
+- **S9** Active effect, palette, speed and intensity survive an HA restart and resume. *(Since
+  28-12-2026: effect, palette, colours, pace and the other controls of N3.)*
 
 ## 4b. Native effects (N) — added 26-12-2026
 Effects made of fades instead of frames, for lights that answer too slowly for frames. They amend
 S6, H2 and §10. WLED's effects, and everything else in this document, stay as they are.
+*(Since 28-12-2026, they are the only effects next to Solid.)*
 - **N1** Native effects have names that lead to none of WLED's, with or without the prefix (P7), and
   come right after Solid in the effect list. Phase A has three: Spread, Runner and Handover
   ([ADR 0013](adr/0013-fades-next-to-frames.md)). Phase B adds Trail, Curtain, Swell, Tide, Weather,
   Embers, Horizon, Duet, "Aurora (native)" and "Aurora 2 (native)"
   ([ADR 0018](adr/0018-the-native-catalogue.md), [ADR 0019](adr/0019-aurora-as-fades.md)).
+  *(Amended 28-12-2026: Runner and the two auroras are left.
+  [removed-effects.md](removed-effects.md) describes the others. Candle has joined them, and has the
+  name of a WLED effect, which is free now.)*
 - **N2** A native effect is a path of colours, made of straight edges that are joined at knots. A
   light gets one command for each knot that reaches it — fade to the next one, arriving together
   with it — and keeps a colour without any ([ADR 0014](adr/0014-knots-and-seconds-per-spot.md)).
+  *(Replaced 28-12-2026: time is a grid of ticks, in seconds and tenths of them. A light gets one
+  command per tick at most, with a colour, a brightness or both. Its transition is over with the
+  tick, and neighbours are one tick apart, also when an effect begins. A light that has what it
+  needs gets none ([ADR 0025](adr/0025-the-tick-model.md)).)*
 - **N3** Their pace is a number of seconds per spot, a control of its own; their direction is a
   control too, not an effect. Softness, depth and width are controls of those effects that use them,
   and unavailable while another one is on. All are live and persisted, and a change never makes a
-  jump.
+  jump. *(Since 28-12-2026, every one of them also has an intensity: 0 is a transition as long as
+  the tick, and 255 one of 0.3 seconds. The higher it is, the shorter.)*
 - **N4** No fade is shorter than one and a half times what the lights take to answer, and a strip
   sends no more commands a second than its load budget. A pace that needs more shows fewer colours
-  or is slower, and FauxLed says so.
+  or is slower, and FauxLed says so. *(Replaced 28-12-2026: a tick is longer than the answers of the
+  lights take, and long enough for the network to carry one command for each light. A pace that is
+  too fast for that is slower, and FauxLed says so.)*
 - **N5** A light that answered late skips what it has missed: it is aimed at the first knot at least
   one busy time ahead. Nothing is stretched, no other light waits, one command is in flight for each
   light and nothing is queued ([ADR 0015](adr/0015-when-a-light-gets-its-next-fade.md)).
+  *(Amended 28-12-2026: it gets what is left of the tick, or takes part again in the next one.)*
 - **N6** Native effects always wait for the answer of a light, whatever the delivery mode of the
   strip is.
 - **N7** They are pure functions of a light and a phase. Previews, restarts and stalls use the same
   function. Golden event traces take the place of golden frames, and simulated bulbs that of real
   ones, until somebody has filmed these ([ADR 0016](adr/0016-which-way-a-colour-takes.md)).
+  *(Since 28-12-2026, the phase is the number of a tick.)*
 - **N8** A palette is compiled into the fewest knots with which fades still show it, at the places
   where it has them. A faster pace drops the least noticeable ones, and never makes a fade shorter
-  than N4 allows. No knot is black ([ADR 0017](adr/0017-the-palette-compiler.md)).
+  than N4 allows. No knot is black ([ADR 0017](adr/0017-the-palette-compiler.md)). *(Replaced
+  28-12-2026: a wave takes a ring of colours from its palette, which are equally far apart round the
+  colour circle. In a rainbow, these are red, yellow, green, cyan, blue and magenta. No light is
+  told to go dark.)*
 - **N9** An effect declares what it needs. One that does not suit the lights of a strip is refused
   with the reason: whites for lights without an adjustable white, or a number of lights that it is
-  not made for. It is never shown as something else.
+  not made for. It is never shown as something else. *(Withdrawn 28-12-2026: every effect that is
+  left suits every strip.)*
+- **N10** *(Added 28-12-2026.)* Effects only ask the engine, and the engine reaches lights through
+  drivers. What a light can do is a record of its backend. Another brand or system is another
+  backend, and never a change of an effect. Where a light can do less, the engine does the best it
+  can, and the effect means the same ([ADR 0026](adr/0026-the-engine-and-its-backends.md)).
 
 ## 5. Concurrency & performance (K)
 - **K1** All fixtures of a strip are updated within one tick budget (target ≤ 50 ms for 8 fixtures).
@@ -149,8 +184,11 @@ S6, H2 and §10. WLED's effects, and everything else in this document, stay as t
 - **H2** A strip is a `light` entity with an `effect_list` of all 1-D WLED effect names, so HA's
   more-info dialog, scenes and voice control pick effects natively; speed/intensity/palette are
   exposed as attributes and selectable controls. *(Since 26-12-2026 the list also has the native
-  effects, N1, and since 27-12-2026 it has WLED's under the names of P7.)*
+  effects, N1, and since 27-12-2026 it has WLED's under the names of P7. Since 28-12-2026, it has
+  Solid and the native effects only, and neither WLED's speed nor its intensity. The intensity of N3
+  is another one.)*
 - **H3** Services: set effect, speed, intensity, palette, colours, playlist/sequence, next/previous.
+  *(Since 28-12-2026 without intensity, and the speed is the master speed.)*
 - **H4** Zero-friction setup: pick the lights, order them, done.
 - **H5** Works in HA scenes, scripts, automations; scene snapshot/restore of the virtual state.
 - **H6** Diagnostics: per-fixture latency, dropped frames, last error — as diagnostic sensors and
@@ -176,9 +214,10 @@ S6, H2 and §10. WLED's effects, and everything else in this document, stay as t
 - **D4** Effect authoring API: one registry/decorator; an effect is a pure function with
   deterministic seeded RNG; adding one is a single file plus its metadata.
 - **D5** Golden-image tests per effect at fixed seeds/times, plus a CLI that renders contact
-  sheets (PNG/GIF) — so both humans and agents can inspect an effect without HA.
+  sheets (PNG/GIF) — so both humans and agents can inspect an effect without HA. *(Native effects
+  have golden traces instead, N7.)*
 - **D6** Machine-readable manifests `effects.json` / `palettes.json` generated from the registry —
-  single source of truth, never hand-duplicated.
+  single source of truth, never hand-duplicated. *(Since 28-12-2026 only `palettes.json`.)*
 - **D7** `CONTRIBUTING.md`: no CLA; DCO sign-off optional; conventional commits; issue/PR templates;
   PR checklist.
 - **D8** CI gates: ruff, mypy --strict, pytest with coverage threshold, HA hassfest + HACS validation.
@@ -239,7 +278,7 @@ S6, H2 and §10. WLED's effects, and everything else in this document, stay as t
 - Audio-reactive effects (Sander, 24-12-2026: not for now).
 - Emulating the WLED device network protocol, UDP sync, or being discoverable as a WLED node.
 - Driving ESP32 / NeoPixel hardware directly; DMX; e1.31.
-- Controls beyond WLED's own effect parameter set, except the five of native effects (N3).
+- Controls beyond WLED's own effect parameter set, except the six of native effects (N3).
 
 ## 11. WLED facts that constrain us (from the code read)
 - Effect metadata carries name, parameter names, colour slots, flags and defaults — our manifest
@@ -308,4 +347,3 @@ remain; Anna decides day-to-day design calls and escalates only genuine unknowns
 
 Execution note (24-12): high Claude budget this week; strict quality bar — tidy repo, full docs,
 TDD, automate everything automatable.
-

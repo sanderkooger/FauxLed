@@ -3,10 +3,10 @@
     uv run python tools/bench_load.py
 
 Every run starts a Home Assistant of its own with the zip of a release and fake lamps of six kinds,
-which take 40 to 60 ms to answer, lets a strip show L-Rainbow, and prints the processor time of the
-whole process as a share of one core. The table takes about five minutes. Other work on the computer
-makes the numbers worse; on Linux, the last line says so if there was any. docs/adr/0008 has the
-results and what follows from them.
+which take 40 to 60 ms to answer, lets a strip fade from one plain colour to the next all the time,
+and prints the processor time of the whole process as a share of one core. The table takes about
+five minutes. Other work on the computer makes the numbers worse; on Linux, the last line says so if
+there was any. docs/adr/0008 has the results and what follows from them.
 """
 
 import argparse
@@ -31,7 +31,14 @@ from zipfile import ZipFile
 
 from ulid_transform import ulid_now
 
-EFFECT = "Rainbow"  # people see L-Rainbow now, but this name works in every version
+# Frames are for the fades of Solid, so this is the most that a strip can ask of Home Assistant. The
+# first colour is over before anything is measured, and the strip itself changes only now and then.
+FADE = 10  # seconds
+FADES = [
+    {"effect": "Solid", "duration": 1, "color1": [255, 0, 255]},
+    {"effect": "Solid", "duration": FADE, "color1": [255, 255, 0]},
+    {"effect": "Solid", "duration": FADE, "color1": [0, 255, 255]},
+]
 RATES = (10, 5, 2, 1)
 LAMPS = "light.lamp_"
 STAT = Path("/proc/stat")  # where Linux says how much all processors have worked
@@ -107,7 +114,7 @@ def main(arguments: Sequence[str] | None = None) -> None:
     options = parser.parse_args(arguments)
     table = [(options.case, options.fps)] if options.case else TABLE
 
-    print(f"Python {platform.python_version()}, {EFFECT} on {options.lights} lights")
+    print(f"Python {platform.python_version()}, fades of Solid on {options.lights} lights")
     if ulid_now.__module__.endswith("_py_ulid_impl"):
         # Home Assistant makes an ID for every command with it.
         print("ulid_transform lacks its compiled part here, unlike in a usual installation")
@@ -192,7 +199,9 @@ async def child(case: str, fps: int, lights: int, seconds: float, config: Path) 
     elif case != "off":
         entity = "number.shelf_frame_rate"
         await call("number", "set_value", entity_id=entity, value=fps)
-        await call("light", "turn_on", entity_id="light.shelf", effect=EFFECT)
+        await call("light", "turn_on", entity_id="light.shelf")
+        playlist = {"entity_id": "light.shelf", "entries": FADES, "transition": FADE}
+        await call("fauxled", "start_playlist", **playlist)
     await asyncio.sleep(2)  # until all lights have joined in
 
     rows, size = await _stored(hass)

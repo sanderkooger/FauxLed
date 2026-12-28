@@ -3,6 +3,11 @@
 Date: 27 December 2026 · Status: accepted · Scope: the brightness of a single light of a strip, in the
 popup of the card. This amends the popup of [ADR 0022](0022-a-card-like-home-assistants-own.md).
 
+*Amended on 28 December 2026:* Swell and L-Breathe are removed
+([ADR 0024](0024-the-legacy-family-is-removed.md)). The auroras change the brightness too, and so
+does Candle. Runner did in most palettes up to 0.6.0. Now it leaves the brightness of a bulb alone
+([ADR 0025](0025-the-tick-model.md)).
+
 ## Decision
 
 1. **The popup has a row for each bulb**, right below the palette: its name, and a thin slider for

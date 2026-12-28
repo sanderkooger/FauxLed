@@ -76,7 +76,7 @@ def _channels(color: RGB | int) -> tuple[int, ...]:
 
 
 class StripDirection(StripControl, SelectEntity):
-    """Where a native effect runs. The effects of WLED do not look at it."""
+    """Where a native effect runs. Solid does not look at it."""
 
     _attr_translation_key = "direction"
 

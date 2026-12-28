@@ -11,7 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
-from fakes import SELF_TEST, FakeLight, FakeTime, add_strip, call, settle
+from fakes import SELF_TEST, FakeLight, FakeTime, add_strip, call, keep_fading, settle
 from harness import async_fire_time_changed, get_diagnostics_for_config_entry
 
 FRAMES = {"frames_sent", "frames_skipped", "frames_dropped", "tick_rate", "highest_latency"}
@@ -52,7 +52,7 @@ async def test_the_sensors_count_frames_and_measure_the_pace(
         "highest_latency": "unknown",
     }
 
-    await call(hass, "light.turn_on", effect="L-Rainbow")
+    await keep_fading(hass)
     await clock.passes(10)
 
     busy = await values(hass)
@@ -78,13 +78,14 @@ async def test_the_diagnostics_explain_what_the_strip_does(
         FakeLight("b", clock, modes=("color_temp",), error=HomeAssistantError("10.0.0.7 is down")),
     ]
     entry = await add_strip(hass, *lights, calibration={"light.b": {"brightness": 30}})
-    await call(hass, "light.turn_on", effect="L-Rainbow", brightness=200)
+    await call(hass, "light.turn_on", brightness=200)
+    await keep_fading(hass)
     await clock.passes(5.09)  # when no command is under way, because Home Assistant waits for those
 
     report = await get_diagnostics_for_config_entry(hass, hass_client, entry)
 
     assert (report["on"], report["brightness"]) == (True, 200)
-    assert report["strip"]["effect"] == "FX_MODE_RAINBOW_CYCLE"
+    assert report["strip"]["effect"] == "FX_MODE_STATIC"
     assert (report["frame_rate"], report["tick_rate"]) == (10, pytest.approx(10))
     assert report["self_test"] is None
     first, second = report["lights"]

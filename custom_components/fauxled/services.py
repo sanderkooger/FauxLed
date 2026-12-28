@@ -9,7 +9,6 @@ from homeassistant.core import HomeAssistant, SupportsResponse, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_platform_entity_service
 
-from fauxled.effect import TOPS
 from fauxled.engine import MAX_SPEED, MIN_SPEED
 from fauxled.native import DIRECTIONS, LIMITS
 from fauxled.playlist import MAX_ENTRIES, MAX_MS, MIN_MS
@@ -26,13 +25,6 @@ def _number(low: float, high: float) -> vol.All:
     return vol.All(vol.Coerce(float), vol.Range(min=low, max=high))
 
 
-# The controls of an effect, with the names and the scales of WLED. The sliders go up to 255, except
-# the third custom one, which goes up to 31.
-_SLIDERS = {name: _whole(0, TOPS[name]) for name in ("speed", "intensity")}
-_CUSTOM_SLIDERS = {
-    vol.Optional(name): _whole(0, TOPS[name]) for name in ("custom1", "custom2", "custom3")
-}
-_CHECKBOXES = {vol.Optional(name): cv.boolean for name in ("check1", "check2", "check3")}
 _COLOR = vol.All(vol.Coerce(tuple), vol.ExactSequence((cv.byte,) * 3))
 _COLORS = {vol.Optional(name): _COLOR for name in ("color1", "color2", "color3")}
 _DURATION = vol.All(
@@ -45,9 +37,6 @@ _ENTRY = vol.Schema(
         vol.Required("effect"): cv.string,
         vol.Optional("duration", default=timedelta(seconds=10)): _DURATION,  # WLED's default
         vol.Optional("palette"): cv.string,
-        **{vol.Optional(name): slider for name, slider in _SLIDERS.items()},
-        **_CUSTOM_SLIDERS,
-        **_CHECKBOXES,
         **_COLORS,
         **{vol.Optional(name): _number(*limits) for name, limits in LIMITS.items()},
         vol.Optional("direction"): vol.In(DIRECTIONS),
@@ -59,15 +48,9 @@ _SERVICES: dict[str, dict[Any, Any]] = {
     "set_effect": {vol.Required("effect"): cv.string},
     "next_effect": {},
     "previous_effect": {},
-    "set_speed": {
-        vol.Optional("speed"): _SLIDERS["speed"],
-        vol.Optional("master_speed"): _number(MIN_SPEED, MAX_SPEED),
-    },
-    "set_intensity": {vol.Required("intensity"): _SLIDERS["intensity"]},
+    "set_speed": {vol.Required("master_speed"): _number(MIN_SPEED, MAX_SPEED)},
     "set_palette": {vol.Required("palette"): cv.string},
     "set_colors": _COLORS,
-    "set_custom_sliders": _CUSTOM_SLIDERS,
-    "set_checkboxes": _CHECKBOXES,
     "start_playlist": {
         vol.Required("entries"): vol.All(
             cv.ensure_list, vol.Length(min=1, max=MAX_ENTRIES), [_ENTRY]

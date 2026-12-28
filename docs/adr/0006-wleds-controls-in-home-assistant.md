@@ -2,6 +2,12 @@
 
 Date: 25 December 2026 · Status: accepted · Scope: Phase 4, the integration
 
+*Amended on 28 December 2026:* [ADR 0024](0024-the-legacy-family-is-removed.md) has removed the
+speed, the intensity, the custom sliders and the checkboxes, because only WLED's effects had them.
+The master speed, the palette and the three colours are as this record says. The number
+`number.…_intensity` is a new one, and says how long the lights of a native effect fade
+([ADR 0025](0025-the-tick-model.md#the-intensity)).
+
 ## Decision
 
 1. **Every control has a service and an attribute** (P2, H3). `set_colors`, `set_custom_sliders` and

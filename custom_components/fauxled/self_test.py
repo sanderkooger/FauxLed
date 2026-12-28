@@ -7,10 +7,25 @@ from typing import Any
 
 from homeassistant.util import dt as dt_util
 
+from fauxled.color import RGB
+from fauxled.effect import SOLID
+from fauxled.engine import Strip
+from fauxled.playlist import Entry, Playlist
+
 from .const import SEND_ONLY
 from .fixture import Fixture
 
 SWEEP_SECONDS = 2.0  # for each effect, if the user does not say how long
+
+# What Solid shows meanwhile: each of these colours fades into the next, without a rest.
+_FADE_MS = 1000
+_COLORS = Playlist(
+    tuple(
+        Entry(SOLID, _FADE_MS, {"color1": color})
+        for color in (RGB(255, 0, 0), RGB(0, 255, 0), RGB(0, 0, 255))
+    ),
+    crossfade_ms=_FADE_MS,
+)
 
 # Every frame is sent, skipped or dropped, as long as the light can be reached.
 _COUNTERS = ("sent", "skipped", "dropped", "accepted", "answered", "failed")
@@ -83,6 +98,21 @@ class SelfTest:
                 for fixture, before, failed in lights
             ],
         }
+
+
+def show(strip: Strip, code: str) -> None:
+    """Have a strip show an effect in such a way that its lights have something to do.
+
+    Plain light would be a single command. Frames are for its fades, so that is what a test of Solid
+    has to play. And a native effect comes to the lights one by one, which a test cannot wait for.
+    """
+    strip.select(code)
+    strip.fill()
+    if code == SOLID:
+        strip.advance(0)  # the first colour has to have something to fade from
+        usual, strip.crossfade_ms = strip.crossfade_ms, _FADE_MS
+        strip.play(_COLORS)
+        strip.crossfade_ms = usual
 
 
 def milliseconds(seconds: float | None) -> int | None:

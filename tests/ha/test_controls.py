@@ -10,18 +10,16 @@ from homeassistant.helpers.json import json_bytes
 from homeassistant.setup import async_setup_component
 
 from fakes import FakeLight, FakeTime, add_strip, call, control
-from fauxled.effects import EFFECTS
 from fauxled.manifest import load_palettes
 from harness import async_capture_events, mock_restore_cache_with_extra_data
 
-SPEED, INTENSITY = "number.shelf_effect_speed", "number.shelf_effect_intensity"
 MASTER_SPEED, FRAME_RATE = "number.shelf_master_speed", "number.shelf_frame_rate"
 PALETTE, DELIVERY_MODE = "select.shelf_palette", "select.shelf_delivery_mode"
 SECONDS_PER_SPOT, DIRECTION = "number.shelf_seconds_per_spot", "select.shelf_direction"
-CONTROLS = (SPEED, INTENSITY, MASTER_SPEED, PALETTE, SECONDS_PER_SPOT, DIRECTION)
+CONTROLS = (MASTER_SPEED, PALETTE, SECONDS_PER_SPOT, DIRECTION)
 SETTINGS = {FRAME_RATE, DELIVERY_MODE}  # which are not a part of the look
-# Only some native effects have these, and test_native_catalogue_on_a_strip.py is about that.
-SOMETIMES = {f"number.shelf_{name}" for name in ("softness", "depth", "width")}
+# Only native effects have these, and test_native_catalogue_on_a_strip.py is about that.
+SOMETIMES = {f"number.shelf_{name}" for name in ("intensity", "softness", "depth", "width")}
 
 
 def values(hass: HomeAssistant) -> list[str]:
@@ -44,16 +42,37 @@ async def test_the_controls_belong_to_the_strip(hass: HomeAssistant) -> None:
     assert {entity.device_id for entity in controls.values()} == {strip.device_id}
     assert {name for name, e in controls.items() if e.entity_category} == SETTINGS
     assert {controls[name].entity_category for name in SETTINGS} == {"config"}
-    assert values(hass) == ["128", "128", "1.0", "Default", "4.0", "forward"]
+    assert values(hass) == ["1.0", "Default", "1.0", "forward"]
     assert hass.states.get(FRAME_RATE).state == "10"
     assert {hass.states.get(name).state for name in SOMETIMES} == {"unavailable"}
+
+
+async def test_the_sliders_of_wleds_effects_are_removed(hass: HomeAssistant) -> None:
+    entry = await add_strip(hass, FakeLight("a"))
+    registry = er.async_get(hass)
+    usual = {e.entity_id for e in er.async_entries_for_config_entry(registry, "shelf")}
+    for name in ("speed", "intensity"):  # as version 0.6.0 left them
+        registry.async_get_or_create(
+            "number",
+            "fauxled",
+            f"shelf_{name}",
+            config_entry=entry,
+            suggested_object_id=f"shelf_effect_{name}",
+        )
+    assert "number.shelf_effect_speed" in registry.entities
+
+    assert await hass.config_entries.async_reload("shelf")
+    await hass.async_block_till_done()
+
+    # They would be "unavailable" for ever, and the user would have to look for them. The intensity
+    # of native effects is a number of its own, and inherits nothing from the old one.
+    assert {e.entity_id for e in er.async_entries_for_config_entry(registry, "shelf")} == usual
+    assert "number.shelf_intensity" in usual
 
 
 @pytest.mark.parametrize(
     ("entity_id", "limits"),
     [
-        (SPEED, (0, 255, 1)),
-        (INTENSITY, (0, 255, 1)),
         (MASTER_SPEED, (0.1, 5, 0.1)),
         (SECONDS_PER_SPOT, (0.1, 60, 0.1)),
         (FRAME_RATE, (1, 60, 1)),
@@ -127,42 +146,29 @@ async def test_the_gradients_are_small_and_stay_out_of_the_history(hass: HomeAss
 async def test_a_control_changes_the_strip(hass: HomeAssistant, clock: FakeTime) -> None:
     light = FakeLight("a", clock)
     await add_strip(hass, light)
-    await call(hass, "light.turn_on", effect="L-Breathe")
+    await call(hass, "light.turn_on", effect="Runner")
     await clock.passes(1)
 
-    await control(hass, SPEED, 200)
-    await control(hass, INTENSITY, 3)
     await control(hass, MASTER_SPEED, 2.5)
     await control(hass, PALETTE, "Lava")
     await control(hass, SECONDS_PER_SPOT, 0.7)
     await control(hass, DIRECTION, "backward")
 
-    names = ("effect", "speed", "intensity", "master_speed", "palette")
-    assert [attribute(hass, name) for name in names] == ["L-Breathe", 200, 3, 2.5, "Lava"]
-    # These two wait for a native effect, and this one is of WLED.
-    assert [attribute(hass, name) for name in ("seconds_per_spot", "direction")] == [
-        0.7,
-        "backward",
-    ]
-    assert values(hass) == ["200", "3", "2.5", "Lava", "0.7", "backward"]
+    names = ("effect", "master_speed", "palette", "seconds_per_spot", "direction")
+    look = [attribute(hass, name) for name in names]
+    assert look == ["Runner", 2.5, "Lava", 0.7, "backward"]
+    assert values(hass) == ["2.5", "Lava", "0.7", "backward"]
 
 
-async def test_the_controls_follow_what_the_services_and_the_effect_set(
+async def test_the_controls_follow_what_the_services_set(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     await add_strip(hass, FakeLight("a", clock))
 
-    await call(hass, "fauxled.set_speed", speed=7, master_speed=0.5)
-    await call(hass, "fauxled.set_intensity", intensity=9)
+    await call(hass, "fauxled.set_speed", master_speed=0.5)
     await call(hass, "fauxled.set_palette", palette="Ocean")
-    assert values(hass)[:4] == ["7", "9", "0.5", "Ocean"]
 
-    # What WLED presets with this effect, from the manifest.
-    presets = EFFECTS["FX_MODE_COLORCLOUDS"].meta.defaults_raw
-    assert presets is not None
-    await call(hass, "light.turn_on", effect="L-Color Clouds")
-    assert f"sx={values(hass)[0]}" in presets
-    assert f"ix={values(hass)[1]}" in presets
+    assert values(hass) == ["0.5", "Ocean", "1.0", "forward"]
 
 
 async def test_the_controls_can_be_set_while_the_strip_is_off(
@@ -171,17 +177,17 @@ async def test_the_controls_can_be_set_while_the_strip_is_off(
     light = FakeLight("a", clock)
     await add_strip(hass, light)
 
-    await control(hass, SPEED, 1)
+    await control(hass, MASTER_SPEED, 2)
     await clock.passes(1)
 
     assert light.calls == []
-    assert (hass.states.get("light.shelf").state, values(hass)[0]) == ("off", "1")
+    assert (hass.states.get("light.shelf").state, values(hass)[0]) == ("off", "2.0")
 
 
 async def test_the_controls_come_back_after_a_restart_without_a_detour(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
-    strip = {"effect": "FX_MODE_BREATH", "speed": 1, "intensity": 2, "master_speed": 0.3}
+    strip = {"effect": "FAUXLED_RUNNER", "master_speed": 0.3}
     motion = {"seconds_per_spot": 1.5, "direction": "edges_in", "width": 7}
     saved = {"on": True, "brightness": 9, "strip": {**strip, **motion, "palette": 11}}
     mock_restore_cache_with_extra_data(hass, [(State("light.shelf", "on"), saved)])
@@ -189,7 +195,7 @@ async def test_the_controls_come_back_after_a_restart_without_a_detour(
 
     await add_strip(hass, FakeLight("a", clock))
 
-    assert values(hass) == ["1", "2", "0.3", "Rainbow", "1.5", "edges_in"]
+    assert values(hass) == ["0.3", "Rainbow", "1.5", "edges_in"]
     assert attribute(hass, "width") == 7
     seen = {
         name: {e.data["new_state"].state for e in changes if e.data["entity_id"] == name}
@@ -205,16 +211,17 @@ async def test_a_scene_brings_back_the_controls_that_are_in_it(
     await add_strip(hass, FakeLight("a", clock))
     assert await async_setup_component(hass, "scene", {})
     await hass.async_block_till_done()
-    await call(hass, "light.turn_on", effect="L-Breathe", brightness=77)
-    await call(hass, "fauxled.set_speed", speed=60, master_speed=0.7)
+    await call(hass, "light.turn_on", effect="Runner", brightness=77)
+    await call(hass, "fauxled.set_speed", master_speed=0.7)
     await call(hass, "fauxled.set_palette", palette="Lava")
     await control(hass, SECONDS_PER_SPOT, 20)
     await control(hass, DIRECTION, "center_out")
     calm = {"scene_id": "calm", "snapshot_entities": ["light.shelf", *CONTROLS]}
     await hass.services.async_call("scene", "create", calm, blocking=True)
     before = [attribute(hass, "effect"), *values(hass)]
-    await call(hass, "light.turn_on", effect="L-Color Clouds", brightness=200)
+    await call(hass, "light.turn_on", effect="Aurora (native)", brightness=200)
     await call(hass, "fauxled.set_speed", master_speed=3)
+    await call(hass, "fauxled.set_palette", palette="Default")
     await control(hass, SECONDS_PER_SPOT, 1)
     await control(hass, DIRECTION, "forward")
     after = [attribute(hass, "effect"), *values(hass)]

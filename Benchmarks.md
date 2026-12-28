@@ -29,11 +29,14 @@ framerate = commands that all bulbs answered ÷ seconds ÷ number of bulbs
   second.
 - **What is not counted.** Frames that were dropped because the bulb was still busy with the one
   before, frames in which nothing changed, and commands that failed.
-- **Over what time.** The strip shows L-Rainbow for 60 seconds, with the settings that come with the
-  effect. The clock runs until the last bulb has answered its last command, which takes a moment
+- **Over what time.** The strip shows Solid for 60 seconds, and goes from red to green to blue all
+  that time. The clock runs until the last bulb has answered its last command, which takes a moment
   longer. FauxLed counts this itself, in its [self-test](docs/guide.md#self-test).
-- **Why L-Rainbow.** Every bulb needs another colour in every frame, so it gets its next command as
-  soon as it is free. In a calmer effect a bulb gets fewer frames because it needs fewer.
+- **Why Solid.** It is the only effect that is made of frames. While it goes from one colour to the
+  next, every bulb needs another colour in every frame, so it gets its next command as soon as it is
+  free. The rows from before December 28 were measured with WLED's effect Rainbow, which FauxLed
+  [does not have any more](docs/adr/0024-the-legacy-family-is-removed.md). That gave every bulb
+  another colour in every frame too, so the numbers can be compared.
 - **The most there can be** is 60 fps, the highest the slider Frame rate goes (see
   [ADR 0012](docs/adr/0012-frame-rate-slider-up-to-sixty.md)). The script sets the slider to that for
   the test, and back afterwards.
@@ -41,6 +44,10 @@ framerate = commands that all bulbs answered ÷ seconds ÷ number of bulbs
 It says how fast the bulbs take commands, not how smooth the light looks. A bulb that can fade does
 so from one frame to the next, so 2 fps are no steps. And an answer only says that a bulb has the
 command, not when its light has changed.
+
+**A [native effect](docs/guide.md#native-effects) has no frames**, and needs far fewer commands.
+What counts for it is the latency: its ticks last at least a tenth longer. So the bulbs above, which
+take about 0.6 seconds to answer, can have ticks of 0.7 seconds and more.
 
 ## What it is in Send only
 
@@ -76,7 +83,7 @@ columns mean something else:
 | Slowest bulb | The framerate of the slowest one |
 | Latency | How long a bulb usually takes to answer: the median of its last 50 commands, and of these the median of all bulbs. In Send only, how long Home Assistant takes. |
 | Tick rate | How many frames a second the strip has drawn. Well below 10, the computer was too slow, and not the bulbs. |
-| Effect, Duration | What the strip showed, and for how long. In earlier rows, L-Rainbow has its old name, Rainbow. |
+| Effect, Duration | What the strip showed, and for how long. Rainbow was one of WLED's effects. |
 | FauxLed | The version, and after the plus sign a fingerprint of its code. `uv run python tools/bench_lights.py --version` shows that of a checkout. |
 | Home Assistant | Its version |
 | Date | The day of the measurement |

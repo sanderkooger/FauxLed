@@ -2,6 +2,16 @@
 
 Date: 26 December 2026 · Status: accepted · Scope: `src/fauxled/natives/aurora.py` and `aurora_2.py`
 
+*Amended on 28 December 2026:* WLED's effect Aurora is removed
+([ADR 0024](0024-the-legacy-family-is-removed.md)). The two native ones keep their names, so that
+nobody has to change an automation for that. [ADR 0025](0025-the-tick-model.md) has rebuilt them.
+They still are a slow sky with two swells that drift against each other, in the widths given below,
+and still leave nothing to chance. But a light looks at the sky once in every tick, together with
+all others. The sky repeats itself after 240 ticks, in which its swells come by 5 and 7 times, or 7
+and 11 times in Aurora 2. The colours no longer have a swell of their own: they pass from light to
+light like those of Runner, and go to and fro through the palette 4 times, or 6 times. The numbers
+in the tables are about versions up to 0.6.0, and nothing checks them any more.
+
 ## Decision
 
 1. **An aurora is a slow sky, and a light only looks at it now and then.** It fades evenly to what

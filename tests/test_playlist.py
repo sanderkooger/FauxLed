@@ -8,14 +8,15 @@ from typing import Any
 
 import pytest
 
+from fauxled.catalogue import CATALOGUE
 from fauxled.color import BLACK, RGB, rgb_to_oklab
 from fauxled.effect import Settings
-from fauxled.effects import EFFECTS
 from fauxled.engine import Frame, Strip
+from fauxled.native import Motion
 from fauxled.playlist import MAX_ENTRIES, Entry, Playlist
 
 RED, GREEN, BLUE = RGB(255, 0, 0), RGB(0, 255, 0), RGB(0, 0, 255)
-CODES = {spec.meta.name: code for code, spec in EFFECTS.items()}
+CODES = {spec.name: code for code, spec in CATALOGUE.items()}
 
 
 def entry(effect: str = "Solid", ms: int = 1000, **changes: Any) -> Entry:
@@ -47,10 +48,11 @@ def shown(frame: Frame) -> RGB:
 
 
 def test_an_entry_is_a_complete_look() -> None:
-    fireworks = entry("Fireworks", speed=200, color2=BLUE)
+    runner = entry("Runner", palette=11, color2=BLUE, depth=20)
 
-    # What it does not mention is what WLED presets with the effect, or WLED's starting value.
-    assert fireworks.settings == Settings(speed=200, intensity=192, palette=11, color2=BLUE)
+    # What it does not mention is as on a new strip.
+    assert runner.settings == Settings(palette=11, color2=BLUE)
+    assert runner.motion == Motion(depth=20)
 
 
 def test_an_entry_stays_ten_seconds_unless_it_says_more() -> None:
@@ -60,18 +62,18 @@ def test_an_entry_stays_ten_seconds_unless_it_says_more() -> None:
 @pytest.mark.parametrize(
     ("values", "says"),
     [
-        ({"effect": "FX_MODE_IMAGE"}, "FX_MODE_IMAGE"),
+        ({"effect": "L-Rainbow"}, "there is no effect 'L-Rainbow'"),
         ({"ms": 999}, "1000"),  # so that a playlist cannot flash by itself
         ({"ms": 1000.5}, "whole"),
         ({"ms": True}, "whole"),
-        ({"changes": {"speed": 256}}, "speed"),
-        ({"changes": {"custom3": 32}}, "custom3"),
+        ({"changes": {"palette": 73}}, "palette"),
+        ({"changes": {"depth": 101}}, "depth"),
         ({"changes": {"brightness": 3}}, "brightness"),
     ],
 )
 def test_an_impossible_entry_is_refused(values: dict[str, Any], says: str) -> None:
     with pytest.raises(ValueError, match=says):
-        Entry(**{"effect": "FX_MODE_BLINK", "ms": 1000, "changes": {}} | values)
+        Entry(**{"effect": "Runner", "ms": 1000, "changes": {}} | values)
 
 
 @pytest.mark.parametrize(
@@ -141,46 +143,50 @@ def test_the_times_of_a_playlist_are_real_ones_at_any_speed() -> None:
 
 
 def test_an_entry_begins_at_its_own_moment_and_not_at_the_next_frame() -> None:
-    looks = [entry("Rainbow", 1000), entry("Wipe", 5000, color1=RED)]
+    looks = [entry("Aurora (native)", 1000), entry("Runner", 9000, palette=11)]
     late = playing(Playlist(looks, crossfade_ms=0))
     late.advance(970)
 
-    wipe = strip()
-    wipe.select(CODES["Wipe"])
-    wipe.settings = replace(looks[1].settings)
+    runner = strip()
+    runner.select(CODES["Runner"])
+    runner.settings = replace(looks[1].settings)
 
-    assert late.advance(400).colors == wipe.advance(370).colors
+    late.advance(400)
+    runner.advance(370)
+    # When it has come to all lights, both of them are at the same place.
+    assert late.advance(6000).colors == runner.advance(6000).colors
 
 
 def test_an_entry_looks_the_same_in_every_round() -> None:
-    show = playing(Playlist([entry("Blink", palette=11), entry(color1=RED)]))
-    show.settings = replace(show.settings, speed=255, check1=True)  # by hand, until the next entry
-    assert show.settings.speed == 255
+    show = playing(Playlist([entry("Runner", palette=11), entry(color1=RED)]))
+    show.settings = replace(show.settings, color2=BLUE)  # by hand, until the next entry
+    show.motion = Motion(9)
+    assert show.settings == Settings(palette=11, color2=BLUE)
 
     show.advance(2000)
 
-    assert show.settings == entry("Blink", palette=11).settings
+    assert (show.settings, show.motion) == (Settings(palette=11), Motion())
 
 
 def test_an_effect_goes_on_from_one_entry_to_the_next() -> None:
-    show = playing(Playlist([entry("Rainbow", 3000), entry("Rainbow", 3000, palette=9)]))
+    show = playing(Playlist([entry("Runner", 3000), entry("Runner", 3000, color3=RED)]))
     show.advance(2500)
-    before = show.snapshot()["effect_ms"]
+    before = show.snapshot()["native"]["phase"]
 
     show.advance(1000)
 
-    assert show.settings.palette == 9
-    assert show.snapshot()["effect_ms"] == before + 1000
+    assert show.settings.color3 == RED
+    assert show.snapshot()["native"]["phase"] == pytest.approx(before + 1)
 
 
 def test_a_playlist_starts_with_the_beginning_of_its_first_entry() -> None:
     show = strip()
-    show.select(CODES["Rainbow"])
+    show.select(CODES["Runner"])
     show.advance(5000)
 
-    show.play(Playlist([entry("Rainbow", 3000)]))
+    show.play(Playlist([entry("Runner", 3000)]))
 
-    assert show.snapshot()["effect_ms"] == 0
+    assert show.snapshot()["native"]["phase"] == 0
 
 
 def test_one_look_fades_over_to_the_next() -> None:
@@ -287,12 +293,12 @@ def test_a_restored_strip_goes_on_with_its_playlist(elapsed: int, rounds: int) -
 
 
 def test_the_saved_playlist_tells_what_was_asked_for_and_where_it_is() -> None:
-    show = playing(Playlist([entry("Blink", 2000, color2=RED, check1=True), entry()], repeat=9))
+    show = playing(Playlist([entry("Runner", 2000, color2=RED, depth=30), entry()], repeat=9))
     show.advance(5500)
 
     assert show.snapshot()["playlist"] == {
         "entries": [
-            {"effect": "FX_MODE_BLINK", "ms": 2000, "color2": [255, 0, 0], "check1": True},
+            {"effect": "FAUXLED_RUNNER", "ms": 2000, "color2": [255, 0, 0], "depth": 30},
             {"effect": "FX_MODE_STATIC", "ms": 1000},
         ],
         "repeat": 9,
@@ -312,7 +318,7 @@ def test_a_state_from_before_there_were_playlists_can_be_restored() -> None:
     assert signal.playlist is None
 
 
-SAVED: dict[str, Any] = {"entries": [{"effect": "FX_MODE_BLINK", "ms": 2000}], "repeat": 2}
+SAVED: dict[str, Any] = {"entries": [{"effect": "FAUXLED_RUNNER", "ms": 2000}], "repeat": 2}
 
 
 @pytest.mark.parametrize(
@@ -323,13 +329,13 @@ SAVED: dict[str, Any] = {"entries": [{"effect": "FX_MODE_BLINK", "ms": 2000}], "
         {},
         {**SAVED, "entries": []},
         {**SAVED, "entries": 5},
-        {**SAVED, "entries": ["FX_MODE_BLINK"]},
+        {**SAVED, "entries": ["FAUXLED_RUNNER"]},
         {**SAVED, "entries": [{"ms": 2000}]},
-        {**SAVED, "entries": [{"effect": "FX_MODE_IMAGE", "ms": 2000}]},
-        {**SAVED, "entries": [{"effect": "FX_MODE_BLINK", "ms": 2}]},
-        {**SAVED, "entries": [{"effect": "FX_MODE_BLINK", "ms": 2000, "speed": "fast"}]},
-        {**SAVED, "entries": [{"effect": "FX_MODE_BLINK", "ms": 2000, "color1": [1, 2]}]},
-        {**SAVED, "entries": [{"effect": "FX_MODE_BLINK", "ms": 2000, "from": "elsewhere"}]},
+        {**SAVED, "entries": [{"effect": "Disco", "ms": 2000}]},
+        {**SAVED, "entries": [{"effect": "FAUXLED_RUNNER", "ms": 2}]},
+        {**SAVED, "entries": [{"effect": "FAUXLED_RUNNER", "ms": 2000, "depth": "low"}]},
+        {**SAVED, "entries": [{"effect": "FAUXLED_RUNNER", "ms": 2000, "color1": [1, 2]}]},
+        {**SAVED, "entries": [{"effect": "FAUXLED_RUNNER", "ms": 2000, "from": "elsewhere"}]},
         {**SAVED, "repeat": "often"},
         {**SAVED, "crossfade_ms": None},
         {**SAVED, "entry": -1},
@@ -344,7 +350,7 @@ def test_a_damaged_playlist_is_refused_and_changes_nothing(damage: Any) -> None:
     unchanged.advance(1500)
     before = unchanged.snapshot()
 
-    with pytest.raises(ValueError, match=r"playlist|entr|FX_MODE_IMAGE|speed|color1|repeat|cross"):
-        unchanged.restore({"effect": "FX_MODE_BLINK", "playlist": damage})
+    with pytest.raises(ValueError, match=r"playlist|entr|Disco|depth|color1|repeat|cross"):
+        unchanged.restore({"effect": "FAUXLED_AURORA", "playlist": damage})
     assert unchanged.snapshot() == before
     assert BLACK not in unchanged.advance(0).colors

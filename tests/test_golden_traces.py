@@ -1,47 +1,52 @@
 """Golden traces: what a native effect tells every lamp, and when, if all of them are in time.
 
-A trace has a line for each command: the lamp, when it is told, when it has to be there, and in
-which colour. There are no golden frames of these effects, because lamps do not show frames. If a
-change is meant to alter an effect, look at a preview first, and then store the new traces with
+A trace has a line for each tick, with whatever the lamps are told in it: the number of the lamp,
+its colour, its brightness of 255, and the seconds that it takes. Whatever a line leaves out stays
+as it is. There are no golden frames of these effects, because lamps do not show frames. If a change
+is meant to alter an effect, look at a preview first, and then store the new traces with
 ``uv run python tests/test_golden_traces.py``.
 """
 
 import json
-from itertools import product
 from pathlib import Path
 
 import pytest
-from bulbs import rig, steady
+from backends import house
 
 from fauxled.color import RGB
-from fauxled.effect import Settings
-from fauxled.native import DIRECTIONS, Course, Motion, Tint
+from fauxled.driver import Command
 from fauxled.natives import NATIVES
 
 GOLDEN = Path(__file__).with_name("golden_traces.json")
-# How long a colour stays at a lamp: usual, and so short that a fade takes several spots.
+TICKS = 40
+# A glide at the usual pace, and a snap at twice of it.
 CASES = {
-    f"{spec.name}, {seconds} s, {direction}": (spec, seconds, direction)
+    f"{spec.name}, {seconds} s, intensity {intensity}, {direction}": (
+        spec.name,
+        {"seconds_per_spot": seconds, "intensity": intensity, "direction": direction},
+    )
     for spec in NATIVES.values()
-    for seconds, direction in product((4.0, 0.4), spec.directions or DIRECTIONS[:1])
-    if seconds == 4.0 or spec.directions
+    for seconds, intensity in ((1.0, 0), (0.5, 255))
+    for direction in spec.directions
 }
 
 
+def line(lamp: int, command: Command) -> str:
+    color = command.color and f"#{bytes(command.color).hex()}"
+    level = command.level and f"{command.level * 255:.0f}"
+    return " ".join(filter(None, (f"{lamp}:", color, level, f"{command.transition:g}s")))
+
+
 def trace(name: str) -> list[str]:
-    """Return the commands to a strip of five lamps for one and a half rounds, or the first 100."""
-    spec, seconds, direction = CASES[name]
-    look = Settings(color1=RGB(255, 80, 0), color2=RGB(0, 40, 120))
-    on = Course(spec, look, Motion(seconds, direction), length=5, seed=1)
-    events = rig(on, busy=steady(0.3)).run(1.5 * on.round * on.seconds_per_spot)
+    """Return the commands to a strip of five lamps in its first ticks."""
+    effect, controls = CASES[name]
+    show = house(effect, seed=1, color1=RGB(255, 80, 0), color2=RGB(120, 0, 0), **controls)
+    seconds = show.strip.motion.seconds_per_spot
+    show.run(TICKS * seconds - 0.01)
     return [
-        f"{lamp} {round(departure, 3):g}-{round(arrival, 3):g} {told(target)}"
-        for lamp, departure, arrival, target, *_ in events[:100]
+        ", ".join(line(lamp, command) for lamp, told in enumerate(lamps) for command in told)
+        for lamps in show.ticks(seconds, TICKS)
     ]
-
-
-def told(target: Tint) -> str:
-    return f"#{bytes(target).hex()}" if isinstance(target, RGB) else f"{target.kelvin:.0f} K"
 
 
 def golden() -> dict[str, list[str]]:

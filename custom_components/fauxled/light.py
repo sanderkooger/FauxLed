@@ -1,6 +1,6 @@
 """The strip as a light entity."""
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import fields, replace
 from datetime import timedelta
 from typing import Any, Literal
@@ -24,8 +24,7 @@ from fauxled.catalogue import CATALOGUE, named
 from fauxled.color import RGB, ColorTemperature, rgb_to_temperature, temperature_to_rgb
 from fauxled.effect import SOLID, from_json, plain_white
 from fauxled.engine import Strip
-from fauxled.native import Motion, UnfitError
-from fauxled.natives import NATIVES
+from fauxled.native import Motion
 from fauxled.playlist import Entry, Playlist
 
 from .adapters import COLOR_MODES
@@ -64,16 +63,7 @@ class StripLight(LightEntity, RestoreEntity):
     _attr_translation_key = "strip"
     _attr_supported_features = LightEntityFeature.EFFECT | LightEntityFeature.TRANSITION
     _attr_effect_list = EFFECT_NAMES
-    _unrecorded_attributes = frozenset(
-        {
-            "controls",
-            "members",
-            "palette_list",
-            "playlist",
-            "unsuitable_effects",
-            "unsuitable_reasons",
-        }
-    )
+    _unrecorded_attributes = frozenset({"controls", "members", "palette_list", "playlist"})
 
     def __init__(self, entry: FauxLedConfigEntry) -> None:
         """Describe the strip."""
@@ -134,8 +124,6 @@ class StripLight(LightEntity, RestoreEntity):
         else:
             mode = ColorMode.RGB if ColorMode.RGB in modes else ColorMode.BRIGHTNESS
         playlist = look["playlist"]
-        unfit = {native.name: runtime.unfit(native.code) for native in NATIVES.values()}
-        refused = {name: str(runtime.refusal(err)) for name, err in unfit.items() if err}
 
         self._attr_available = any(fixture.ready for fixture in runtime.fixtures)
         self._attr_is_on = runtime.on
@@ -146,21 +134,15 @@ class StripLight(LightEntity, RestoreEntity):
         self._attr_color_temp_kelvin = self._in_range(kelvin) if whites else None
         self._attr_effect = spec.name
         self._attr_extra_state_attributes = {
-            "speed": look["speed"],
             "master_speed": look["master_speed"],
-            "intensity": look["intensity"],
             "palette": palette,
             "colors": [list(color), look["color2"], look["color3"]],
-            **{name: look[name] for name in ("custom1", "custom2", "custom3")},
-            **{name: look[name] for name in ("check1", "check2", "check3")},
             **{control.name: look[control.name] for control in fields(Motion)},
             "controls": shown,
             "playlist": playlist and list(map(_as_asked_for, playlist["entries"])),
             "playlist_entry": playlist and playlist["entry"] % len(playlist["entries"]) + 1,
             "delivery_mode": runtime.delivery_mode_now,
             "palette_list": PALETTE_NAMES,
-            "unsuitable_effects": [*refused],
-            "unsuitable_reasons": refused,
             "members": [{"entity_id": f.entity_id, "name": f.name} for f in runtime.fixtures],
         }
 
@@ -214,29 +196,23 @@ class StripLight(LightEntity, RestoreEntity):
         """Show the entry before in the playlist, or else the effect before in the list."""
         await self._change(_step(-1))
 
-    async def async_set_speed(self, **speeds: float) -> None:
-        """Change the speed of the effect, of the whole strip, or both."""
-        await self._set(("speed", "master_speed"), speeds)
-
-    async def async_set_intensity(self, intensity: int) -> None:
-        """Change the second control of the effect; what it does depends on the effect."""
-        await self._runtime.async_set(intensity=intensity)
+    async def async_set_speed(self, master_speed: float) -> None:
+        """Change how fast time runs for the effect."""
+        await self._runtime.async_set(master_speed=master_speed)
 
     async def async_set_palette(self, palette: str) -> None:
         """Take the colours from another palette, given by name or by WLED's ID."""
         await self._runtime.async_set(palette=_palette_id(palette))
 
     async def async_set_colors(self, **colors: tuple[int, int, int]) -> None:
-        """Change some of the three colours of the strip."""
-        await self._set(("color1", "color2", "color3"), colors)
-
-    async def async_set_custom_sliders(self, **sliders: int) -> None:
-        """Change some of the sliders that mean something else in every effect."""
-        await self._set(("custom1", "custom2", "custom3"), sliders)
-
-    async def async_set_checkboxes(self, **checkboxes: bool) -> None:
-        """Turn options of the effect on or off."""
-        await self._set(("check1", "check2", "check3"), checkboxes)
+        """Change some of the three colours of the strip; one is the least."""
+        if not colors:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="nothing_given",
+                translation_placeholders={"fields": "color1, color2, color3"},
+            )
+        await self._runtime.async_set(**_settings(colors))
 
     async def async_start_playlist(
         self, entries: list[dict[str, Any]], repeat: int, transition: float = SOFT
@@ -252,25 +228,9 @@ class StripLight(LightEntity, RestoreEntity):
     async def async_self_test(
         self, duration: timedelta, effects: Iterable[str] | None = None
     ) -> dict[str, Any]:
-        """Play every effect, or only some, for a while and return how the lights coped (H8).
-
-        Without a choice, effects that do not suit the strip are left out.
-        """
-        if effects is None:
-            codes = [code for code in CATALOGUE if self._runtime.unfit(code) is None]
-        else:
-            codes = list(dict.fromkeys(map(_effect_code, effects)))
-        return await self._runtime.async_self_test(codes, duration.total_seconds())
-
-    async def _set(self, names: Sequence[str], given: Mapping[str, Any]) -> None:
-        """Change those of the named controls that were given; one is the least."""
-        if not given:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN,
-                translation_key="nothing_given",
-                translation_placeholders={"fields": ", ".join(names)},
-            )
-        await self._runtime.async_set(**_settings(given))
+        """Play every effect, or only some, for a while and return how the lights coped (H8)."""
+        codes = CATALOGUE if effects is None else dict.fromkeys(map(_effect_code, effects))
+        return await self._runtime.async_self_test([*codes], duration.total_seconds())
 
     async def _change(self, change: Callable[[Strip], None], fade: float | None = None) -> None:
         await self._runtime.async_change(change, fade)
@@ -281,7 +241,7 @@ def _selection(code: str, *, restart: bool = False) -> Callable[[Strip], None]:
     """Return a change that starts an effect.
 
     If it is the active one already, it goes on: scenes choose it every time. With ``restart``, it
-    begins again. That is for a strip that was off, so that Sunrise works every morning. A playlist
+    begins again. That is for a strip that was off, so that it always comes up the same. A playlist
     ends in any case, or it would soon show something else than what the user has chosen.
     """
 
@@ -297,24 +257,14 @@ def _selection(code: str, *, restart: bool = False) -> Callable[[Strip], None]:
 
 
 def _step(step: Literal[1, -1]) -> Callable[[Strip], None]:
-    """Return a change that goes on to the next effect, or back to the one before.
-
-    Effects that do not suit the strip are left out.
-    """
+    """Return a change that goes on to the next effect, or back to the one before."""
 
     def go(strip: Strip) -> None:
         if strip.playlist is not None:
             strip.skip(step)
-            return
-        codes = [*CATALOGUE]
-        place = codes.index(strip.effect)
-        while True:
-            place = (place + step) % len(codes)
-            try:
-                strip.select(codes[place])
-            except UnfitError:
-                continue
-            return
+        else:
+            codes = [*CATALOGUE]
+            strip.select(codes[(codes.index(strip.effect) + step) % len(codes)])
 
     return go
 
@@ -348,10 +298,7 @@ def _as_asked_for(saved: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _effect_code(name: str) -> str:
-    """Return the code of an effect, for its name or an alias in any case.
-
-    Scenes and automations from before the prefix have the aliases (docs/adr/0020).
-    """
+    """Return the code of an effect, for its name in any case."""
     try:
         return named(name).code
     except ValueError as err:

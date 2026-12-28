@@ -1,197 +1,117 @@
-"""The names of the effects: which ones people see, which ones they may write, and what is saved.
+"""The names of the effects: which ones there are, and what becomes of those that are gone.
 
-``old_names.py`` has those that WLED's effects had before the prefix came. docs/adr/0020 has the
-rules. How the names work in Home Assistant is in ha/test_names_on_a_strip.py.
+FauxLed once had 134 more effects of WLED and ten more native ones. docs/adr/0024 says why they are
+gone, and how a strip that has saved one of them goes on. How it does that is in test_engine.py.
 """
 
-import re
 from pathlib import Path
-from typing import Any
 
 import pytest
-from old_names import NAMES
 
-from fauxled.catalogue import ALIASES, CATALOGUE, find, named
+from fauxled.catalogue import CATALOGUE, NAMES, find, find_saved, is_gone, named
 from fauxled.cli import main
-from fauxled.effect import PREFIX, SOLID, shown
-from fauxled.effects import EFFECTS
-from fauxled.engine import Strip
-from fauxled.manifest import load_effects
-from fauxled.natives import NATIVES
+from fauxled.color import RGB
+from fauxled.effect import SOLID
 from fauxled.playlist import Entry, Playlist
 
-ROOT = Path(__file__).parents[1]
-RAINBOW = "FX_MODE_RAINBOW_CYCLE"
+EFFECTS = {
+    "FX_MODE_STATIC": "Solid",
+    "FAUXLED_AURORA": "Aurora (native)",
+    "FAUXLED_AURORA_2": "Aurora 2 (native)",
+    "FAUXLED_CANDLE": "Candle",
+    "FAUXLED_RUNNER": "Runner",
+}
+# How strips have saved an effect that is gone: always with its code, but any name was fine too.
+GONE = ["FAUXLED_CURTAIN", "FAUXLED_DUET", "FAUXLED_EMBERS", "FAUXLED_HANDOVER", "FAUXLED_HORIZON"]
+GONE += ["FAUXLED_SPREAD", "FAUXLED_SWELL", "FAUXLED_TIDE", "FAUXLED_TRAIL", "FAUXLED_WEATHER"]
+GONE += ["FX_MODE_RAINBOW_CYCLE", "FX_MODE_AURORA", "FX_MODE_PSPINBALL", "FX_MODE_IMAGE"]
+GONE += ["L-Rainbow", "l-aurora", "L-FIRE 2012", "L-Solid"]
+# These were names, but nobody can tell that from the text.
+NO_NAMES = ["", "Disco", "Rainbow", "Aurora", "Swell", "Solid ", "Runne", "Aurora 2"]
 
 
-# --- what people see ------------------------------------------------------------------------------
+def test_the_catalogue_is_solid_and_then_the_native_effects_by_name() -> None:
+    assert {code: spec.name for code, spec in CATALOGUE.items()} == EFFECTS
+    assert [*CATALOGUE] == [*EFFECTS]
+    assert all(spec.code == code for code, spec in CATALOGUE.items())
 
 
-def test_the_table_has_every_effect_that_ever_had_an_old_name() -> None:
-    codes = [code for code, _, _ in NAMES]
-
-    assert len(codes) == len(set(codes)) == 135
-    # What comes later never had another name, so it does not need to be there.
-    assert set(codes) <= EFFECTS.keys()
-
-
-@pytest.mark.parametrize(("code", "old", "new"), NAMES)
-def test_an_effect_of_wled_is_shown_with_the_prefix_and_keeps_wleds_name(
-    code: str, old: str, new: str
-) -> None:
-    spec = EFFECTS[code]
-
-    assert (spec.code, spec.meta.name, spec.name) == (code, old, new)
+@pytest.mark.parametrize(("code", "name"), EFFECTS.items())
+def test_a_name_leads_to_its_effect_in_any_case(code: str, name: str) -> None:
+    for text in (name, name.lower(), name.upper()):
+        assert named(text) is find(text) is find_saved(text) is CATALOGUE[code]
+        assert not is_gone(text)
+    assert find(code) is find_saved(code) is CATALOGUE[code]
+    assert not is_gone(code)
 
 
-def test_solid_is_the_only_effect_of_wled_without_the_prefix() -> None:
-    without = [entry.code for entry in load_effects() if not shown(entry).startswith(PREFIX)]
-
-    assert without == [SOLID]
-    assert all(shown(entry).removeprefix(PREFIX) == entry.name for entry in load_effects())
-    assert not any(spec.name.startswith(PREFIX) for spec in NATIVES.values())
+def test_there_is_one_name_for_each_effect_and_no_other() -> None:
+    assert dict(NAMES) == {name.casefold(): code for code, name in EFFECTS.items()}
 
 
-def test_the_list_is_solid_the_native_effects_and_then_wleds_in_their_old_order() -> None:
-    natives = [spec.name for spec in NATIVES.values()]
-
-    names = [spec.name for spec in CATALOGUE.values()]
-
-    assert names == ["Solid", *natives, *(new for _, _, new in NAMES[1:])]
-
-
-def test_the_prefix_is_written_down_only_once() -> None:
-    files = [
-        path
-        for name in ("src", "custom_components", "tools")
-        for path in ROOT.glob(f"{name}/**/*.py")
-    ]
-    places = [
-        (path.name, line)
-        for path in files
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if re.search(rf"""["']{PREFIX}""", line)
-    ]
-
-    assert places == [("effect.py", f'PREFIX = "{PREFIX}"')]
+@pytest.mark.parametrize("effect", [*GONE, *NO_NAMES])
+def test_no_other_name_leads_anywhere(effect: str) -> None:
+    for wanted in (
+        lambda: named(effect),
+        lambda: find(effect),
+        lambda: Entry(effect),
+    ):
+        with pytest.raises(ValueError, match="there is no effect"):
+            wanted()
 
 
-# --- what people may write ------------------------------------------------------------------------
+def test_a_code_is_no_name() -> None:
+    with pytest.raises(ValueError, match="there is no effect 'FAUXLED_RUNNER'"):
+        named("FAUXLED_RUNNER")
 
 
-@pytest.mark.parametrize(("code", "old", "new"), NAMES)
-def test_the_old_name_and_the_new_one_lead_to_the_same_effect_in_any_case(
-    code: str, old: str, new: str
-) -> None:
-    for name in (old, new, old.lower(), new.lower(), old.upper(), new.upper()):
-        assert named(name) is EFFECTS[code]
+@pytest.mark.parametrize("name", EFFECTS.values())
+def test_a_preview_can_be_asked_for_by_every_name(name: str, tmp_path: Path) -> None:
+    out = tmp_path / "preview.png"
+    options = ("--fixtures", "2", "--seconds", "0.2", "--out", str(out))
+
+    assert main(["preview", "--effect", name.upper(), *options]) == 0
+    assert out.exists()
 
 
-def test_an_old_name_is_never_listed() -> None:
-    names = [spec.name.casefold() for spec in CATALOGUE.values()]
-
-    assert ALIASES.items() >= {old: code for code, old, new in NAMES if old != new}.items()
-    assert len(names) == len(set(names))
-    assert not {old.casefold() for old in ALIASES} & set(names)
+# --- what was saved -------------------------------------------------------------------------------
 
 
-def test_aurora_stays_the_name_of_wleds_effect() -> None:
-    assert named("Aurora") is named("L-Aurora") is EFFECTS["FX_MODE_AURORA"]
-    assert named("Aurora (native)") is NATIVES["FAUXLED_AURORA"]
+@pytest.mark.parametrize("effect", GONE)
+def test_solid_takes_the_place_of_an_effect_that_is_gone(effect: str) -> None:
+    assert is_gone(effect)
+    assert find_saved(effect) is CATALOGUE[SOLID]
 
 
-@pytest.mark.parametrize(
-    "name",
-    ["", PREFIX, "L-Solid", "L-Runner", "L-L-Rainbow", "Rainbo", " Rainbow", RAINBOW, "L-Image"],
-)
-def test_nothing_else_is_a_name(name: str) -> None:
+@pytest.mark.parametrize("effect", [*NO_NAMES, None, 3, ["L-Rainbow"], "MODE_FX_", " L-Rainbow"])
+def test_what_never_was_an_effect_is_still_refused(effect: object) -> None:
+    assert not is_gone(effect)
     with pytest.raises(ValueError, match="there is no effect"):
-        named(name)
+        find_saved(effect)
+    with pytest.raises(ValueError, match="there is no effect"):
+        Playlist.load({"entries": [{"effect": effect, "ms": 1000}]})
 
 
-def test_a_preview_can_be_asked_for_by_every_name(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("effect", GONE)
+def test_an_entry_of_a_saved_playlist_keeps_its_time_and_colours_without_its_effect(
+    effect: str,
 ) -> None:
-    chosen: list[str] = []
-    select = Strip.select
+    kept = {"palette": 9, "color1": [1, 2, 3], "seconds_per_spot": 2, "depth": 30}
+    gone = {"speed": 200, "intensity": 9, "custom1": 1, "custom2": 2, "custom3": 3}
+    gone |= {"check1": True, "check2": False, "check3": True}
+    entry = {"effect": effect, "ms": 2500, **kept, **gone}
 
-    def spy(strip: Strip, code: str) -> None:
-        chosen.append(code)
-        select(strip, code)
+    # The effects have an intensity now, but it is not the one that WLED's had. A strip knows that
+    # from the rest of what it has saved.
+    saved = {"entries": [entry], "repeat": 2, "crossfade_ms": 500.0}
+    playlist = Playlist.load(saved, without={"intensity"})
 
-    monkeypatch.setattr(Strip, "select", spy)
-    for code, old, new in NAMES:
-        chosen.clear()
-        pictures = []
-        for name in (old, new):
-            out = tmp_path / f"{len(pictures)}.png"
-            options = ("--fixtures", "2", "--seconds", "0.2", "--out", str(out))
-            assert main(["preview", "--effect", name, *options]) == 0
-            pictures.append(out.read_bytes())
-
-        assert chosen == [code, code]
-        assert pictures[0] == pictures[1]
+    changes = kept | {"color1": RGB(1, 2, 3)}
+    assert playlist == Playlist((Entry("Solid", 2500, changes),), 2, 500.0)
+    assert playlist.saved["entries"] == [{"effect": SOLID, "ms": 2500, **kept}]
 
 
-# --- what is saved --------------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(("code", "old", "new"), NAMES)
-def test_what_is_saved_has_the_code_and_may_have_any_name(code: str, old: str, new: str) -> None:
-    for name in (code, old, new):
-        strip = Strip(["a"])
-
-        strip.restore({"effect": name})
-        playlist = Playlist.load({"entries": [{"effect": name, "ms": 1000}]})
-
-        assert find(name) is EFFECTS[code]
-        assert strip.effect == strip.snapshot()["effect"] == code
-        assert playlist == Playlist((Entry(code, 1000),))
-        assert playlist.saved["entries"] == [{"effect": code, "ms": 1000}]
-
-
-@pytest.mark.parametrize(
-    "names",
-    [
-        ("FX_MODE_AURORA", "FX_MODE_STATIC", RAINBOW),  # what every version has saved so far
-        ("Aurora", "Solid", "Rainbow"),
-        ("L-Aurora", "Solid", "L-Rainbow"),
-    ],
-)
-def test_a_playlist_from_before_the_prefix_plays_unchanged(names: tuple[str, str, str]) -> None:
-    def saved(aurora: str, solid: str, rainbow: str) -> dict[str, Any]:
-        """Return a state as version 0.3.0 saved it, in the middle of the second entry."""
-        entries = [
-            {"effect": aurora, "ms": 4000, "palette": 50, "speed": 200},
-            {"effect": solid, "ms": 1000, "color1": [255, 0, 0]},
-            {"effect": rainbow, "ms": 2500, "intensity": 7, "check1": True},
-        ]
-        playlist = {"entries": entries, "repeat": 2, "crossfade_ms": 500.0}
-        return {
-            "effect": solid,
-            "color1": [255, 0, 0],
-            "seed": 7,
-            "strip_ms": 4600.0,
-            "playlist": {**playlist, "entry": 1, "entry_ms": 600.0},
-        }
-
-    strips = [Strip(["a", "b", "c"]) for _ in range(2)]
-    strips[0].restore(saved("FX_MODE_AURORA", "FX_MODE_STATIC", RAINBOW))
-    strips[1].restore(saved(*names))
-
-    effects = []
-    for _ in range(200):  # 20 seconds, so both rounds
-        one, other = (strip.advance(100) for strip in strips)
-        assert one == other
-        effects.append(strips[1].effect)
-    assert strips[0].snapshot() == strips[1].snapshot()
-    changes = [effect for i, effect in enumerate(effects) if i == 0 or effect != effects[i - 1]]
-    assert changes == [SOLID, RAINBOW, "FX_MODE_AURORA", SOLID, RAINBOW]
-
-
-@pytest.mark.parametrize("unknown", ["FX_MODE_DISCO", "Disco", "", None, 3, ["Rainbow"]])
-def test_whatever_is_saved_has_to_exist(unknown: object) -> None:
-    with pytest.raises(ValueError, match="is not implemented"):
-        find(unknown)
-    with pytest.raises(ValueError, match="is not implemented"):
-        Playlist.load({"entries": [{"effect": unknown, "ms": 1000}]})
+@pytest.mark.parametrize("name", ["speed", "custom3", "check1"])
+def test_a_new_entry_cannot_have_a_control_that_is_gone(name: str) -> None:
+    with pytest.raises(ValueError, match=f"no control called {name}"):
+        Entry("Runner", 1000, {name: 1})

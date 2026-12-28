@@ -124,7 +124,7 @@ async def test_a_run_measures_the_lights_and_leaves_them_as_they_were(
     framerate = float(row["Framerate"].removesuffix(" fps"))
     assert framerate == pytest.approx((20 + 20 / 9 + 20 / 9) / 3, abs=0.2)
     assert float(row["Slowest bulb"].removesuffix(" fps")) == pytest.approx(20 / 9, abs=0.15)
-    assert (row["Latency"], row["Effect"], row["Duration"]) == ("450 ms", "L-Rainbow", "60 s")
+    assert (row["Latency"], row["Effect"], row["Duration"]) == ("450 ms", "Solid", "60 s")
     assert float(row["Tick rate"].removesuffix(" fps")) == pytest.approx(60, abs=0.5)
     assert row["Delivery mode"] == "Readback"
     assert row["Home Assistant"] == hass.config.as_dict()["version"]
@@ -134,10 +134,7 @@ async def test_a_run_measures_the_lights_and_leaves_them_as_they_were(
     assert hass.states.get(RATE).state == "4"
     printed = capsys.readouterr().out
     listed = re.sub(r"\s+", " ", " ".join(re.findall(r"passed: (.*(?:\n {10}.*)*)", printed)))
-    # Two of the lights have no adjustable white, so the effect that needs it is left out.
-    assert "Without Tide, which light.shelf does not have lights for." in printed
-    suited = [name for name in EFFECT_NAMES if name != "Tide"]
-    assert re.sub(r", | ", "", listed) == re.sub(r", | ", "", "".join(suited))
+    assert listed.split(", ") == [*EFFECT_NAMES]
     assert "The lights are as they were" in printed
 
 
@@ -146,19 +143,22 @@ async def test_a_strip_that_is_on_goes_on(
 ) -> None:
     light = FakeLight("a", clock, latency=0.05)
     await add_bulbs(hass, light)
-    await call(hass, "light.turn_on", effect="L-Colorloop", brightness=77)
+    entries = [
+        {"effect": "Solid", "duration": 3, "color1": color} for color in ([255, 0, 0], [0, 0, 255])
+    ]
+    await call(hass, "light.turn_on", brightness=77)
+    await call(hass, "fauxled.start_playlist", entries=entries, transition=3)
 
-    # A name in any case, and one from before the prefix.
-    assert await run("--effects", "l-blink", "Fire 2012", "--seconds", "5") == 0
+    assert await run("--effects", "runner", "SOLID", "--seconds", "5") == 0
 
-    assert "passed: L-Blink, L-Fire 2012\n" in capsys.readouterr().out
+    assert "passed: Runner, Solid\n" in capsys.readouterr().out
     strip = hass.states.get("light.shelf")
-    assert (strip.state, strip.attributes["effect"]) == ("on", "L-Colorloop")
-    assert strip.attributes["brightness"] == 77
+    assert (strip.state, strip.attributes["effect"]) == ("on", "Solid")
+    assert (strip.attributes["brightness"], strip.attributes["playlist"]) == (77, entries)
     await clock.passes(1)
     light.calls.clear()
     await clock.passes(1)
-    assert len(light.calls) == 10
+    assert len(light.calls) == pytest.approx(10, abs=1)
 
 
 async def test_a_strip_with_a_native_effect_is_measured_and_goes_on_too(
@@ -172,7 +172,7 @@ async def test_a_strip_with_a_native_effect_is_measured_and_goes_on_too(
     # Nobody can change these two now, and an action for them would do nothing and not say so.
     assert [hass.states.get(name).state for name in (RATE, MODE)] == ["unavailable"] * 2
 
-    assert await run("--effects", "L-Blink") == 0
+    assert await run("--effects", "Solid") == 0
 
     (row,) = table()
     assert float(row["Tick rate"].removesuffix(" fps")) == pytest.approx(60, abs=0.5)
@@ -193,7 +193,7 @@ async def test_both_delivery_modes_can_be_compared(
     await control(hass, MODE, SEND_ONLY)
     printed = {}
     for mode in (SEND_ONLY, READBACK):
-        assert await run("--effects", "L-Blink", "--delivery-mode", mode) == 0
+        assert await run("--effects", "Solid", "--delivery-mode", mode) == 0
         printed[mode] = capsys.readouterr().out
         assert hass.states.get(MODE).state == SEND_ONLY  # as it was
 
@@ -215,14 +215,14 @@ async def test_readback_is_measured_unless_something_else_is_asked_for(
 ) -> None:
     await add_bulbs(hass, FakeLight("a", clock, reports_after=0.45), delivery_mode=SEND_ONLY)
 
-    assert await run("--effects", "L-Blink") == 0
+    assert await run("--effects", "Solid") == 0
 
     (row,) = table()
     assert (row["Delivery mode"], row["Latency"]) == ("Readback", "450 ms")
     assert hass.states.get(MODE).state == SEND_ONLY
 
 
-@pytest.mark.parametrize("effect", ["L-Colorloop", "Runner", None])
+@pytest.mark.parametrize("effect", ["Solid", "Runner", None])
 async def test_the_mode_is_as_it_was_after_an_error_too(
     hass: HomeAssistant,
     clock: FakeTime,
@@ -238,13 +238,13 @@ async def test_the_mode_is_as_it_was_after_an_error_too(
     def interrupted(*_arguments: Any) -> None:
         # The connection breaks off, and the self-test goes on in Home Assistant.
         modes.append(hass.states.get(MODE).state)
-        test = call(hass, "fauxled.self_test", effects=["L-Blink"])
+        test = call(hass, "fauxled.self_test", effects=["Solid"])
         tests.append(asyncio.run_coroutine_threadsafe(test, hass.loop))
         raise bench_lights.NoAnswerError("no answer")
 
     monkeypatch.setattr(bench_lights, "play", interrupted)
 
-    assert await run("--effects", "L-Blink", "--delivery-mode", SEND_ONLY) == 1
+    assert await run("--effects", "Solid", "--delivery-mode", SEND_ONLY) == 1
 
     (test,) = tests
     assert "stopped before it was finished" in str(test.exception(timeout=0))
@@ -264,13 +264,13 @@ async def test_an_effect_that_fails_ends_the_run(
     before = looks(hass, good)
     bad.error = HomeAssistantError("no route")
 
-    assert await run("--effects", "L-Blink", "L-Rainbow") == 1
+    assert await run("--effects", "Solid", "Runner") == 1
 
     printed = capsys.readouterr()
-    assert "FAILED: L-Blink on light.bad (HomeAssistantError: no route)" in printed.out
+    assert "FAILED: Solid on light.bad (HomeAssistantError: no route)" in printed.out
     assert "light.good passed every effect" in printed.out
     assert "light.bad FAILED 2 effects" in printed.out
-    assert "error: 2 of 2 effects FAILED: L-Blink, L-Rainbow" in printed.err
+    assert "error: 2 of 2 effects FAILED: Solid, Runner" in printed.err
     assert "Benchmark" not in printed.out
     assert table() == []
     assert looks(hass, good) == before
@@ -285,10 +285,10 @@ async def test_the_reason_is_the_one_of_this_failure(
     fixture.last_error = "HomeAssistantError: long ago"
     light.reports_after = 100  # it takes a command at once, and then nothing is heard of it
 
-    assert await run("--effects", "L-Blink") == 1
+    assert await run("--effects", "Solid") == 1
 
     printed = capsys.readouterr().out
-    assert "FAILED: L-Blink on light.a (no command was answered)" in printed
+    assert "FAILED: Solid on light.a (no command was answered)" in printed
     assert "long ago" not in printed
 
 
@@ -312,10 +312,10 @@ async def test_lights_that_cannot_be_brought_back_are_described(
     monkeypatch.setattr(bench_lights.HomeAssistant, "ask", breaks_down)
     light.error = HomeAssistantError("no route")
 
-    assert await run("--effects", "L-Blink") == 1
+    assert await run("--effects", "Solid") == 1
 
     printed = capsys.readouterr().err
-    assert "1 of 1 effects FAILED: L-Blink" in printed  # what went wrong first is still told
+    assert "1 of 1 effects FAILED: Solid" in printed  # what went wrong first is still told
     assert "light.a is not as it was: state on" in printed
     assert "brightness 192" in printed
 
@@ -327,7 +327,7 @@ async def test_nothing_is_written_down_that_nobody_could_measure(
     light._attr_assumed_state = True
     await add_bulbs(hass, light)
 
-    assert await run("--effects", "L-Blink") == 1
+    assert await run("--effects", "Solid") == 1
 
     printed = capsys.readouterr()
     assert "never hears back from light.a" in printed.err
@@ -335,7 +335,7 @@ async def test_nothing_is_written_down_that_nobody_could_measure(
     assert table() == []
 
     # What Home Assistant accepts can be counted all the same.
-    assert await run("--effects", "L-Blink", "--delivery-mode", SEND_ONLY) == 0
+    assert await run("--effects", "Solid", "--delivery-mode", SEND_ONLY) == 0
     assert [row["Delivery mode"] for row in table()] == ["Send only"]
 
 
@@ -345,11 +345,11 @@ async def test_bulbs_without_a_model_need_a_name(
     light = FakeLight("a", clock)
     await add_strip(hass, light)
 
-    assert await run("--effects", "L-Blink") == 1
+    assert await run("--effects", "Solid") == 1
     assert "--bulb-type" in capsys.readouterr().err
     assert not light.calls
 
-    assert await run("--effects", "L-Blink", "--bulb-type", "Lamps from the attic") == 0
+    assert await run("--effects", "Solid", "--bulb-type", "Lamps from the attic") == 0
     (row,) = table()
     assert (row["Bulb type"], row["Connected by"]) == ("Lamps from the attic", "unknown")
 
@@ -360,7 +360,7 @@ async def test_a_mistake_is_found_before_the_lights_are_told_anything(
     light = FakeLight("a", clock)
     await add_bulbs(hass, light)
 
-    assert await run("--effects", "L-Blink", "Nonsense") == 1
+    assert await run("--effects", "Solid", "Nonsense") == 1
     assert "there is no effect Nonsense" in capsys.readouterr().err
     assert await run("--strip", "light.a") == 1
     assert "there is: light.shelf" in capsys.readouterr().err
@@ -439,10 +439,10 @@ async def test_other_code_is_installed_first(
     assert "RESTARTS HOME ASSISTANT" in capsys.readouterr().out
     assert not installed.exists()
 
-    assert await run(*arguments, "--yes", "--effects", "L-Blink") == (0 if loads_it else 1)
+    assert await run(*arguments, "--yes", "--effects", "Solid") == (0 if loads_it else 1)
     if loads_it:
         assert [row["FauxLed"] for row in table()] == ["0.0.1+1234567"]
-        assert await run("--effects", "L-Blink") == 0  # now it is there, so nothing has to restart
+        assert await run("--effects", "Solid") == 0  # now it is there, so nothing has to restart
         assert "already runs this code" in capsys.readouterr().out
     else:
         assert "does it read" in capsys.readouterr().err
@@ -467,7 +467,7 @@ async def test_the_lights_are_as_they_were_before_the_restart(
     monkeypatch.setattr(bench_lights, "wait_for_restart", restarted)
 
     assert (
-        await run("--config", str(tmp_path), "--restart", "true", "--yes", "--effects", "L-Blink")
+        await run("--config", str(tmp_path), "--restart", "true", "--yes", "--effects", "Solid")
         == 0
     )
 
@@ -483,7 +483,7 @@ async def test_a_light_of_unknown_state_can_be_measured(
     assert hass.states.get("light.a").state == "unknown"
     monkeypatch.setattr(bench_lights, "LIGHTS", 0)
 
-    assert await run("--effects", "L-Blink") == 0
+    assert await run("--effects", "Solid") == 0
 
     assert len(table()) == 1
 

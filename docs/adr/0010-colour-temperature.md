@@ -2,6 +2,10 @@
 
 Date: 25 December 2026 · Status: accepted · Scope: Phase 4, the core and the integration
 
+*Amended on 28 December 2026:* [ADR 0024](0024-the-legacy-family-is-removed.md) has removed WLED's
+effects. Solid is still the first in the list, and the native effects follow. White light is as this
+record says.
+
 ## Decision
 
 1. **The strip offers what its lights have**: colour if one of them can show colour, colour
@@ -115,7 +119,8 @@ number 102 of 135.
   previous effect, `fauxled list` and the gallery all use it. `fauxled list` used to ignore
   capitals, and the gallery had WLED's order.
 - **WLED's own order stays where it means something**: in the manifests, `fauxled list --json`, the
-  table in [parity.md](../parity.md) and the self-test.
+  table in [parity.md](https://github.com/sanderkooger/FauxLed/blob/v0.6.0/docs/parity.md) and the
+  self-test.
 
 *Since then*, the [native effects](0013-fades-next-to-frames.md) have come between Solid and the
 others, and those have got [a prefix](0020-the-legacy-prefix.md). Their order is the same, and the

@@ -10,18 +10,19 @@ from homeassistant.util.color import color_rgbww_to_rgb, rgbww_to_color_temperat
 from custom_components.fauxled.adapters import Adapter, Calibration, Capabilities
 from fauxled.color import (
     BLACK,
-    HS,
+    HSV,
     RGB,
     RGBW,
     WHITE,
     XY,
     ColorTemperature,
-    hs_to_rgb,
+    hsv_to_rgb,
     rgb_to_linear,
     rgbw_to_rgb,
     temperature_to_rgb,
     xy_to_rgb,
 )
+from fauxled.driver import Abilities, Command, Fading, Mode
 
 RED, GREEN, BLUE, ORANGE = RGB(255, 0, 0), RGB(0, 255, 0), RGB(0, 0, 255), RGB(255, 160, 0)
 PINK = RGB(255, 128, 128)
@@ -42,9 +43,9 @@ def adapter(*modes: str, calibration: Calibration | None = None, **options: Any)
 
 
 def sent(light: Adapter, color: RGB, level: float = 1, transition: float = 0.1) -> dict[str, Any]:
-    """Return the data of the command for a colour; empty if there is nothing to send."""
-    command = light.command(color, level, transition)
-    return {} if command is None else dict(command.data)
+    """Return what a light is told for a colour; empty if there is nothing to send."""
+    message = light.message(color, level, transition)
+    return {} if message is None else dict(message.data)
 
 
 def grey(color: RGB) -> float:
@@ -104,9 +105,10 @@ def test_the_best_mode_of_a_light_is_used(modes: list[str], driven_as: str | Non
 def test_the_probe_knows_who_has_whites_of_a_temperature(
     modes: list[str], white: str | None, apart: bool
 ) -> None:
-    light = probe(*modes)
+    light = adapter(*modes)
 
-    assert (light.white, light.white_apart) == (white, apart)
+    # The engine only learns that there are two ways to make light, and not which ones (S4).
+    assert (probe(*modes).white, light.abilities.white_apart) == (white, apart)
 
 
 def test_the_probe_reads_transitions_and_temperatures() -> None:
@@ -160,7 +162,7 @@ def test_every_colour_mode_ends_up_at_the_same_colour(mode: str, color: RGB) -> 
         "rgb": lambda value: RGB(*value),
         "rgbw": lambda value: rgbw_to_rgb(RGBW(*value)),
         "rgbww": lambda value: RGB(*color_rgbww_to_rgb(*value, 2000, 6535)),
-        "hs": lambda value: hs_to_rgb(HS(*value)),
+        "hs": lambda value: hsv_to_rgb(HSV(*value, 100)),
         "xy": lambda value: xy_to_rgb(XY(*value)).color,
     }
     data = sent(adapter(mode), color)
@@ -257,10 +259,10 @@ def test_a_colour_light_never_reports_clipping(mode: str) -> None:
 
 
 def white(light: Adapter, kelvin: int, level: float = 1) -> dict[str, Any]:
-    """Return the data of the command for plain white light; empty if there is nothing to send."""
+    """Return what a light is told for plain white light; empty if there is nothing to send."""
     temperature = ColorTemperature(kelvin)
-    command = light.command(temperature_to_rgb(temperature).color, level, 0.1, temperature)
-    return {} if command is None else dict(command.data)
+    message = light.message(temperature_to_rgb(temperature).color, level, 0.1, temperature)
+    return {} if message is None else dict(message.data)
 
 
 @pytest.mark.parametrize(
@@ -362,11 +364,11 @@ def test_a_full_colour_gets_exactly_the_brightness_of_the_strip(mode: str) -> No
 def test_black_switches_the_light_off() -> None:
     light = adapter("rgb")
 
-    command = light.command(BLACK, 1, 0.1)
+    message = light.message(BLACK, 1, 0.1)
 
-    assert command is not None
-    assert (command.service, command.data) == ("turn_off", {"transition": 0.1})
-    assert light.command(BLACK, 0.5, 0.1) is None
+    assert message is not None
+    assert (message.service, message.data) == ("turn_off", {"transition": 0.1})
+    assert light.message(BLACK, 0.5, 0.1) is None
 
 
 def test_a_light_that_was_off_is_told_everything() -> None:
@@ -404,14 +406,14 @@ def test_nothing_is_sent_twice() -> None:
     light = adapter("rgb")
     sent(light, RED)
 
-    assert light.command(RED, 1, 0.1) is None
+    assert light.message(RED, 1, 0.1) is None
 
 
 def test_a_white_light_is_not_bothered_with_colours_that_look_the_same_on_it() -> None:
     light = adapter("brightness")
     sent(light, RGB(0, 255, 0))
 
-    assert light.command(RGB(0, 255, 3), 1, 0.1) is None
+    assert light.message(RGB(0, 255, 3), 1, 0.1) is None
 
 
 def test_everything_is_sent_again_after_forgetting() -> None:
@@ -463,6 +465,72 @@ def test_a_light_can_do_without_transitions(light: Adapter) -> None:
     assert "transition" not in sent(light, RED)
     assert sent(light, BLACK) == {}
     light.forget()
-    command = light.command(BLACK, 1, 0.1)
-    assert command is not None
-    assert command.data == {}
+    message = light.message(BLACK, 1, 0.1)
+    assert message is not None
+    assert message.data == {}
+
+
+# --- for the engine (docs/adr/0026) ---------------------------------------------------------------
+
+
+def test_the_engine_hears_what_was_measured_on_real_bulbs() -> None:
+    # Five KAJPLATS bulbs of IKEA over Matter, on 28 December 2026.
+    assert adapter("color_temp", "xy").abilities == Abilities(
+        modes=frozenset({Mode.COLOR, Mode.TEMPERATURE}),
+        fading=Fading(step=0.1, shortest=0.3, longest=10.0),
+        levels=255,
+        reports=True,
+        airtime=0.1,
+    )
+
+
+@pytest.mark.parametrize(
+    ("modes", "known"),
+    [
+        (["rgb"], {Mode.COLOR}),
+        (["color_temp", "hs"], {Mode.COLOR, Mode.TEMPERATURE}),
+        (["rgbww"], {Mode.COLOR, Mode.TEMPERATURE}),
+        (["color_temp"], {Mode.TEMPERATURE}),
+        (["brightness"], {Mode.WHITE}),
+    ],
+)
+def test_the_engine_hears_which_kinds_of_light_there_are(
+    modes: list[str], known: set[Mode]
+) -> None:
+    assert adapter(*modes).abilities.modes == known
+
+
+def test_the_engine_hears_if_nobody_knows_what_a_light_does() -> None:
+    # Home Assistant only assumes the state of such a light, so it says nothing about its pace.
+    assert not adapter("rgb", assumed_state=True).abilities.reports
+    assert adapter("rgb", assumed_state=False).abilities.reports
+
+
+def test_the_engine_hears_that_a_light_cannot_fade() -> None:
+    assert adapter("rgb", features=0).abilities.fading is None
+    assert adapter("rgb", calibration=Calibration(transition=False)).abilities.fading is None
+
+
+def test_a_command_becomes_a_message_with_nothing_that_it_does_not_have() -> None:
+    light = adapter("rgb")
+
+    def told(command: Command) -> dict[str, Any] | None:
+        message = light.translate(command)
+        return None if message is None else message.data
+
+    first = Command(RED, 0.5, 1.0, anew=True)
+    everything = {"rgb_color": (255, 0, 0), "brightness": 128, "transition": 1.0}
+    assert told(first) == everything
+    assert told(Command(color=GREEN, transition=1.0)) == {
+        "rgb_color": (0, 255, 0),
+        "transition": 1.0,
+    }
+    assert told(Command(level=1, transition=0.0)) == {"brightness": 255, "transition": 0.0}
+    assert told(Command(color=GREEN, transition=1.0)) is None  # which it shows already
+    assert told(first) == everything
+    assert told(first) == everything  # because nobody knows what the light shows
+
+
+def test_a_light_that_was_exchanged_is_not_told_half_of_a_command() -> None:
+    # The next one will have everything, as soon as the engine knows of it.
+    assert adapter("rgb").translate(Command(color=GREEN, transition=1.0)) is None

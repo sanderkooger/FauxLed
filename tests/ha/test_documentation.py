@@ -10,13 +10,12 @@ from homeassistant.components.recorder import CONFIG_SCHEMA as RECORDER_SCHEMA
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 
-from fakes import SELF_TEST, FakeLight, FakeTime, add_strip
+from fakes import FakeLight, FakeTime, add_strip
 from harness import async_capture_events
 
 ROOT = Path(__file__).parents[2]
-ATTRIBUTES = {"effect", "color_temp_kelvin", "palette", "speed", "master_speed", "intensity"}
+ATTRIBUTES = {"effect", "color_temp_kelvin", "palette", "master_speed"}
 ATTRIBUTES |= {"seconds_per_spot", "direction"}
-ATTRIBUTES |= {f"{kind}{number}" for kind in ("custom", "check") for number in (1, 2, 3)}
 
 
 def examples() -> list[Any]:
@@ -56,7 +55,7 @@ async def test_the_example_works(
     running = hass.async_create_task(
         hass.services.async_call("automation", "trigger", run, blocking=True)
     )
-    await clock.passes(SELF_TEST)
+    await clock.passes(70)  # some examples play an effect for a minute
     assert running.done()
     await running
     await hass.services.async_call("automation", "turn_off", run, blocking=True)

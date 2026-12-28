@@ -3,6 +3,11 @@
 Date: 25 December 2026 · Status: accepted · Scope: Phase 4, the integration and
 `tools/bench_lights.py`
 
+*Amended on 28 December 2026:* To compare both modes, the self-test now plays Solid, which fades
+from colour to colour in it. Rainbow is removed ([ADR 0024](0024-the-legacy-family-is-removed.md)).
+While a native effect is on, a light that does not report is given up on after 0.9 seconds
+([ADR 0025](0025-the-tick-model.md)).
+
 ## Decision
 
 1. **Every strip has a delivery mode**, which says when a light gets its next command. In

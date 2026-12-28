@@ -1,17 +1,16 @@
 # Architecture
 
-How FauxLed is built. The reasons and the measurements are in twenty-three decision records:
+How FauxLed is built. The reasons and the measurements are in twenty-six decision records:
 [ADR 0001](adr/0001-engine-design-and-language.md) about the engine,
 [ADR 0002](adr/0002-shipping-the-core.md) about packaging,
 [ADR 0003](adr/0003-driving-real-lights.md) about driving lights,
 [ADR 0004](adr/0004-what-an-effect-knows-of-the-past.md) about what an effect knows of the past,
 [ADR 0005](adr/0005-particles-and-their-memory.md) about particles and their memory,
 [ADR 0006](adr/0006-wleds-controls-in-home-assistant.md) about WLED's controls in Home Assistant,
-[ADR 0007](adr/0007-playlists.md) about playlists,
-[ADR 0008](adr/0008-frame-rate-and-load.md) about the frame rate and what a strip costs,
-[ADR 0009](adr/0009-releases-from-commit-messages.md) about releases,
-[ADR 0010](adr/0010-colour-temperature.md) about colour temperature and the order of the effects,
-[ADR 0011](adr/0011-readback-or-send-only.md) about waiting for the lights, or not,
+[ADR 0007](adr/0007-playlists.md) about playlists, [ADR 0008](adr/0008-frame-rate-and-load.md) about
+the frame rate and what a strip costs, [ADR 0009](adr/0009-releases-from-commit-messages.md) about
+releases, [ADR 0010](adr/0010-colour-temperature.md) about colour temperature and the order of the
+effects, [ADR 0011](adr/0011-readback-or-send-only.md) about waiting for the lights, or not,
 [ADR 0012](adr/0012-frame-rate-slider-up-to-sixty.md) about the frame rate slider going up to sixty,
 [ADR 0013](adr/0013-fades-next-to-frames.md) about native effects, which are fades and not frames,
 [ADR 0014](adr/0014-knots-and-seconds-per-spot.md) about what these are made of, and their pace,
@@ -23,8 +22,13 @@ How FauxLed is built. The reasons and the measurements are in twenty-three decis
 [ADR 0020](adr/0020-the-legacy-prefix.md) about the names of effects, and old ones that stay valid,
 [ADR 0021](adr/0021-a-card-without-dependencies.md) about the card for dashboards,
 [ADR 0022](adr/0022-a-card-like-home-assistants-own.md) about how it looks and works,
-and [ADR 0023](adr/0023-per-bulb-control.md) about the brightness of each bulb.
-Codes such as R2 refer to [requirements.md](requirements.md), the specification.
+[ADR 0023](adr/0023-per-bulb-control.md) about the brightness of each bulb,
+[ADR 0024](adr/0024-the-legacy-family-is-removed.md) about the removal of WLED's effects,
+[ADR 0025](adr/0025-the-tick-model.md) about the ticks that native effects are made of now, and
+[ADR 0026](adr/0026-the-engine-and-its-backends.md) about the engine and its backends. Some of the
+older ones are about what has been removed or replaced since: 0004, 0005, 0014, 0015, 0017 and 0020,
+and parts of others. They say so. Codes such as R2 refer to [requirements.md](requirements.md), the
+specification.
 
 ## Two packages, one direction
 
@@ -44,20 +48,20 @@ the core inside the integration. In a checkout, the integration uses the install
 
 | Part | Location | Status |
 |---|---|---|
-| Manifests of effects, palettes and parity, and their loaders | `data/`, `manifest.py` | built |
+| Manifest of the palettes, and its loader | `data/`, `manifest.py` | built |
 | Colour types, conversions and blending | `color.py` | built |
 | Palettes | `palette.py` | built |
 | Seeded randomness | `rng.py` | built |
-| Effect API and registry | `effect.py` | built |
-| Particles: motion, collisions, tails and light | `particles.py` | built |
-| Effects, one file each | `effects/` | 135 of WLED's 165 |
-| Native effects: what one consists of, their pace, and what lights and networks can take | `native.py` | built |
-| Which colours of a palette there is time for | `compiler.py` | built |
-| The native effects, one file each | `natives/` | 13 |
-| Which light needs which fade, and when | `planner.py` | built |
+| What an effect made of frames is, and its settings | `effect.py` | built |
+| The only one of these, plain light | `effects/solid.py` | built |
+| Native effects: what one consists of, its ticks, and how long a fade takes | `native.py` | built |
+| A palette as a few colours that are equally far apart | `ring.py` | built |
+| The native effects, one file each | `natives/` | 4 |
+| Which light is told what in which tick | `planner.py` | built |
+| The boundary to the lights: what one can do, and the contract of a backend | `driver.py` | built |
 | All effects in one list, in the order in which people see them (H2) | `catalogue.py` | built |
 | Playlists: which look is on at which moment (H3) | `playlist.py` | built |
-| Strip: time, playlists, particles, crossfades, skipped targets, fades, saved state | `engine.py` | built |
+| Strip: time, playlists, crossfades, skipped targets, saved state. Engine: a strip on the lights of its backends | `engine.py` | built |
 | Lists and previews (D5) | `cli.py` | built |
 
 **The integration**, in `custom_components/fauxled/`:
@@ -65,8 +69,8 @@ the core inside the integration. In a checkout, the integration uses the install
 | Part | Location | Status |
 |---|---|---|
 | Finding the core, in a release or a checkout | `_core.py` | built |
-| Loop of a strip, for frames and for fades, its worker thread and its saved state | `runtime.py` | built |
-| Pace, latency and failures of one light, in both delivery modes (S6–S8, K2) | `fixture.py` | built |
+| Loop of a strip, for frames and for ticks, its worker thread and its saved state | `runtime.py` | built |
+| Pace, latency and failures of one light, in both delivery modes (S6–S8, K2). It is the driver of the light. | `fixture.py` | built |
 | Fixture mapping: strip colour to what each light supports (C1–C5) | `adapters.py` | built, but see C5 below |
 | The strip as a light (H2, S9) | `light.py` | built |
 | Numbers, and the lists of palettes, directions and delivery modes (H2) | `number.py`, `select.py`, `entity.py` | built |
@@ -83,37 +87,30 @@ each one brings.
 ## The strip
 
 Strip length equals fixture count (R2). Effect pixel `i` is fixture `i`, one colour each, in the
-order the user chose. A five-bulb strip behaves like a five-pixel WLED strip. There is no virtual
-resolution and no reduction step; R2 replaces the older wording in §0 and P4 of the requirements.
+order the user chose. There is no virtual resolution and no reduction step; R2 replaces the older
+wording in §0 and P4 of the requirements.
 
 ## One frame
 
-`Strip.advance(elapsed_ms)` draws a frame, without any I/O. The integration calls it with the time
-that passed on a monotonic clock:
+Frames are for plain light, and for the way to it and back. `Strip.advance(elapsed_ms)` draws one,
+without any I/O. The integration calls it with the time that passed on a monotonic clock:
 
 1. **Playlist.** If one is being played, find out which entry is on by now. An entry begins at its
    own moment: the time before it still belongs to the old look, and the rest to the new one
    ([ADR 0007](adr/0007-playlists.md)).
-2. **Time.** Add the elapsed time, multiplied by the master speed, to the strip time. Multiply it by
-   the effect's speed slider as well and add that to the effect time. Time is added up, so a change
-   of speed never makes a jump (P2a), and the tick rate does not matter (R5).
-3. **Particles.** If the effect has some, take them on to that time, in steps of 25 ms
-   ([ADR 0005](adr/0005-particles-and-their-memory.md)). The strip keeps them until the next frame.
-4. **Effect.** Ask the effect for the colour of each pixel (R1). It looks up its colours in a
-   palette and its random numbers by key (R4). All that it can know of the past is where its
-   particles are, and what the strip showed before the last change of its look
-   ([ADR 0004](adr/0004-what-an-effect-knows-of-the-past.md)).
-5. **Crossfade.** After a change that shows, move part of the way from the colours shown now to the
+2. **Effect.** Ask Solid for the colour of each pixel (R1). It is the first colour of the strip.
+3. **Crossfade.** After a change that shows, move part of the way from the colours shown now to the
    new ones, without passing through white (S4). Plain white light, Solid in a white that was chosen
    by its temperature, fades to another white on the scale of temperatures. If the lights have a
    mode of their own for it, the change between it and colours is a cut
    ([ADR 0010](adr/0010-colour-temperature.md)).
-6. **Targets.** Return a `Frame` with a target for each fixture, marked as changed if it differs
-   enough from what was last sent (S7). If the strip is plain white light, the frame has its
-   temperature too, for the lights that can be told one.
+4. **Targets.** Return a `Frame` with a target for each fixture, marked as changed if it differs
+   enough from what was last sent (S7). So plain light sends nothing until something changes. If
+   the strip is plain white light, the frame has its temperature too, for the lights that can be
+   told one.
 
 ```text
-effect ─► palette ─► strip colour ─► crossfade ─► target │ ─► fixture mapping ─► light service call
+Solid ─► strip colour ─► crossfade ─► target │ ─► fixture mapping ─► light service call
                         fauxled                          │        custom_components/fauxled
 ```
 
@@ -126,7 +123,7 @@ Colours are blended in Oklab (S3). A conversion that cannot hold a colour says s
 ```text
 event loop      Fixture.order: is the light free?                      Fixture.take: send, measure
                                │                                                    ▲
-worker thread                  └─► Strip.advance ─► Adapter.command, if it is free ─┘
+worker thread                  └─► Strip.advance ─► Adapter.message, if it is free ─┘
 ```
 
 - **Threads.** The event loop only keeps time and sends. Everything that computes, and every change
@@ -150,46 +147,49 @@ worker thread                  └─► Strip.advance ─► Adapter.command, i
 - **Brightness.** The strip's own stays with the user's slider. Frames darken single lights through
   their brightness (S5).
 
-## One fade
+## One tick
 
-A native effect has no frames ([ADR 0013](adr/0013-fades-next-to-frames.md)). It is a path of
-colours that slides past the lights. The path is made of straight edges, which are joined at knots,
-and a light gets one command for every knot that reaches it
-([ADR 0014](adr/0014-knots-and-seconds-per-spot.md)). While such an effect is on, the strip has a
-`Planner`, which knows what every light was told last:
+A native effect has no frames ([ADR 0013](adr/0013-fades-next-to-frames.md)). It is made of ticks.
+In every tick, each light gets one command at most: a colour, a brightness or both, and a transition
+that is over when the next tick begins ([ADR 0025](adr/0025-the-tick-model.md)). Three layers do
+that, and each of them only knows the next one
+([ADR 0026](adr/0026-the-engine-and-its-backends.md)):
 
 ```text
-event loop      Fixture.lamp: is it free,                              Fixture.begin: send, count
-                and how long does it take?                                          ▲
-                               │                                                    │
-worker thread                  └─► Strip.let_pass ─► Strip.plan ─► Adapter.command ─┘
+effect      look(course, lamp, tick) ─► colour, brightness or None
+engine      Strip, Planner, Engine   ─► Command: colour, level, transition
+            ═══════════════ driver.py: Driver, Abilities ═══════════════
+backend     Fixture, Adapter         ─► light.turn_on
 ```
 
-1. **Time.** `Strip.let_pass(elapsed_ms)` moves the path on, and a playlist with it. Places and
-   times are counted in spots, so another pace changes how long a spot takes, and nothing else.
-2. **Limits.** `shortest_fade()` says from the last answers of all lights how long a fade has to be.
-   If the knots are too close together for that, they move apart, or a palette loses those that one
-   would miss the least ([ADR 0017](adr/0017-the-palette-compiler.md)).
-3. **Edge.** The planner asks the effect on which edge a light is. That is a pure function of the
-   light, the phase and a `Course`, which holds all that stays the same until something is changed.
-4. **Aim.** The light is sent to the first knot that is at least one busy time ahead, and arrives
-   there together with the path ([ADR 0015](adr/0015-when-a-light-gets-its-next-fade.md)). A light
-   that is slower than its next fade sets out earlier, if it rests.
+This is one round of the engine. `Runtime` does it when a tick begins, when a light has answered and
+when something was changed:
+
+```text
+event loop      Engine.ask: how is every light doing?                  Engine.tell: send
+                               │                                               ▲
+worker thread                  └─► Strip.let_pass ─► Engine.plan ─► translate ─┘
+```
+
+1. **Time.** `Strip.let_pass(elapsed_ms)` moves the ticks on, and a playlist with them. The phase is
+   how many have passed. So another pace changes how long a tick takes, and nothing else.
+2. **Limits.** The planner makes a tick longer if the answers of the lights take longer than that,
+   or if there are more lights than their network can carry commands for.
+3. **Look.** It asks the effect what every light has to show at the end of the tick. That is a pure
+   function of the light, the number of the tick and a `Course`, which holds all that stays the same
+   until something is changed.
+4. **Command.** What is new for the light becomes its command, in a transition that it can do. A
+   light that cannot fade, or not for so long, gets several commands. One that is late gets a
+   shorter fade, or waits for the next tick. A light that has everything already gets none.
 5. **Sleep.** The plan also says after how many seconds the next light needs something. The loop
    sleeps until then, or until a light has answered or something was changed.
 
-- **One loop.** `Runtime` goes from frames to fades and back when the strip shows an effect of the
-  other family, also in the middle of a playlist. Then every light is told everything.
-- **Delivery mode.** While fades are played, `Fixture` waits for the lights in any case, because
+- **One loop.** `Runtime` goes from frames to ticks and back when the strip goes from Solid to a
+  native effect or back, also in the middle of a playlist. Then every light is told everything.
+- **Delivery mode.** While ticks are played, `Fixture` waits for the lights in any case, because
   their answers are what the loop goes by.
 - **Previews.** `Strip.advance()` works for native effects too. It shows what lights would do that
-  are always in time and go straight from one colour to the next
-  ([ADR 0016](adr/0016-which-way-a-colour-takes.md)).
-- **Whites.** An edge goes from one colour to another, or from one temperature of white to another.
-  Tide is made of the latter, so the strip knows which whites all of its lights have.
-- **Not every effect suits every strip.** `Strip.select`, `Strip.play` and `Strip.restore` raise an
-  `UnfitError` for one that does not, and change nothing. The integration turns that into a message
-  ([ADR 0018](adr/0018-the-native-catalogue.md#what-does-not-suit-a-strip)).
+  are always in time and go round the colour circle from one colour to the next.
 
 ## The card
 
@@ -208,38 +208,30 @@ It looks and works like Home Assistant's own tile and dialog for a light, with s
 measured there ([ADR 0022](adr/0022-a-card-like-home-assistants-own.md)).
 
 It draws what the entities of a strip report, and does what somebody taps with ordinary actions. So
-it holds no state, and nothing in the integration knows whether there is a card. Three attributes
-are there for it: `gradients` of the list of palettes says where each palette has which colour,
-`unsuitable_reasons` of the light why an effect is refused, and `members` which lights the strip has.
-The first comes from `gradient()` in the core's `palette.py`. With the last, the card changes the
-brightness of a single light, and tells that light itself and not the strip
-([ADR 0023](adr/0023-per-bulb-control.md)). The attribute `controls`, which is there for everybody,
-decides what the popup has for an effect: a direction or none, and seconds per spot, a speed or
-neither. The card finds the entities for these by the device of the strip
+it holds no state, and nothing in the integration knows whether there is a card. Two attributes are
+there for it: `gradients` of the list of palettes says where each palette has which colour, and
+`members` of the light which lights the strip has. The first comes from `gradient()` in the core's
+`palette.py`. With the second, the card changes the brightness of a single light, and tells that
+light itself and not the strip ([ADR 0023](adr/0023-per-bulb-control.md)). The attribute `controls`,
+which is there for everybody, decides whether the popup has a direction and the seconds per spot.
+The card finds the entities for these by the device of the strip
 ([ADR 0021](adr/0021-a-card-without-dependencies.md#which-entities-belong-to-a-strip)).
 
 ## Effects and the manifest
 
-An effect is one file: a pure function, registered under WLED's `FX_MODE_*` code, and a second one
-if it has particles. Its name, controls and defaults come from `effects.json` and are not repeated
-in code (D6). [AGENTS.md](../AGENTS.md) has the steps for adding an effect.
+A native effect is one file: a pure function, with a code that begins with `FAUXLED_`. It declares
+by itself which controls it has, how many colours its ring takes from the palette, and in which
+directions it runs. Its golden trace is stored: who is told what in which tick.
+[AGENTS.md](../AGENTS.md) has the steps for adding one.
 
-`parity.json` says for each of WLED's 219 effects whether it is implemented, planned, partial or out
-of scope, and why (P6). It has the native effects as well, and says of every effect which family it
-belongs to and what people see it called. A tool derives it from `effects.json` and the registries,
-and the tests fail if it is out of date or if an effect that counts as implemented does not draw its
-golden frames. [parity.md](parity.md) shows the list to people, and `fauxled list` its numbers.
+`CATALOGUE` has Solid first, and then the native effects in the order of their names. An effect has
+a code for whatever is saved, and a name for people. `named()` finds an effect by the name that
+somebody wrote, and `find()` by either. `find_saved()` is for what a strip has saved: it gives Solid
+for an effect that an earlier version had
+([ADR 0024](adr/0024-the-legacy-family-is-removed.md#what-a-strip-had-saved)).
 
-A native effect is one file too, with a code that begins with `FAUXLED_`. There is no manifest for
-it, so it declares by itself which controls it has, how many fades a light makes in a wave, how it
-uses its palette, and which strips it suits. Instead of frames, its golden trace is stored: who is
-told what, and when.
-
-`CATALOGUE` has both families: Solid first, then the native effects, and then WLED's. An effect has
-a code for whatever is saved, and a name for people. For one of WLED's, that is WLED's name after
-the prefix `L-`. `named()` finds an effect by the name that somebody wrote, and `find()` by what was
-saved. Both also know WLED's names without the prefix, which people saw here before
-([ADR 0020](adr/0020-the-legacy-prefix.md)). Behind these two functions there are only codes.
+`palettes.json` has WLED's 73 palettes. A tool makes it from a clone of WLED
+([PARSE_NOTES.md](../tools/PARSE_NOTES.md)).
 
 ## Open questions
 
@@ -247,18 +239,16 @@ saved. Both also know WLED's names without the prefix, which people saw here bef
 |---|---|
 | How does the core get into Home Assistant? | **Settled** in Phase 2: inside the release, [ADR 0002](adr/0002-shipping-the-core.md) |
 | Darkness against S5, flashing, RGBWW conversion | **Settled** in Phase 2, [ADR 0003](adr/0003-driving-real-lights.md) |
-| Do real bulbs keep up, and does it look right (Q4, T2, T4)? | **Partly.** On five IKEA spots, the self-test passed all effects ([CHANGELOG.md](../CHANGELOG.md)). [Benchmarks.md](../Benchmarks.md) collects how many frames a second bulbs reach. How it looks next to a WLED strip, and how it does over a day, is open. |
+| Do real bulbs keep up, and does it look right (Q4, T2, T4)? | **Partly.** [Benchmarks.md](../Benchmarks.md) collects how many commands a second bulbs answer. A wave of six colours, sent by hand to five bulbs once a second, was completely smooth, [ADR 0025](adr/0025-the-tick-model.md#why). FauxLed itself has not played its native effects on real lights since they are made like that. |
 | Is it the bulbs that are slow, or the wait for their answers? | **Open.** A strip can do without the wait, and [Benchmarks.md](../Benchmarks.md) has a row for each way. For Matter, the code of Home Assistant says that it makes no difference, [ADR 0011](adr/0011-readback-or-send-only.md). |
 | Does it stay below 5 % of a core (K5)? | **Settled** in Phase 4: just. 4.8 % with the work of Home Assistant itself, if the recorder leaves out the lights and their commands. A slider lowers the frame rate for slow servers and long strips, [ADR 0008](adr/0008-frame-rate-and-load.md). Not measured on a small server. |
 | Which colours can a colour light not show (C3)? | **Undetermined.** Home Assistant does not say. Clipping is only reported for white lights. |
-| Controls without a service: colours 2 and 3, custom sliders, checkboxes (P2, H3) | **Settled** in Phase 4. Each has a service and an attribute, [ADR 0006](adr/0006-wleds-controls-in-home-assistant.md). |
-| Entities for speed, intensity and palette (H2) | **Settled** in Phase 4: three sliders and a list, [ADR 0006](adr/0006-wleds-controls-in-home-assistant.md) |
+| Which controls does a strip have (P2, H2, H3)? | **Settled**, and changed with WLED's effects. What native effects use has a number or a list each, and `fauxled.set_colors` the three colours, [ADR 0024](adr/0024-the-legacy-family-is-removed.md#what-went-with-the-effects). |
 | Colour and colour temperature on one strip (H2) | **Settled** in Phase 4. A temperature is plain white light, [ADR 0010](adr/0010-colour-temperature.md). |
-| Scenes (H5) | **Partly.** Home Assistant brings back effect, brightness and the first colour or its temperature, and an integration cannot add to that. Since Phase 4, a scene can have the speeds, the intensity and the palette in it as well, as entities of their own. |
+| Scenes (H5) | **Partly.** Home Assistant brings back effect, brightness and the first colour or its temperature, and an integration cannot add to that. A scene can have the palette, the pace and the other numbers in it as well, as entities of their own. |
 | Lowest and highest level, colour correction of a light (C5) | **Open.** Brightness and transitions can be calibrated. |
 | Playlists and the previous effect (H3) | **Settled** in Phase 4. The core plays lists of looks; what they leave out is in [ADR 0007](adr/0007-playlists.md). |
-| What does a bulb do in the middle of a fade, and which way does its colour take? | **Open.** Nobody has filmed one yet. Whether fades should overlap depends on it, [ADR 0015](adr/0015-when-a-light-gets-its-next-fade.md#the-overlap), and so does what a wide step between two colours looks like, [ADR 0016](adr/0016-which-way-a-colour-takes.md#left-open). |
-| How many commands a second does a mesh network carry? | **Open.** Five bulbs have carried 7.5 together. Native effects send five at most, [ADR 0014](adr/0014-knots-and-seconds-per-spot.md#left-open). With more, Weather and the auroras would be quicker on long strips, [ADR 0018](adr/0018-the-native-catalogue.md#left-open). |
-| Two auroras, one of WLED's and a native one | **Settled.** The native ones have " (native)" behind their names for good. WLED's is shown as L-Aurora, and "Aurora" still leads to it, [ADR 0020](adr/0020-the-legacy-prefix.md#the-names-of-native-effects). |
-| Should Rainbow Runner use `cover`, like the later effects? Over a dark first colour, its block gets darker between two bulbs. | **Open.** It would change how a built effect looks. |
-| Where do effects with a memory keep it? | **Settled** in Phase 3. The strip keeps it for them: one frame of the past for Slow Transition and Percent, [ADR 0004](adr/0004-what-an-effect-knows-of-the-past.md), and the particles of the 11 particle systems, [ADR 0005](adr/0005-particles-and-their-memory.md). All others do without, even Fire 2012. |
+| What does a bulb do when its next command comes, and which way does its colour take? | **Partly.** The five bulbs go on from the colour that they have by then, so fades need no overlap, [ADR 0025](adr/0025-the-tick-model.md#why). Which way they take is not known, [ADR 0016](adr/0016-which-way-a-colour-takes.md#left-open). It hardly matters for the steps of a rainbow. |
+| How many commands a second does a mesh network carry? | **Open.** Five bulbs have carried 7.5 together, each with a colour and a brightness. Native effects send ten at most, and those of Runner have only a colour, [ADR 0025](adr/0025-the-tick-model.md#how-long-a-tick-is). With more, they could be quicker on long strips. |
+| What does the boundary lack for another brand? | **Open.** Home Assistant is the only backend for real lights, [ADR 0026](adr/0026-the-engine-and-its-backends.md#left-open). |
+| What comes in the place of WLED's effects? | **Partly.** Candle is the first one that was made anew, [ADR 0025](adr/0025-the-tick-model.md#the-effects). Which ones follow is not decided. |

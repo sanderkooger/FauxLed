@@ -3,6 +3,11 @@
 Date: 26 December 2026 · Status: accepted · Scope: `src/fauxled/native.py` and
 `src/fauxled/natives/`
 
+*Amended on 28 December 2026:* **[ADR 0025](0025-the-tick-model.md) has taken the place of this
+record.** There are no knots and no load budget any more: a light gets one command in every tick,
+and a tick lasts as long as a spot did. The seconds per spot and the directions are still the
+controls, but the pace starts at 1 instead of 4. Everything below is about versions up to 0.6.0.
+
 ## Decision
 
 1. **A native effect is a path of colours that slides past the lights.** It is made of straight

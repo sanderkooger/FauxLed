@@ -17,23 +17,32 @@ from homeassistant.util import dt as dt_util
 from custom_components.fauxled.adapters import Capabilities
 from custom_components.fauxled.fixture import CALL_TIMEOUT
 from custom_components.fauxled.runtime import Runtime
-from fakes import FakeLight, FakeTime, add_lights, add_strip, call, control, settle
+from fakes import (
+    FADING,
+    FakeLight,
+    FakeTime,
+    add_lights,
+    add_strip,
+    call,
+    control,
+    keep_fading,
+    settle,
+)
 from fauxled.engine import Strip
-from harness import MockConfigEntry, async_capture_events, async_fire_time_changed
+from harness import MockConfigEntry, async_fire_time_changed
 
 RATE = "number.shelf_frame_rate"
-BRIGHT = "Fireworks"  # a palette in which every colour is at full value
 
 
 def lights_of(clock: FakeTime, *latencies: float) -> list[FakeLight]:
     return [FakeLight(f"l{i}", clock, latency=latency) for i, latency in enumerate(latencies)]
 
 
-async def start(hass: HomeAssistant, *lights: FakeLight, effect: str = "L-Rainbow") -> Runtime:
-    """Set up a strip, start an effect and forget the commands of the first second."""
+async def start(hass: HomeAssistant, *lights: FakeLight, still: bool = False) -> Runtime:
+    """Set up a strip, let it fade or stand still, and forget the commands of the first second."""
     entry = await add_strip(hass, *lights)
     runtime: Runtime = entry.runtime_data
-    await call(hass, "light.turn_on", effect=effect)
+    await (call(hass, "light.turn_on") if still else keep_fading(hass))
     clock = lights[0].time
     assert clock is not None
     await clock.passes(1)
@@ -49,14 +58,15 @@ def counts(runtime: Runtime) -> list[tuple[int, int, int, int]]:
 # --- pace (S2, K1, K2) ----------------------------------------------------------------------------
 
 
-async def test_every_light_is_a_pixel_of_its_own(hass: HomeAssistant, clock: FakeTime) -> None:
-    lights = lights_of(clock, 0, 0, 0)
+async def test_every_light_gets_every_frame(hass: HomeAssistant, clock: FakeTime) -> None:
+    first, *others = lights = lights_of(clock, 0, 0, 0)
     await start(hass, *lights)
 
     await clock.passes(1)
 
     assert [len(light.calls) for light in lights] == [10, 10, 10]
-    assert len({light.colors[0] for light in lights}) == 3
+    assert len({*first.colors}) == 10
+    assert [light.colors for light in others] == [first.colors] * 2
 
 
 async def test_frames_follow_each_other_ten_times_a_second(
@@ -65,11 +75,11 @@ async def test_frames_follow_each_other_ten_times_a_second(
     (light,) = lights = lights_of(clock, 0)
     await start(hass, *lights)
 
-    await clock.passes(60)
+    await clock.passes(16)
 
     times = [call.at for call in light.calls]
-    assert len(times) == 600
-    assert times == pytest.approx([times[0] + 0.1 * i for i in range(600)])  # and do not drift
+    assert len(times) == 160
+    assert times == pytest.approx([times[0] + 0.1 * i for i in range(160)])  # and do not drift
 
 
 async def test_a_frame_reaches_all_lights_at_once(hass: HomeAssistant, clock: FakeTime) -> None:
@@ -131,23 +141,20 @@ async def test_another_frame_rate_does_not_make_the_colours_jump(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     (light,) = lights = lights_of(clock, 0)
-    runtime = await start(hass, *lights)
-    begin, looks = clock.now, [runtime.look]
-    changes = async_capture_events(hass, "state_changed")
+    begin = clock.now
+    await start(hass, *lights)
 
     for rate in (1, 10, 2, 7):
         await control(hass, RATE, rate)
         await clock.passes(2.95)
-        looks.append(runtime.look)
+    await clock.passes(FADING)
 
     # Time goes on at the same pace, whatever happens to the frames.
-    assert looks[-1]["strip_ms"] - looks[0]["strip_ms"] == pytest.approx(11_800, abs=501)
-    assert {look["changed_ms"] for look in looks} == {looks[0]["changed_ms"]}
-    assert not [e for e in changes if e.data["entity_id"] == "light.shelf"]
+    assert light.calls[-1].at - begin == pytest.approx(FADING, abs=1 / 7)
     # No command comes later than the light needs to get to the colour before it.
     ends = [(call.at, call.at + call.data["transition"]) for call in light.calls]
+    assert len(ends) > 90
     assert all(start <= end + 1e-3 for (_, end), (start, _) in pairwise(ends))
-    assert clock.now - begin == pytest.approx(11.8)
 
 
 async def test_a_late_frame_is_not_made_up_for(hass: HomeAssistant, clock: FakeTime) -> None:
@@ -163,37 +170,15 @@ async def test_a_late_frame_is_not_made_up_for(hass: HomeAssistant, clock: FakeT
 async def test_colours_depend_on_the_time_and_not_on_the_frames(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
-    lights = lights_of(clock, 0)
-    runtime = await start(hass, *lights)
-    before = runtime.look["strip_ms"]
+    (light,) = lights = lights_of(clock, 0)
+    begin = clock.now
+    await start(hass, *lights)
 
     await clock.passes(3)
     clock.now += 2.5
-    await clock.passes(0.5)
+    await clock.passes(FADING)
 
-    assert runtime.look["strip_ms"] - before == pytest.approx(6000, abs=101)
-
-
-async def test_a_change_of_speed_does_not_make_the_colours_jump(
-    hass: HomeAssistant, clock: FakeTime
-) -> None:
-    (light,) = lights = lights_of(clock, 0)
-    runtime = await start(hass, *lights)
-    await clock.passes(2)
-    usual = max_step(light.colors)
-    before = runtime.look["effect_ms"]
-
-    await call(hass, "fauxled.set_speed", master_speed=5)
-    light.calls.clear()
-    await clock.passes(0.1)
-
-    assert 0 < runtime.look["effect_ms"] - before < 2000
-    assert max_step(light.colors) <= 5 * usual + 5
-
-
-def max_step(colors: list[tuple[int, ...]]) -> int:
-    steps = [max(abs(a - b) for a, b in zip(*pair, strict=True)) for pair in pairwise(colors)]
-    return max(steps, default=0)
+    assert light.calls[-1].at - begin == pytest.approx(FADING, abs=0.1)
 
 
 # --- slow lights (S6) -----------------------------------------------------------------------------
@@ -213,28 +198,28 @@ async def test_a_slow_light_never_has_two_commands_at_once(
     assert runtime.fixtures[1].dropped - dropped == 40
     # It does not hold up the other light.
     assert len(fast.calls) == 50
-    assert runtime.fixtures[0].dropped == 7  # while the first command faded in
+    assert runtime.fixtures[0].dropped == 0
 
 
 async def test_frames_are_dropped_and_never_queued(hass: HomeAssistant, clock: FakeTime) -> None:
     fast, slow = lights = lights_of(clock, 0, 0.45)
-    await start(hass, *lights, effect="L-Breathe")
+    await start(hass, *lights)
 
     await clock.passes(5)
 
-    # In Breathe, both lights show the same at any moment. So whatever the slow light is told is
-    # what the fast one is told at that very moment, and not something older.
+    # In Solid, both lights show the same at any moment. So whatever the slow light is told is what
+    # the fast one is told at that very moment, and not something older.
     assert len(slow.calls) > 3
     for command in slow.calls:
-        told = [call.data["brightness"] for call in fast.calls if call.at <= command.at + 1e-6]
-        assert command.data["brightness"] == told[-1]
+        told = [call.data["rgb_color"] for call in fast.calls if call.at <= command.at + 1e-6]
+        assert command.data["rgb_color"] == told[-1]
 
 
 async def test_the_last_colour_arrives_even_if_the_light_was_busy(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     (light,) = lights = lights_of(clock, 0.9)
-    await start(hass, *lights, effect="Solid")
+    await start(hass, *lights, still=True)
 
     await call(hass, "light.turn_on", rgb_color=(255, 0, 0), transition=0)
     await clock.passes(0.2)
@@ -360,7 +345,7 @@ async def test_a_command_that_returns_at_once_waits_for_the_new_state(
 
 async def test_an_unchanged_target_is_not_sent(hass: HomeAssistant, clock: FakeTime) -> None:
     light = FakeLight("a", clock)
-    runtime = await start(hass, light, effect="Solid")
+    runtime = await start(hass, light, still=True)
     skipped = runtime.fixtures[0].skipped
 
     await clock.passes(10)
@@ -373,10 +358,7 @@ async def test_a_frame_that_only_changes_the_colour_leaves_the_brightness_alone(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     light = FakeLight("a", clock)
-    await start(hass, light, effect="L-Rainbow")
-    await call(hass, "fauxled.set_palette", palette=BRIGHT)
-    await clock.passes(1)
-    light.calls.clear()
+    await start(hass, light)
     light._attr_brightness = 7  # set at the light itself
 
     await clock.passes(5)
@@ -396,13 +378,13 @@ async def test_a_failing_light_is_tried_less_and_less_often(
     runtime = await start(hass, *lights)
     bad.error = HomeAssistantError("bridge says no")
 
-    await clock.passes(20)
+    await clock.passes(16)
 
     first = bad.calls[0].at
     assert [round(call.at - first, 1) for call in bad.calls] == [0, 0.1, 1.1, 3.1, 7.1, 15.1]
     assert runtime.fixtures[1].failed == 6
     assert runtime.fixtures[1].last_error == "HomeAssistantError: bridge says no"
-    assert len(good.calls) == 200
+    assert len(good.calls) == 160
     (warning,) = [
         record.message
         for record in caplog.records
@@ -416,7 +398,7 @@ async def test_a_light_that_works_again_is_told_everything(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     light = FakeLight("a", clock)
-    runtime = await start(hass, light, effect="Solid")
+    runtime = await start(hass, light, still=True)
     light.error = HomeAssistantError
     await call(hass, "light.turn_on", rgb_color=(255, 0, 0), transition=0)
     await clock.passes(0.2)
@@ -458,7 +440,7 @@ async def test_a_lost_light_is_left_alone_and_joins_in_when_it_returns(
 async def test_a_light_that_appears_later_joins_in(hass: HomeAssistant, clock: FakeTime) -> None:
     here, late = lights_of(clock, 0, 0)
     await add_strip(hass, here, fixtures=["light.l0", "light.l1"])
-    await call(hass, "light.turn_on", effect="L-Rainbow")
+    await keep_fading(hass)
     await clock.passes(1)
 
     await add_lights(hass, late)
@@ -503,7 +485,7 @@ async def test_a_light_that_can_only_switch_is_never_touched(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     lights = [FakeLight("a", clock), FakeLight("relay", clock, modes=("onoff",))]
-    await start(hass, *lights, effect="L-Blink")
+    await start(hass, *lights)
     await clock.passes(5)
     await call(hass, "light.turn_off")
 
@@ -523,8 +505,8 @@ async def test_a_light_group_is_one_pixel(hass: HomeAssistant, clock: FakeTime) 
     await hass.async_block_till_done()
     await add_strip(hass, *lights, fixtures=["light.lamp", "light.l2"])
 
-    await call(hass, "light.turn_on", effect="L-Rainbow")
-    await clock.passes(3)
+    await call(hass, "light.turn_on", effect="Runner")
+    await clock.passes(60)
 
     first, second, other = (light.colors for light in lights)
     assert len(first) > 10
@@ -535,14 +517,14 @@ async def test_a_light_that_was_changed_by_hand_follows_again_from_the_next_chan
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     (light,) = lights = lights_of(clock, 0)
-    await start(hass, *lights, effect="Solid")
+    await start(hass, *lights, still=True)
 
     by_hand = {"entity_id": light.entity_id}
     await hass.services.async_call("light", "turn_off", by_hand, blocking=True)
     await clock.passes(5)
     assert not light.is_on
 
-    await call(hass, "light.turn_on", effect="L-Breathe")
+    await call(hass, "light.turn_on", brightness=100)
     await clock.passes(1)
     assert light.is_on
 
@@ -592,20 +574,6 @@ async def test_off_comes_after_the_command_that_is_under_way(
     assert light.most_busy == 1
     assert light.calls[-1].service == "turn_off"
     assert not light.is_on
-
-
-async def test_the_animation_goes_on_where_it_stopped(hass: HomeAssistant, clock: FakeTime) -> None:
-    lights = lights_of(clock, 0)
-    runtime = await start(hass, *lights)
-    await call(hass, "light.turn_off")
-    before = runtime.look["effect_ms"]
-
-    await clock.passes(3600)
-    await call(hass, "light.turn_on")
-
-    assert runtime.look["effect_ms"] == pytest.approx(before)
-    await clock.passes(1)
-    assert runtime.look["effect_ms"] == pytest.approx(before + 1000, abs=1)
 
 
 async def test_switching_on_overtakes_switching_off(hass: HomeAssistant, clock: FakeTime) -> None:
@@ -671,7 +639,7 @@ async def test_frames_are_drawn_in_one_thread_that_ends_with_the_strip(
 ) -> None:
     light = FakeLight("a")
     await add_strip(hass, light)
-    await call(hass, "light.turn_on", effect="L-Rainbow")
+    await call(hass, "light.turn_on")
     await asyncio.sleep(0.35)
 
     (thread,) = drawing_threads
@@ -687,7 +655,7 @@ async def test_the_thread_ends_when_home_assistant_stops(
 ) -> None:
     light = FakeLight("a")
     await add_strip(hass, light)
-    await call(hass, "light.turn_on", effect="L-Rainbow")
+    await call(hass, "light.turn_on")
     await asyncio.sleep(0.15)
 
     await hass.async_stop(force=True)

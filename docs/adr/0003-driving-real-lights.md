@@ -2,6 +2,13 @@
 
 Date: 24 December 2026 · Status: accepted · Scope: Phase 2, `custom_components/fauxled`
 
+*Amended on 28 December 2026:* The effects that flash were WLED's, and
+[ADR 0024](0024-the-legacy-family-is-removed.md) has removed them. How lights are driven is as it
+was. The adapters are a part of the first backend now, behind the boundary of
+[ADR 0026](0026-the-engine-and-its-backends.md). While a native effect is on, a light that does not
+report is given up on after 0.9 seconds and not after a second, so that it is free when a tick of a
+second is over.
+
 ## Decision
 
 1. **Colour and darkness are sent separately.** A light is told its colour at full strength, and how
@@ -141,7 +148,8 @@ and in the self-test. Another one tries a dark colour on a light strip of twelve
 effects are slower or calmer than in WLED: Chase Flash, Fairy, Fill Noise, Noise 1 to Noise 4, Bpm,
 Colortwinkles, Fire 2012, Meteor with five meteors or more, Phased Noise, Chunchun, PacMan, Bouncing
 Balls, Popcorn, Sinelon Rainbow, and the waves of brightness in Pride 2015 and Colorwaves. In the
-particle systems, [fewer things happen at a time](../parity.md#the-particle-systems).
+particle systems,
+[fewer things happen at a time](https://github.com/sanderkooger/FauxLed/blob/v0.6.0/docs/parity.md#the-particle-systems).
 
 Random lights need more than that. If each of a few bulbs lit up when it liked, four would do so
 within a second again and again: in a simulation of Colortwinkles and Twinklecat, up to once a
@@ -183,13 +191,15 @@ A strip can still pass the limit in six ways, and the guide warns of each:
   | PS Pinball, PS Fire 1D, PS 1D Balance | 0.3 or less | 0.3 | about 1 |
 - **Chance.** In Rain at its highest intensity, four drops pass one of eight lights within a second
   about once in two minutes. At its default intensity we saw that twice in five hours. We never saw
-  it in twelve random effects of [the fifth batch](../parity.md#the-fifth-batch) and the seven of
-  [the last 14](../parity.md#the-last-14), which we simulated for two hours or more each, on one to
-  eight lights. On 20 and on 30 lights, Glitter did it twice in two hours at its highest intensity.
-  Apart from the three above, no other random effect did it on 20 lights within 20 minutes. We ran
-  the particle systems for an hour each, on two, four, six, eight and ten lights in white. Only two
-  did it, on eight lights, once or twice: PS Pinball at its default intensity, and PS Spray 1D at
-  its highest.
+  it in twelve random effects of
+  [the fifth batch](https://github.com/sanderkooger/FauxLed/blob/v0.6.0/docs/parity.md#the-fifth-batch)
+  and the seven of
+  [the last 14](https://github.com/sanderkooger/FauxLed/blob/v0.6.0/docs/parity.md#the-last-14),
+  which we simulated for two hours or more each, on one to eight lights. On 20 and on 30 lights,
+  Glitter did it twice in two hours at its highest intensity. Apart from the three above, no other
+  random effect did it on 20 lights within 20 minutes. We ran the particle systems for an hour each,
+  on two, four, six, eight and ten lights in white. Only two did it, on eight lights, once or twice:
+  PS Pinball at its default intensity, and PS Spray 1D at its highest.
 - **Pixels in step.** In Saw at an intensity of 64, and in Two Dots on six lights at 255, all edges
   pass from one bulb to the next at the same moment. In white or yellow, the light of the whole
   strip then goes up and down by an eighth of white or a little more, three to four times a second.

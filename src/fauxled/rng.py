@@ -1,11 +1,9 @@
 """Seeded randomness that is looked up by key instead of drawn in sequence.
 
-A generator that hands out its numbers in turn makes every frame depend on all frames before it.
-Here ``random(1, 7)`` is the same number whenever it is asked for, so any frame can be drawn on its
-own: at any time, in any order and at any tick rate (R4, R5).
+A generator that hands out its numbers in turn makes everything depend on what was asked before.
+Here ``random(1, 7)`` is the same number whenever it is asked for, so what is left to chance is the
+same at any time, in any order and after a restart (R4, R5).
 """
-
-from math import floor
 
 _MASK = 2**64 - 1
 
@@ -32,31 +30,4 @@ class Random:
         state = self._state
         for part in key:
             state = scramble(state ^ part)
-        return _fraction(state)
-
-    def noise(self, channel: int, x: float, y: float) -> float:
-        """Return a number from 0 to 1 that changes smoothly over a plane.
-
-        Points two units apart are unrelated, and so are the planes of different channels.
-        """
-        column, row = floor(x), floor(y)
-        across, down = _smooth(x - column), _smooth(y - row)
-        plane = scramble(self._state ^ channel)
-        top = _between_columns(scramble(plane ^ row), column, across)
-        bottom = _between_columns(scramble(plane ^ (row + 1)), column, across)
-        return top + (bottom - top) * down
-
-
-def _between_columns(state: int, column: int, across: float) -> float:
-    left, right = _fraction(scramble(state ^ column)), _fraction(scramble(state ^ (column + 1)))
-    return left + (right - left) * across
-
-
-def _fraction(state: int) -> float:
-    """Return a number from 0 up to 1 made of the 53 bits that a float holds exactly."""
-    return (state >> 11) * 2.0**-53
-
-
-def _smooth(part: float) -> float:
-    """Ease a number from 0 to 1 in and out, so noise has no corners."""
-    return part * part * (3 - 2 * part)
+        return (state >> 11) * 2.0**-53  # of the 53 bits that a float holds exactly

@@ -3,6 +3,12 @@
 Date: 26 December 2026 · Status: accepted · Scope: `src/fauxled/planner.py`, and the fades in the
 integration
 
+*Amended on 28 December 2026:* **[ADR 0025](0025-the-tick-model.md) has taken the place of this
+record.** A light is told something when a tick begins, and its transition ends with that tick. The
+overlap of 0.2 seconds is gone, because the first real bulbs that anybody looked at do not need one.
+What still holds is that an answer is a reason to look again, and that a late light skips what it
+has missed. Everything below is about versions up to 0.6.0.
+
 ## Decision
 
 1. **A light is told something when a knot has reached it**, when it has answered too late for that,

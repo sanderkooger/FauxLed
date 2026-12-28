@@ -2,6 +2,10 @@
 
 Date: 25 December 2026 · Status: accepted · Scope: Phase 4, the core package and the integration
 
+*Amended on 28 December 2026:* [ADR 0024](0024-the-legacy-family-is-removed.md) has removed WLED's
+effects. An entry has no speed, intensity, custom sliders or checkboxes any more. The rest of this
+record still holds.
+
 ## Decision
 
 1. **A playlist is a list of looks, each with a time.** A look is an effect with its controls. The

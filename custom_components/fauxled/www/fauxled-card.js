@@ -3,8 +3,7 @@
 // Dependencies: none. A browser loads this file as it is; there is nothing to build.
 //
 // The tile and the popup look and behave like Home Assistant's own tile and dialog for a light. The
-// popup adds what those lack: the pace of an effect, the palettes, each bulb, the direction, and why
-// an effect does not suit a strip.
+// popup adds what those lack: the pace of an effect, the palettes, each bulb and the direction.
 // All of it is drawn here, with sizes that were measured on Home Assistant's (docs/adr/0022).
 //
 // docs/guide.md#the-fauxled-card says how to use it, and docs/adr/0021 why it is made like this. It
@@ -36,7 +35,6 @@ const COMPANIONS = {
     domain: "number",
     ending: "seconds_per_spot",
   },
-  speed: { label: "Speed", option: "speed_entity", domain: "number", ending: "effect_speed" },
 };
 
 const nameIn = (id) => id.slice(id.indexOf(".") + 1); // "shelf" in light.shelf
@@ -84,7 +82,7 @@ export function percentOf(light) {
   return typeof brightness === "number" ? clamp(Math.round(brightness / 2.55), 1, 100) : 100;
 }
 
-/** Returns what goes below the name: on or off, the effect, and how fast a native one is. */
+/** Returns what goes below the name: on or off, the effect, and how fast that is. */
 export function statusOf(hass, light) {
   if (!light) return ["Not found"];
   const { state, attributes } = light;
@@ -99,29 +97,17 @@ export function statusOf(hass, light) {
   return parts;
 }
 
-/**
- * Returns the control that is the pace of the effect: seconds per spot for a native one, the speed for
- * one of WLED's, or undefined if it has none. A light that does not list its controls has only the name
- * of its effect.
- */
-export function paceOf(light) {
+/** Returns whether the effect has a pace, which is its seconds per spot. Solid has none. */
+export function hasPace(light) {
   const { controls, effect } = light?.attributes ?? {};
-  if (controls) return ["seconds_per_spot", "speed"].find((control) => control in controls);
-  if (!effect || effect === "Solid") return undefined;
-  return effect.startsWith("L-") ? "speed" : "seconds_per_spot";
+  if (controls) return "seconds_per_spot" in controls;
+  return Boolean(effect) && effect !== "Solid"; // a light that does not say what its effect needs
 }
 
-/** Returns the effects of the strip. `refused` is why one does not suit its lights. */
+/** Returns the effects of the strip, in its order. */
 export function effectsOf(light) {
-  const attributes = light?.attributes ?? {};
-  const unsuitable = listed(attributes.unsuitable_effects);
-  return listed(attributes.effect_list).map((name) => ({
-    name,
-    chosen: name === attributes.effect,
-    refused: unsuitable.includes(name)
-      ? (attributes.unsuitable_reasons?.[name] ?? "Does not suit the lights of this strip")
-      : undefined,
-  }));
+  const { effect, effect_list: names } = light?.attributes ?? {};
+  return listed(names).map((name) => ({ name, chosen: name === effect }));
 }
 
 /** Returns the bulbs of the strip in their order, each with its state. One that is gone is left out. */
@@ -252,11 +238,11 @@ export function fractionOf(value, low, high) {
 
 // The scale of a slider: what is even along it, and the way back from there. On a logarithmic one, the
 // same way always makes a number so many times larger. So there is room for the small ones too.
-export const EVEN = [(number) => number, (even) => even];
-export const LOGARITHMIC = [Math.log, Math.exp];
+const EVEN = [(number) => number, (even) => even];
+const LOGARITHMIC = [Math.log, Math.exp];
 
 // Nothing is so many times larger than 0, so only an even scale can begin there.
-const scaleFrom = (min, scale) => (min > 0 ? scale : EVEN);
+const scaleFrom = (min) => (min > 0 ? LOGARITHMIC : EVEN);
 
 /** Returns the nearest number that an entity takes, in whole steps from its lowest one. */
 function inSteps(number, { min, max, step }) {
@@ -265,15 +251,15 @@ function inSteps(number, { min, max, step }) {
 }
 
 /** Returns the number of an entity at a part of its slider, which is 0-1, or beyond its ends. */
-export function numberAt(part, limits, scale) {
-  const [to, from] = scaleFrom(limits.min, scale);
+export function numberAt(part, limits) {
+  const [to, from] = scaleFrom(limits.min);
   const [low, high] = [to(limits.min), to(limits.max)];
   return inSteps(from(low + part * (high - low)), limits);
 }
 
 /** Returns at which part of its slider a number is. */
-export function partOf(number, { min, max }, scale) {
-  const [to] = scaleFrom(min, scale);
+export function partOf(number, { min, max }) {
+  const [to] = scaleFrom(min);
   return typeof number === "number" ? fractionOf(to(number), to(min), to(max)) : 0;
 }
 
@@ -634,9 +620,8 @@ class Slider extends Control {
 
 /** A thin slider for the number of an entity: within its limits, and in its steps. */
 class NumberSlider extends Slider {
-  constructor(label, scale, send) {
+  constructor(label, send) {
     super({ label, kind: "thin", text: () => "", send });
-    this.scale = scale;
     this.limit({});
   }
 
@@ -647,7 +632,7 @@ class NumberSlider extends Slider {
   }
 
   at(x) {
-    return numberAt(x, this.limits, this.scale);
+    return numberAt(x, this.limits);
   }
 
   step(key, value) {
@@ -656,7 +641,7 @@ class NumberSlider extends Slider {
   }
 
   part(value) {
-    return partOf(value, this.limits, this.scale);
+    return partOf(value, this.limits);
   }
 }
 
@@ -736,22 +721,18 @@ class Option {
       drawing(CHECK),
     );
     this.element.addEventListener("click", () => this.choose());
-    this.choose = () => {
-      if (!this.what.refused) choose(this.what.name);
-    };
+    this.choose = () => choose(this.what.name);
   }
 
   /** `text` is what people read instead of the name. */
   show(what) {
-    const { name, text = name, chosen, css, note, refused } = what;
+    const { name, text = name, chosen, css, note } = what;
     this.what = what;
     this.text = text;
     write(this.name, text);
-    write(this.note, refused ?? note);
+    write(this.note, note);
     paint(this.strip, css);
     mark(this.element, "aria-selected", String(chosen));
-    mark(this.element, "aria-disabled", refused && "true");
-    mark(this.element, "title", refused);
   }
 }
 
@@ -830,7 +811,7 @@ class Choice {
     event.preventDefault();
   }
 
-  /** Goes to the first name that begins with what was typed, with or without its "L-" or "* ". */
+  /** Goes to the first name that begins with what was typed, with or without its "* ". */
   #type(letter) {
     this.#typed += letter.toLowerCase();
     clearTimeout(this.#timer);
@@ -839,7 +820,7 @@ class Choice {
     }, 800);
     const index = this.#options.findIndex(({ text }) => {
       const name = text.toLowerCase();
-      return [name, name.replace(/^(l-|\* )/, "")].some((one) => one.startsWith(this.#typed));
+      return [name, name.replace(/^\* /, "")].some((one) => one.startsWith(this.#typed));
     });
     if (index >= 0) this.#focus(index);
   }
@@ -872,10 +853,10 @@ function panel(id, label, control) {
 
 /** A row for the pace of an effect: what that is called, its number, and a slider for it. */
 class Pace {
-  constructor(control, scale, send) {
-    const { label } = COMPANIONS[control];
+  constructor(send) {
+    const { label } = COMPANIONS.seconds_per_spot;
     const says = el("span", { class: "value" });
-    this.slider = new NumberSlider(label, scale, (value) => send("number.set_value", { value }, this.entity));
+    this.slider = new NumberSlider(label, (value) => send("number.set_value", { value }, this.entity));
     this.slider.onsay = (text) => write(says, text);
     this.element = el("section", { class: "pace" }, el("p", {}, el("span", {}, label), says), this.slider.element);
   }
@@ -1013,10 +994,7 @@ class Popup {
     );
 
     this.effects = new Choice("Effect", (effect) => send("light.turn_on", { effect }));
-    this.paces = {
-      seconds_per_spot: new Pace("seconds_per_spot", LOGARITHMIC, send),
-      speed: new Pace("speed", EVEN, send),
-    };
+    this.pace = new Pace(send);
     const select = (option, { entity }) => send("select.select_option", { option }, entity);
     this.palette = new Choice("Palette", select);
     this.bulbs = new Bulbs(send);
@@ -1043,7 +1021,7 @@ class Popup {
         ),
         this.group,
         this.effects.element,
-        ...Object.values(this.paces).map((pace) => pace.element),
+        this.pace.element,
         this.palette.element,
         this.bulbs.element,
         this.direction.element,
@@ -1083,7 +1061,7 @@ class Popup {
 
   close() {
     this.#drop();
-    for (const { slider } of Object.values(this.paces)) slider.drop();
+    this.pace.slider.drop();
     this.bulbs.drop();
     this.element.close();
   }
@@ -1115,7 +1093,7 @@ class Popup {
     }
   }
 
-  show({ hass, light, name, status, companions: { palette, direction, ...numbers } }) {
+  show({ hass, light, name, status, companions: { palette, direction, seconds_per_spot: seconds } }) {
     const { effect, controls, color_mode: mode, color_temp_kelvin: kelvin } = light?.attributes ?? {};
     const { level, color, white } = this.panels;
     const unused = (what) => `${effect} does not use ${what}`;
@@ -1149,11 +1127,10 @@ class Popup {
 
     const matters = (control) => !this.on || !effect || !controls || control in controls;
     this.effects.show(this.usable ? effectsOf(light) : []);
-    const pace = paceOf(light);
-    for (const [control, row] of Object.entries(this.paces)) {
-      const number = control === pace && isUsable(numbers[control].state) ? numbers[control] : undefined;
-      row.show(number, (value) => hass.formatEntityAttributeValue?.(light, control, value) ?? value);
-    }
+    this.pace.show(
+      hasPace(light) && isUsable(seconds.state) ? seconds : undefined,
+      (value) => hass.formatEntityAttributeValue?.(light, "seconds_per_spot", value) ?? value,
+    );
     this.palette.entity = palette.id;
     const palettes = isUsable(palette.state) ? palettesOf(palette.state, light) : [];
     this.palette.show(palettes, matters("palette") ? "" : unused("the palette"));

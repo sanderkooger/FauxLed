@@ -43,11 +43,9 @@ def _native(runtime: Runtime) -> dict[str, Any] | None:
         return None
     course, measured = runtime.plan.course, runtime.commands_per_second
     return {
-        "seconds_per_spot": course.seconds_per_spot,
-        "spots_per_fade": course.spots,
-        "spots_per_wave": course.period,
-        "fades_per_wave": course.fades,
-        "palette_knots": len(course.knots) or None,  # none if it does not keep to them
+        "seconds_per_spot": round(course.tick, 3),
+        "transition": round(course.transition, 3),
+        "least_seconds_per_spot": round(course.least, 3),  # that the lights and the network allow
         "commands_per_second": round(course.load, 2),
         "commands_per_second_measured": None if measured is None else round(measured, 2),
         "fades_on_time": runtime.fades_on_time,
@@ -70,7 +68,7 @@ def _light(hass: HomeAssistant, fixture: Fixture) -> dict[str, Any]:
         "failed": fixture.failed,
         "fades": fixture.fades,
         "late_fades": fixture.late_fades,
-        "knots_skipped": fixture.knots_skipped,
+        "ticks_skipped": fixture.ticks_skipped,
         "latency_ms": milliseconds(fixture.latency),
         "max_latency_ms": milliseconds(max(fixture.latencies, default=None)),
         "all_colors_shown": not fixture.clipped,

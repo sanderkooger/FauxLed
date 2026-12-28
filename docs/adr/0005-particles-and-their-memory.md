@@ -2,6 +2,10 @@
 
 Date: 25 December 2026 · Status: accepted · Scope: Phase 3, the core package
 
+*Amended on 28 December 2026:* **This is superseded by
+[ADR 0024](0024-the-legacy-family-is-removed.md).** WLED's effects are removed, and with them the
+particles and their memory.
+
 ## Decision
 
 1. **An effect with particles has a second pure function, its step.** It is given the particles and

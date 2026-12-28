@@ -24,6 +24,8 @@ MODES["color_temp_kelvin"] = ColorMode.COLOR_TEMP
 # Seconds in which a self-test ends: it plays each effect for two, and then waits for slow lights.
 SELF_TEST = 3 * len(CATALOGUE)
 
+FADING = 18  # for so many seconds, `keep_fading` lets the strip fade
+
 
 class FakeTime:
     """A clock that stands still between two calls of ``passes``."""
@@ -203,6 +205,15 @@ async def call(hass: HomeAssistant, service: str, **data: Any) -> Any:
     return await hass.services.async_call(
         domain, name, {"entity_id": "light.shelf", **data}, blocking=True
     )
+
+
+async def keep_fading(hass: HomeAssistant) -> None:
+    """Switch the strip on, and let it fade from magenta to yellow.
+
+    That is made of 180 frames. Each has a colour that is worth sending, and is at full value.
+    """
+    await call(hass, "light.turn_on", effect="Solid", rgb_color=(255, 0, 255), transition=0)
+    await call(hass, "light.turn_on", rgb_color=(255, 255, 0), transition=FADING)
 
 
 async def control(hass: HomeAssistant, entity_id: str, value: float | str) -> None:

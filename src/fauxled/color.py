@@ -10,9 +10,8 @@ had to be clipped.
 
 import colorsys
 from bisect import bisect_left
-from collections.abc import Callable, Iterable
 from functools import cache
-from math import atan2, cbrt, cos, hypot, pi, sin, tau
+from math import atan2, cbrt, cos, degrees, hypot, pi, sin, tau
 from typing import NamedTuple, Self
 
 
@@ -94,14 +93,23 @@ BLACK = RGB(0, 0, 0)
 WHITE = RGB(255, 255, 255)
 
 
-def glow(color: RGB) -> RGB:
-    """Return the faintest light that a lamp can give, in about the hue of a colour.
+def pure(color: RGB) -> RGB:
+    """Return a colour at its full value: its hue and saturation, whatever its brightness was.
 
-    It stands for darkness in a native effect, because a lamp that is told to go dark switches off.
-    It is also what is left of a colour if a lamp only turns down its brightness.
+    Black has neither of the two, so white takes its place.
     """
     top = max(color)
-    return RGB(*(round(channel / top) for channel in color)) if top else RGB(1, 1, 1)
+    return RGB(*(round(channel * 255 / top) for channel in color)) if top else WHITE
+
+
+def dimmed(color: RGB, light: float) -> RGB:
+    """Return a colour with a part of its light, 0-1, and in the same hue. It never goes dark.
+
+    A lamp that is told to go dark switches off.
+    """
+    top = max(color)
+    level = max(round(top * light), 1) if top else 0
+    return RGB(*(round(channel * level / top) for channel in color)) if top else RGB(1, 1, 1)
 
 
 # --- sRGB, linear light and Oklab -----------------------------------------------------------------
@@ -177,11 +185,6 @@ def rgb_to_hs(rgb: RGB) -> HS:
     """Return hue and saturation, leaving out how bright the colour is."""
     hue, saturation, _ = rgb_to_hsv(rgb)
     return HS(hue, saturation)
-
-
-def hs_to_rgb(hs: HS) -> RGB:
-    """Return the colour with this hue and saturation at full brightness."""
-    return hsv_to_rgb(HSV(hs.hue, hs.saturation, 100))
 
 
 def rgb_to_rgbw(rgb: RGB) -> RGBW:
@@ -389,66 +392,43 @@ def crossfade(start: RGB, end: RGB, progress: float) -> RGB:
     return _saturated(faded, min(_saturation(start), _saturation(end)))
 
 
-type Blend = Callable[[RGB, RGB, float], RGB]  # such as mix or crossfade
-
-
-def cover(under: RGB, over: RGB, part: float, fade: Blend = crossfade) -> RGB:
-    """Return the colour of a pixel when something in another colour covers a part of it, 0-1.
-
-    This is for what moves along the strip: on its way from one pixel to the next it covers a part
-    of each. Every pixel gives as much light here as its two parts together, so the light of the
-    strip stays the same. With an even blend, a light half-way between two pixels would almost go
-    out, because half the lightness is an eighth of the light.
-    """
-    if part <= 0 or under == over:
-        return under
-    if part >= 1:
-        return over
-    one, other = rgb_to_oklab(under).lightness, rgb_to_oklab(over).lightness
-    if one > other:
-        return fade(over, under, _share(other, one, 1 - part))
-    return fade(under, over, _share(one, other, part))
-
-
-def _share(dark: float, light: float, part: float) -> float:
-    """Return how far it is from one lightness to a higher one for a part of the light between them.
-
-    A little light looks like a lot next to black. So that a pixel does not light up at once, the
-    way is never more than three times the part.
-    """
-    lightness = cbrt(dark**3 + (light**3 - dark**3) * part)
-    # This is (lightness - dark) / (light - dark), written so that both may be the same.
-    whole = dark**2 + dark * light + light**2
-    return part * whole / max(dark**2 + dark * lightness + lightness**2, whole / 3)
-
-
-def added(under: RGB, lights: Iterable[tuple[RGB, float]]) -> RGB:
-    """Return the colour of a pixel on which lights shine, each with a part of its light, 0-1.
-
-    Unlike in the blends, nothing gets darker: light adds up, so red and green make yellow. If it is
-    more than the pixel can show, its hue stays as it is.
-    """
-    red, green, blue = rgb_to_linear(under)
-    for color, part in lights:
-        red += _LINEAR[color[0]] * part
-        green += _LINEAR[color[1]] * part
-        blue += _LINEAR[color[2]] * part
-    top = max(red, green, blue, 1.0)
-    return linear_to_rgb(red / top, green / top, blue / top).color
-
-
-FAINT = 0.09  # as a part of the light of white; from a tenth on it would be a flash (WCAG 2.3.1)
-
-
-def faint(color: RGB) -> float:
-    """Return which part of its light a colour may give at once without a flash: a dark one all."""
-    red, green, blue = rgb_to_linear(color)
-    light = 0.2126 * red + 0.7152 * green + 0.0722 * blue
-    return FAINT / light if light > FAINT else 1.0
-
-
 # Exact greys come out below this chroma because of rounding; every other 8-bit colour is above it.
 _GREY = 1e-4
+
+
+def turned(start: RGB, end: RGB, amount: float) -> RGB:
+    """Go part of the way (0-1) from one colour at full value to another, round the colour circle.
+
+    The hue turns evenly, and the shorter way: half of the way from red to green is yellow. A white
+    has no hue, so it only gains or loses saturation, in the hue of the other one.
+    """
+    if amount <= 0:
+        return start
+    if amount >= 1:
+        return end
+    hue, saturation = _way(start, end)
+    begin = rgb_to_hsv(end if start == WHITE else start).hue
+    whole = rgb_to_hsv(start).saturation + saturation * amount
+    return hsv_to_rgb(HSV((begin + hue * amount) % 360, whole, 100))
+
+
+def apart(start: RGB, end: RGB) -> float:
+    """Return how far apart two colours at full value are on the colour circle, in degrees.
+
+    The full colours are on the circle, and white is in the middle of it. So a pale colour turns a
+    shorter way, and from a full colour to white it is as far as the radius of the circle.
+    """
+    hue, saturation = _way(start, end)
+    outside = (rgb_to_hsv(start).saturation + saturation / 2) / 100
+    return hypot(hue * outside, degrees(saturation / 100))
+
+
+def _way(start: RGB, end: RGB) -> tuple[float, float]:
+    """Return by how many degrees the hue changes, the shorter way, and by how much saturation."""
+    one, other = rgb_to_hsv(start), rgb_to_hsv(end)
+    if WHITE in (start, end):
+        return 0.0, other.saturation - one.saturation
+    return (other.hue - one.hue + 180) % 360 - 180, other.saturation - one.saturation
 
 
 def _saturation(rgb: RGB) -> float:

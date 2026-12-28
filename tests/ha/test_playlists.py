@@ -54,7 +54,13 @@ async def test_the_strip_says_what_plays(hass: HomeAssistant, clock: FakeTime) -
     await add_strip(hass, FakeLight("a", clock))
     assert (attribute(hass, "playlist"), attribute(hass, "playlist_entry")) == (None, None)
     entries = [
-        {"effect": "l-breathe", "palette": "lava", "speed": 3, "color2": [1, 2, 3], "check1": True},
+        {
+            "effect": "runner",
+            "palette": "lava",
+            "seconds_per_spot": 3,
+            "color2": [1, 2, 3],
+            "direction": "backward",
+        },
         {"effect": "Solid", "duration": 2.5},
     ]
     await call(hass, "light.turn_on")
@@ -63,36 +69,37 @@ async def test_the_strip_says_what_plays(hass: HomeAssistant, clock: FakeTime) -
 
     assert attribute(hass, "playlist") == [
         {
-            "effect": "L-Breathe",
+            "effect": "Runner",
             "duration": 10,  # like WLED, if nothing else is said
             "palette": "Lava",
-            "speed": 3,
+            "seconds_per_spot": 3,
             "color2": [1, 2, 3],
-            "check1": True,
+            "direction": "backward",
         },
         {"effect": "Solid", "duration": 2.5},
     ]
-    look = [attribute(hass, name) for name in ("effect", "palette", "speed", "check1")]
-    assert (look, attribute(hass, "playlist_entry")) == (["L-Breathe", "Lava", 3, True], 1)
+    names = ("effect", "palette", "seconds_per_spot", "direction")
+    look = [attribute(hass, name) for name in names]
+    assert (look, attribute(hass, "playlist_entry")) == (["Runner", "Lava", 3, "backward"], 1)
     await clock.passes(10.5)
-    look = [attribute(hass, name) for name in ("effect", "palette", "speed", "check1")]
-    assert (look, attribute(hass, "playlist_entry")) == (["Solid", "Default", 128, False], 2)
+    look = [attribute(hass, name) for name in names]
+    assert (look, attribute(hass, "playlist_entry")) == (["Solid", "Default", 1, "forward"], 2)
     await clock.passes(2.5)
-    assert (attribute(hass, "effect"), attribute(hass, "playlist_entry")) == ("L-Breathe", 1)
+    assert (attribute(hass, "effect"), attribute(hass, "playlist_entry")) == ("Runner", 1)
 
 
 async def test_only_another_entry_changes_the_state_of_the_strip(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     await start(hass, FakeLight("a", clock))
-    await control(hass, "number.shelf_effect_speed", 7)
+    await control(hass, "number.shelf_seconds_per_spot", 7)
     states = async_capture_events(hass, "state_changed")
 
     await clock.passes(11.5)
 
-    for entity_id, count in (("light.shelf", 3), ("number.shelf_effect_speed", 1)):
+    for entity_id, count in (("light.shelf", 3), ("number.shelf_seconds_per_spot", 1)):
         assert len([e for e in states if e.data["entity_id"] == entity_id]) == count
-    assert hass.states.get("number.shelf_effect_speed").state == "128"
+    assert hass.states.get("number.shelf_seconds_per_spot").state == "1.0"
 
 
 async def test_one_entry_fades_over_to_the_next(hass: HomeAssistant, clock: FakeTime) -> None:
@@ -151,7 +158,7 @@ async def test_a_playlist_can_be_stopped(hass: HomeAssistant, clock: FakeTime) -
 @pytest.mark.parametrize(
     ("service", "data"),
     [
-        ("light.turn_on", {"effect": "L-Rainbow"}),
+        ("light.turn_on", {"effect": "Runner"}),
         ("light.turn_on", {"effect": "Solid"}),  # which is on already
         ("fauxled.set_effect", {"effect": "solid"}),
     ],
@@ -222,7 +229,7 @@ async def test_a_playlist_for_a_strip_that_is_off_starts_once_it_is_on(
 @pytest.mark.parametrize(
     ("entry", "says"),
     [
-        ({"effect": "Image"}, "no effect called Image"),
+        ({"effect": "Sunbeam"}, "no effect called Sunbeam"),
         ({"effect": "Solid", "palette": "Beige"}, "no palette called Beige"),
     ],
 )
@@ -246,8 +253,8 @@ async def test_an_entry_that_does_not_exist_is_refused_in_words(
         {"entries": [{"duration": 3}]},
         {"entries": [{"effect": "Solid", "duration": 0.9}]},
         {"entries": [{"effect": "Solid", "duration": "25:00:00"}]},
-        {"entries": [{"effect": "Solid", "speed": 256}]},
-        {"entries": [{"effect": "Solid", "custom3": 32}]},
+        {"entries": [{"effect": "Runner", "seconds_per_spot": 61}]},
+        {"entries": [{"effect": "Aurora (native)", "depth": 101}]},
         {"entries": [{"effect": "Solid", "color1": [1, 2]}]},
         {"entries": [{"effect": "Solid", "brightness": 5}]},
         {"entries": SIGNALS, "repeat": -1},

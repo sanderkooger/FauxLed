@@ -4,6 +4,9 @@ Date: 27 December 2026 · Status: accepted · Scope: how the card looks, and wha
 This amends the tile and the popup of [ADR 0021](0021-a-card-without-dependencies.md), which says
 what the card is made of and how a browser gets it.
 
+*Amended on 28 December 2026:* The slider for the pace is there for the seconds per spot only. The
+one for WLED's speed is gone with these effects ([ADR 0024](0024-the-legacy-family-is-removed.md)).
+
 ## Decision
 
 1. **The tile has the measures of Home Assistant's own** for a light with a slider, in

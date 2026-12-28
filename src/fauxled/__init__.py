@@ -1,3 +1,3 @@
 """FauxLed core: a virtual WLED 1-D strip for ordinary bulbs. Contains no Home Assistant imports."""
 
-__version__ = "0.5.1"
+__version__ = "0.6.0"

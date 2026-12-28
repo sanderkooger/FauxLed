@@ -10,6 +10,8 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+## 0.6.0 — 28 December 2026
+
 ### Added
 
 - **The popup of the FauxLed card has a slider for the pace of the effect**, right below the effect.

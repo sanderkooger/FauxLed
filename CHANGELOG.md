@@ -10,6 +10,30 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+### Breaking change
+
+- **Whatever compares the attribute `effect` of a strip with "Runner" or "Dark Runner" is silently
+  never true again.** These two effects have new names, so the strip says "Runner Wave" and "Runner
+  Dark" now. That concerns templates, conditions and triggers, and also cards that compare the
+  effect. There is no error, and nothing in the log. So search your automations and dashboards for
+  `effect`, and write the new name there. [How to do that](docs/guide.md#old-names-of-effects)
+
+### Added
+
+- **Runner Random**, a new effect: one spot of light runs along the strip, as in Runner Dark, but
+  every spot draws its colour by chance. It draws from the palette that you choose, and never the
+  same colour twice in a row. With the palette `Default`, it draws the first or the second colour of
+  the strip, or from a rainbow as long as you have not chosen any. So far, it has only been tried on
+  simulated lights. [What it draws](docs/guide.md#colours-by-chance)
+
+### Changed
+
+- **Runner is called Runner Wave now, and Dark Runner is Runner Dark**, so that the name of a runner
+  says what it does. Nothing else about these two effects has changed.
+- **The old names still work, and always will**, wherever you choose an effect: in actions, scripts,
+  automations, scenes and playlists, and with `fauxled preview`. After the update, a strip goes on
+  with what it was showing, and so does its playlist. Only the list has no old names any more.
+
 ## 0.8.0 — 28 December 2026
 
 ### Added

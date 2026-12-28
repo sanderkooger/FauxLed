@@ -36,7 +36,7 @@ from fauxled.native import (
 from fauxled.natives import NATIVES
 from fauxled.palette import Meta
 
-RUNNER = named("RUNNER")
+RUNNER_WAVE = named("RUNNER_WAVE")
 RED, GREEN, BLUE = RGB(255, 0, 0), RGB(0, 255, 0), RGB(0, 0, 255)
 EFFECTS = pytest.mark.parametrize("spec", NATIVES.values(), ids=lambda spec: spec.name)
 
@@ -48,20 +48,21 @@ NAMES = {
     "FAUXLED_AURORA": "Aurora (native)",
     "FAUXLED_AURORA_2": "Aurora 2 (native)",
     "FAUXLED_CANDLE": "Candle",
-    "FAUXLED_DARK_RUNNER": "Dark Runner",
-    "FAUXLED_RUNNER": "Runner",
+    "FAUXLED_RUNNER_DARK": "Runner Dark",
+    "FAUXLED_RUNNER_RANDOM": "Runner Random",
+    "FAUXLED_RUNNER_WAVE": "Runner Wave",
 }
 PACE = {"seconds_per_spot": "How long a color stays", "intensity": "How sharply it changes"}
 
 
-def test_there_are_five_native_effects() -> None:
+def test_there_are_six_native_effects() -> None:
     assert {code: spec.name for code, spec in NATIVES.items()} == NAMES
     assert all(code == spec.code for code, spec in NATIVES.items())
 
 
 def test_what_a_native_effect_declares_has_to_exist() -> None:
-    with pytest.raises(ValueError, match="Runner is already registered"):
-        native("Runner", controls=PACE)
+    with pytest.raises(ValueError, match="Runner Wave is already registered"):
+        native("Runner Wave", controls=PACE)
     with pytest.raises(ValueError, match="there is no palette 'Disco'"):
         native("Dream", controls=PACE, default_palette="Disco")
     with pytest.raises(ValueError, match="there is no control 'speed'"):  # as WLED's effects had
@@ -146,19 +147,19 @@ def test_the_other_controls_have_limits_too(name: str, most: int) -> None:
     ],
 )
 def test_a_tick_lasts_as_long_as_somebody_wants(asked: float, speed: float, tick: float) -> None:
-    on = course(RUNNER, 5, asked, speed=speed)
+    on = course(RUNNER_WAVE, 5, asked, speed=speed)
 
     assert on.tick == on.transition == tick
     assert on.load == 5 / tick
     # The intensity is a part of the tick that there really is.
-    sharp = course(RUNNER, 5, asked, speed=speed, intensity=255)
+    sharp = course(RUNNER_WAVE, 5, asked, speed=speed, intensity=255)
     assert (sharp.tick, sharp.transition) == (tick, pytest.approx(0.3))
 
 
 @pytest.mark.parametrize("tenths", range(5, 601))
 def test_every_pace_from_half_a_second_on_is_kept_exactly(tenths: int) -> None:
     # The slider has steps of a tenth, and each of them is what a tick lasts.
-    assert course(RUNNER, 50, tenths / 10).tick == tenths / 10
+    assert course(RUNNER_WAVE, 50, tenths / 10).tick == tenths / 10
 
 
 @EFFECTS
@@ -194,7 +195,7 @@ def test_only_an_effect_that_wants_it_has_lamps_that_are_off(spec: NativeSpec) -
     nothing = course(spec, 5, palette=Meta.COLOR_1, color1=BLACK)
     seen += looks(nothing, 0, 50)
 
-    assert (DARK in seen) == (spec.name == "Dark Runner")
+    assert (DARK in seen) == (spec.name in {"Runner Dark", "Runner Random"})
     for look in seen:
         if look != DARK:
             assert max(look.color) == 255  # how bright it is does not belong into the colour
@@ -228,7 +229,7 @@ def test_a_direction_decides_in_which_tick_the_wave_reaches_a_lamp(
     direction: str, five: list[int], four: list[int]
 ) -> None:
     for wanted in (five, four, [0]):
-        on = course(RUNNER, len(wanted), direction=direction)
+        on = course(RUNNER_WAVE, len(wanted), direction=direction)
         assert [on.place(lamp) for lamp in range(on.length)] == wanted
         for lamp, place in enumerate(wanted):
             assert on.look(lamp, place - 1) is None
@@ -248,7 +249,7 @@ def test_an_effect_runs_forward_if_it_does_not_know_the_direction(spec: NativeSp
 
 
 def test_back_and_forth_the_colours_come_back_in_the_opposite_order() -> None:
-    on = course(RUNNER, 5, direction=BACK_AND_FORTH)
+    on = course(RUNNER_WAVE, 5, direction=BACK_AND_FORTH)
     first = [look.color for look in looks(on, 0, 25)]
 
     # A lamp has seen all six colours when the wave turns round, and then sees them again.
@@ -262,15 +263,15 @@ def test_back_and_forth_the_colours_come_back_in_the_opposite_order() -> None:
         assert {*steps} == {1, 5}
 
 
-# --- Runner ---------------------------------------------------------------------------------------
+# --- Runner Wave ----------------------------------------------------------------------------------
 
-RAINBOW = [course(RUNNER).color(number) for number in range(6)]
+RAINBOW = [course(RUNNER_WAVE).color(number) for number in range(6)]
 
 
 @pytest.mark.parametrize("length", [1, 2, 5, 6, 7, 40])
 @pytest.mark.parametrize("direction", DIRECTIONS)
 def test_a_colour_runs_from_lamp_to_lamp(length: int, direction: str) -> None:
-    on = course(RUNNER, length, direction=direction, palette=PALETTES["Party"])
+    on = course(RUNNER_WAVE, length, direction=direction, palette=PALETTES["Party"])
     way = max(6, length)
 
     for tick in range(way):  # until a wave turns round that goes back and forth
@@ -280,16 +281,16 @@ def test_a_colour_runs_from_lamp_to_lamp(length: int, direction: str) -> None:
                     assert on.look(other, tick + 1) == on.look(lamp, tick)
 
 
-def test_runner_takes_its_colours_from_the_palette_that_is_chosen() -> None:
-    plain = course(RUNNER, palette=Meta.COLOR_1, color1=RED)
-    three = course(RUNNER, palette=Meta.COLORS_ONLY, color1=RED, color2=GREEN, color3=BLUE)
+def test_a_wave_takes_its_colours_from_the_palette_that_is_chosen() -> None:
+    plain = course(RUNNER_WAVE, palette=Meta.COLOR_1, color1=RED)
+    three = course(RUNNER_WAVE, palette=Meta.COLORS_ONLY, color1=RED, color2=GREEN, color3=BLUE)
 
     assert {look.color for look in looks(plain, 0, 20)} == {RED}
     assert {RED, GREEN, BLUE} <= {look.color for look in looks(three, 0, 20)}
 
 
 def test_with_a_random_palette_every_round_has_colours_of_its_own() -> None:
-    on = course(RUNNER, palette=Meta.RANDOM_CYCLE, seed=7)
+    on = course(RUNNER_WAVE, palette=Meta.RANDOM_CYCLE, seed=7)
     seen = [look.color for look in looks(on, 0, 24)]
     rounds = [tuple(seen[begin : begin + 6]) for begin in range(0, 24, 6)]
 
@@ -331,4 +332,4 @@ def test_a_course_says_nothing_about_the_lamps() -> None:
     given = {"spec", "settings", "motion", "length", "speed", "seed"}
 
     assert Course.__dataclass_fields__.keys() - given == {"tick", "transition"}
-    assert course(RUNNER, palette=Meta.COLOR_1, color1=WHITE).look(0, 0) == (WHITE, None)
+    assert course(RUNNER_WAVE, palette=Meta.COLOR_1, color1=WHITE).look(0, 0) == (WHITE, None)

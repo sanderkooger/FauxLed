@@ -3,9 +3,9 @@
 Solid comes first: it is plain light, which any lights can show. All others are native effects, made
 of fades, which ``fauxled.native`` describes and ``fauxled.planner`` gives to the lamps.
 
-An effect has a code, which is what a strip saves, and a name for people. FauxLed once had many more
-effects. Their names lead nowhere now, but strips have saved their codes. docs/adr/0024 says what
-becomes of those.
+An effect has a code, which is what a strip saves, and a name for people. One that was renamed still
+answers to its old name and to its old code. FauxLed also had many more effects once. Their names
+lead nowhere now, but strips have saved their codes. docs/adr/0024 says what becomes of both.
 """
 
 from collections.abc import Mapping
@@ -20,9 +20,21 @@ type Spec = EffectSpec | NativeSpec
 
 CATALOGUE: Mapping[str, Spec] = MappingProxyType({**EFFECTS, **NATIVES})
 
-# All names that lead to an effect, in small letters.
+# The names and the codes that effects had before they were renamed, and the code of each today.
+# Automations, scenes and strips still have these, so none may ever go or lead to another effect.
+ALIASES: Mapping[str, str] = MappingProxyType(
+    {
+        "Dark Runner": "FAUXLED_RUNNER_DARK",
+        "FAUXLED_DARK_RUNNER": "FAUXLED_RUNNER_DARK",
+        "Runner": "FAUXLED_RUNNER_WAVE",
+        "FAUXLED_RUNNER": "FAUXLED_RUNNER_WAVE",
+    }
+)
+
+# All names that lead to an effect, in small letters: those of today, and what is an alias.
 NAMES: Mapping[str, str] = MappingProxyType(
-    {spec.name.casefold(): code for code, spec in CATALOGUE.items()}
+    {alias.casefold(): code for alias, code in ALIASES.items()}
+    | {spec.name.casefold(): code for code, spec in CATALOGUE.items()}
 )
 
 # How the effects that are gone were saved: with one of WLED's codes, under a name with the prefix
@@ -31,14 +43,20 @@ _GONE = ("FX_MODE_", "L-", "FAUXLED_")
 
 
 def named(name: str) -> Spec:
-    """Return the effect with a name, in any case; raises ``ValueError`` if there is none."""
+    """Return the effect with a name of today or from before, in any case.
+
+    Raises ``ValueError`` if there is none.
+    """
     if (code := NAMES.get(name.casefold())) is None:
         raise ValueError(f"there is no effect {name!r}")
     return CATALOGUE[code]
 
 
 def find(effect: object) -> Spec:
-    """Return the effect with a code or a name; raises ``ValueError`` if there is none."""
+    """Return the effect with a code or a name, also one from before it was renamed.
+
+    Raises ``ValueError`` if there is none.
+    """
     if isinstance(effect, str):
         code = NAMES.get(effect.casefold(), effect)
         if code in CATALOGUE:

@@ -7,7 +7,8 @@ integration
 record.** A light is told something when a tick begins, and its transition ends with that tick. The
 overlap of 0.2 seconds is gone, because the first real bulbs that anybody looked at do not need one.
 What still holds is that an answer is a reason to look again, and that a late light skips what it
-has missed. Everything below is about versions up to 0.6.0.
+has missed. Everything below is about versions up to 0.6.0. Runner is called Runner Wave since then
+([ADR 0024](0024-the-legacy-family-is-removed.md#effects-with-another-name)).
 
 ## Decision
 

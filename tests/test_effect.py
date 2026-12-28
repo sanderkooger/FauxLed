@@ -95,4 +95,4 @@ def test_only_solid_in_a_white_that_was_chosen_by_its_temperature_is_plain_white
     assert plain_white(SOLID, WARM) == WARM
     assert plain_white(SOLID, temperature_to_rgb(WARM).color) is None
     assert plain_white(SOLID, WHITE) is None
-    assert plain_white("FAUXLED_RUNNER", WARM) is None
+    assert plain_white("FAUXLED_RUNNER_WAVE", WARM) is None

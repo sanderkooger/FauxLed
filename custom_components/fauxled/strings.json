@@ -250,11 +250,11 @@
         },
         "color1": {
           "name": "First color",
-          "description": "The color of Solid, and of the palette * Color 1. It is also the color of the light. WLED calls it Fx."
+          "description": "The color of Solid and Candle, of the palette * Color 1, and of Runner Random with the palette Default. It is also the color of the light. WLED calls it Fx."
         },
         "color2": {
           "name": "Second color",
-          "description": "It shows in the palettes * Colors 1&2, * Color Gradient and * Colors Only. WLED calls it Bg."
+          "description": "It shows in Candle, in the palettes * Colors 1&2, * Color Gradient and * Colors Only, and in Runner Random with the palette Default. WLED calls it Bg."
         },
         "color3": {
           "name": "Third color",
@@ -341,11 +341,11 @@
       "fields": {
         "color1": {
           "name": "First color",
-          "description": "The color of Solid, and of the palette * Color 1. It is also the color of the light. WLED calls it Fx."
+          "description": "The color of Solid and Candle, of the palette * Color 1, and of Runner Random with the palette Default. It is also the color of the light. WLED calls it Fx."
         },
         "color2": {
           "name": "Second color",
-          "description": "It shows in the palettes * Colors 1&2, * Color Gradient and * Colors Only. WLED calls it Bg."
+          "description": "It shows in Candle, in the palettes * Colors 1&2, * Color Gradient and * Colors Only, and in Runner Random with the palette Default. WLED calls it Bg."
         },
         "color3": {
           "name": "Third color",

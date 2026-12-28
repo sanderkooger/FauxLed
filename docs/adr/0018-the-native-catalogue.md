@@ -7,9 +7,10 @@ and the controls in the integration
 these thirteen effects. Aurora (native), Aurora 2 (native) and Runner are left, and each of them
 suits every strip. So whites in effects, `unsuitable_effects` and `unsuitable_reasons` are gone.
 [removed-effects.md](../removed-effects.md) describes the ten. [ADR 0025](0025-the-tick-model.md)
-has rebuilt the three and added Candle, and [ADR 0027](0027-the-pace-you-set.md#dark-runner) has
-added Dark Runner. So there are five native effects, and these things are different from what is
-said below:
+has rebuilt the three and added Candle, and ADR 0027 has added
+[Runner Dark](0027-the-pace-you-set.md#runner-dark) and
+[Runner Random](0027-the-pace-you-set.md#runner-random). So there are six native effects, and these
+things are different from what is said below:
 
 - **What they cost** at most only depends on the pace and on how many lights there are, and is
   [in ADR 0027](0027-the-pace-you-set.md#the-pace). The table below is about versions up to 0.6.0,
@@ -18,6 +19,8 @@ said below:
 - **There is a fourth control, the intensity**, and every native effect has it. Width also belongs
   to Candle now. A tick has the same length in all effects.
 - **Candle has the name of an effect of WLED's.** That was not allowed as long as FauxLed had both.
+- **Runner is called Runner Wave**, so that the name of every runner says what it does. Its old name
+  [still leads to it](0024-the-legacy-family-is-removed.md#effects-with-another-name).
 
 ## Decision
 

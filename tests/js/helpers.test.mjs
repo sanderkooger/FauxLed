@@ -176,7 +176,7 @@ test("the state says what is on, and how fast that is", () => {
   assert.equal(status(LIGHT), "On · Aurora (native) · 4 s/spot");
   assert.equal(status(light({ seconds_per_spot: 0.7 })), "On · Aurora (native) · 0.7 s/spot");
   // An effect may stand still, and then its strip still has a number.
-  assert.equal(status(light({ effect: "Runner", controls: { palette: "Its colors" } })), "On · Runner");
+  assert.equal(status(light({ effect: "Runner Wave", controls: { palette: "Its colors" } })), "On · Runner Wave");
   assert.equal(status(light({ effect: "Solid", controls: { color1: "Color 1" } })), "On");
   assert.equal(status(light({ effect: null }, "off")), "Off");
   assert.equal(status({ state: "unavailable", attributes: {} }), "Unavailable");
@@ -282,7 +282,7 @@ test("an effect has a pace if it needs the seconds per spot", () => {
   const paced = (attributes, state) => hasPace(light(attributes, state));
 
   assert.equal(hasPace(LIGHT), true);
-  assert.equal(paced({ effect: "Runner", controls: { palette: "Its colors" } }), false);
+  assert.equal(paced({ effect: "Runner Wave", controls: { palette: "Its colors" } }), false);
   assert.equal(paced({ effect: "Solid", controls: { color1: "Color 1" } }), false);
   // A strip that is off has no effect, but it still says what the one needs that it goes on with.
   assert.equal(paced({ effect: null }, "off"), true);
@@ -294,7 +294,7 @@ test("an effect has a pace if it needs the seconds per spot", () => {
 test("if a light does not say what an effect needs, the name of the effect decides", () => {
   const paced = (effect) => hasPace(light({ effect, controls: undefined }));
 
-  assert.deepEqual(["Runner", "Aurora (native)"].map(paced), [true, true]);
+  assert.deepEqual(["Runner Wave", "Aurora (native)"].map(paced), [true, true]);
   assert.deepEqual(["Solid", null, undefined].map(paced), [false, false, false]);
 });
 

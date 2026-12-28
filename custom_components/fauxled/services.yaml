@@ -6,7 +6,7 @@ set_effect:
   fields:
     effect:
       required: true
-      example: Runner
+      example: Runner Wave
       selector:
         text:
 
@@ -76,7 +76,7 @@ start_playlist:
   fields:
     entries:
       required: true
-      example: '[{"effect": "Runner", "duration": 30}, {"effect": "Aurora (native)", "duration": 60, "palette": "Ocean"}]'
+      example: '[{"effect": "Runner Wave", "duration": 30}, {"effect": "Aurora (native)", "duration": 60, "palette": "Ocean"}]'
       selector:
         object:
           multiple: true
@@ -177,7 +177,7 @@ self_test:
       domain: light
   fields:
     effects:
-      example: '["Runner", "Solid"]'
+      example: '["Runner Wave", "Solid"]'
       selector:
         text:
           multiple: true

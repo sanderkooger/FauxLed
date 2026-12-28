@@ -5,10 +5,12 @@ Date: 28 December 2026 · Status: accepted · Scope: `native.py`, `ring.py`, `pl
 
 *Amended later on 28 December 2026:* [ADR 0027](0027-the-pace-you-set.md) makes a tick as long as
 somebody has chosen. Up to 0.7.0, the answers of the lights and how many of them there are could
-make it longer. It has also added Dark Runner, and with it a look that is dark. Decision 7,
-[how long a tick is](#how-long-a-tick-is), what becomes of
+make it longer. It has also added Runner Dark and Runner Random, and with them a look that is dark.
+Decision 7, [how long a tick is](#how-long-a-tick-is), what becomes of
 [late lights](#lights-that-are-late-gone-or-refuse), [the effects](#the-effects) and
-[what is left open](#left-open) are as they are since then.
+[what is left open](#left-open) are as they are since then. Runner Wave was called Runner up to
+0.8.0 ([ADR 0024](0024-the-legacy-family-is-removed.md#effects-with-another-name)), and this record
+has the new name.
 
 ## Decision
 
@@ -21,8 +23,8 @@ make it longer. It has also added Dark Runner, and with it a look that is dark. 
    so on. Until then, a light is not told anything.
 4. **A palette becomes a ring of colours that are equally far apart.** For a rainbow, they are
    red, yellow, green, cyan, blue and magenta.
-5. **Only an effect that is made of light says how bright a light is.** Runner does not. Candle and
-   the auroras do, in the same command as the colour.
+5. **Only an effect that is made of light says how bright a light is.** Runner Wave does not. Candle
+   and the auroras do, in the same command as the colour.
 6. **A light that shows what it has to show already gets no command.**
 7. **A tick is as long as somebody wants**, and at least half a second. Nothing that the lights or
    their network need makes it longer ([ADR 0027](0027-the-pace-you-set.md)).
@@ -52,7 +54,7 @@ tick. The bulbs kept up with all of them. Four things follow from it:
 - **Fades need no overlap.** A command that arrives as the last fade ends goes on from the colour
   that the bulb has by then. ADR 0015 had made every transition 0.2 seconds longer than needed.
 - **The brightness was never touched**, and that is why nothing looked jagged. Up to 0.6.0, Runner
-  told the lights the brightness of every colour of its palette as well.
+  Wave told the lights the brightness of every colour of its palette as well.
 - **Equal steps look even.** The knots of a palette were at uneven distances, so a colour hurried
   here and waited there.
 
@@ -68,7 +70,7 @@ An effect answers one question: what does this light show at the end of this tic
 look(course, lamp, tick)  →  colour, brightness or None
 ```
 
-These are the first ticks of Runner. An empty place is a light that has not been told anything:
+These are the first ticks of Runner Wave. An empty place is a light that has not been told anything:
 
 | Tick | Light 1 | Light 2 | Light 3 | Light 4 | Light 5 |
 |---|---|---|---|---|---|
@@ -131,7 +133,8 @@ fade or jump:
 | Ticks of a second | 4,274 | 126 | 0 | 0 |
 
 These are the most flashes that there were in any second.
-[ADR 0027](0027-the-pace-you-set.md#dark-runner) has the numbers with Dark Runner.
+[ADR 0027](0027-the-pace-you-set.md#runner-dark) has the numbers with Runner Dark, and
+[with Runner Random](0027-the-pace-you-set.md#runner-random).
 
 ## The intensity
 
@@ -158,7 +161,7 @@ Rainbow has three between red and yellow, and none that is cyan. Six colours mak
 each step of any rainbow, whichever of WLED's it is.
 
 - **They are full colours.** How bright a palette is somewhere does not belong to a wave of colours.
-  So a palette with dark parts is brighter in Runner than it was, and black gaps are left out.
+  So a palette with dark parts is brighter in Runner Wave than it was, and black gaps are left out.
 - **The ring has no end.** Either the last colour of the palette leads to the first one, or the way
   goes back. `* Random Cycle` has another ring in every round.
 - **Between two neighbours, the way of a bulb hardly matters.** FauxLed reckons with the way round
@@ -196,8 +199,9 @@ No other light waits for it, and nothing is made up for.
 
 | Effect | What a light shows in a tick |
 |---|---|
-| Runner | The next one of six colours. The light after it gets the same one a tick later. |
-| Dark Runner | One of six colours if the spot has come to it, and otherwise nothing: it is dark ([ADR 0027](0027-the-pace-you-set.md#dark-runner)). |
+| Runner Wave | The next one of six colours. The light after it gets the same one a tick later. |
+| Runner Dark | One of six colours if the spot has come to it, and otherwise nothing: it is dark ([ADR 0027](0027-the-pace-you-set.md#runner-dark)). |
+| Runner Random | The same, in a colour that the spot has drawn by chance ([ADR 0027](0027-the-pace-you-set.md#runner-random)) |
 | Candle | The first colour, as bright as chance decides. The lower the flame ducks, the closer it comes to the second colour. All lights share a flame, or every few of them have one of their own. |
 | Aurora (native), Aurora 2 (native) | The colour that the light before it had, as bright as two swells make it that drift against each other. Both repeat themselves after 240 ticks. |
 

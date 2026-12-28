@@ -57,10 +57,10 @@ the core inside the integration. In a checkout, the integration uses the install
 | The only one of these, plain light | `effects/solid.py` | built |
 | Native effects: what one consists of, its ticks, and how long a fade takes | `native.py` | built |
 | A palette as a few colours that are equally far apart | `ring.py` | built |
-| The native effects, one file each | `natives/` | 5 |
+| The native effects, one file each | `natives/` | 6 |
 | Which light is told what in which tick | `planner.py` | built |
 | The boundary to the lights: what one can do, and the contract of a backend | `driver.py` | built |
-| All effects in one list, in the order in which people see them (H2) | `catalogue.py` | built |
+| All effects in one list, in the order in which people see them (H2), and the names that they had before (N13) | `catalogue.py` | built |
 | Playlists: which look is on at which moment (H3) | `playlist.py` | built |
 | Strip: time, playlists, crossfades, skipped targets, saved state. Engine: a strip on the lights of its backends | `engine.py` | built |
 | Lists and previews (D5) | `cli.py` | built |
@@ -242,7 +242,7 @@ of WLED ([PARSE_NOTES.md](../tools/PARSE_NOTES.md)).
 |---|---|
 | How does the core get into Home Assistant? | **Settled** in Phase 2: inside the release, [ADR 0002](adr/0002-shipping-the-core.md) |
 | Darkness against S5, flashing, RGBWW conversion | **Settled** in Phase 2, [ADR 0003](adr/0003-driving-real-lights.md) |
-| Do real bulbs keep up, and does it look right (Q4, T2, T4)? | **Partly.** [Benchmarks.md](../Benchmarks.md) collects how many commands a second bulbs answer. A wave of six colours, sent by hand to five bulbs once a second, was completely smooth, [ADR 0025](adr/0025-the-tick-model.md#why). Version 0.7.0 has run on the same bulbs. Apart from its timing, it worked much better than what was there before. The timing is new since then and has not been tried on them, [ADR 0027](adr/0027-the-pace-you-set.md#left-open). |
+| Do real bulbs keep up, and does it look right (Q4, T2, T4)? | **Partly.** [Benchmarks.md](../Benchmarks.md) collects how many commands a second bulbs answer. A wave of six colours, sent by hand to five bulbs once a second, was completely smooth, [ADR 0025](adr/0025-the-tick-model.md#why). Version 0.7.0 has run on the same bulbs. Apart from its timing, it worked much better than what was there before. Version 0.8.0 has run on them with a new timing, and what came of it is not written down yet, [ADR 0027](adr/0027-the-pace-you-set.md#left-open). |
 | Is it the bulbs that are slow, or the wait for their answers? | **Partly.** On the five bulbs, a single call returns after about 0.12 seconds, and the state that they report comes later. While all five were busy, a call took 0.6 seconds in both delivery modes. Why, is not known, [ADR 0027](adr/0027-the-pace-you-set.md#left-open). Native effects do not wait any more. |
 | Does it stay below 5 % of a core (K5)? | **Settled** in Phase 4: just. 4.8 % with the work of Home Assistant itself, if the recorder leaves out the lights and their commands. A slider lowers the frame rate for slow servers and long strips, [ADR 0008](adr/0008-frame-rate-and-load.md). Not measured on a small server. |
 | Which colours can a colour light not show (C3)? | **Undetermined.** Home Assistant does not say. Clipping is only reported for white lights. |
@@ -252,6 +252,6 @@ of WLED ([PARSE_NOTES.md](../tools/PARSE_NOTES.md)).
 | Lowest and highest level, colour correction of a light (C5) | **Open.** Brightness and transitions can be calibrated. |
 | Playlists and the previous effect (H3) | **Settled** in Phase 4. The core plays lists of looks; what they leave out is in [ADR 0007](adr/0007-playlists.md). |
 | What does a bulb do when its next command comes, and which way does its colour take? | **Partly.** The five bulbs go on from the colour that they have by then, also in the middle of a fade. So fades need no overlap, [ADR 0025](adr/0025-the-tick-model.md#why). Which way they take is not known, [ADR 0016](adr/0016-which-way-a-colour-takes.md#left-open). It hardly matters for the steps of a rainbow. |
-| How many commands a second does a mesh network carry? | **Open.** Five bulbs have carried 7.5 together, each with a colour and a brightness. At half a second per spot they get ten, and those of Runner have only a colour. If that is too much, lights miss some ticks, [ADR 0027](adr/0027-the-pace-you-set.md#when-the-lights-cannot-keep-up). |
+| How many commands a second does a mesh network carry? | **Open.** Five bulbs have carried 7.5 together, each with a colour and a brightness. At half a second per spot they get ten, and those of Runner Wave have only a colour. If that is too much, lights miss some ticks, [ADR 0027](adr/0027-the-pace-you-set.md#when-the-lights-cannot-keep-up). |
 | What does the boundary lack for another brand? | **Open.** Home Assistant is the only backend for real lights, [ADR 0026](adr/0026-the-engine-and-its-backends.md#left-open). |
-| What comes in the place of WLED's effects? | **Partly.** Candle is the first one that was made anew, [ADR 0025](adr/0025-the-tick-model.md#the-effects), and Dark Runner is one of our own, [ADR 0027](adr/0027-the-pace-you-set.md#dark-runner). Which ones follow is not decided. |
+| What comes in the place of WLED's effects? | **Partly.** Candle is the first one that was made anew, [ADR 0025](adr/0025-the-tick-model.md#the-effects), and Runner Dark and Runner Random are two of our own, [ADR 0027](adr/0027-the-pace-you-set.md#runner-dark). Which ones follow is not decided. |

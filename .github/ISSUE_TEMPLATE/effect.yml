@@ -13,7 +13,7 @@ body:
     attributes:
       label: Effect
       description: And its palette and controls, if they are not the defaults
-      placeholder: Runner at 2 seconds per spot, with the palette Ocean
+      placeholder: Runner Wave at 2 seconds per spot, with the palette Ocean
     validations:
       required: true
   - type: textarea

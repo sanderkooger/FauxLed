@@ -156,6 +156,7 @@ async def test_the_strip_says_which_number_is_the_pace_of_an_effect(hass: HomeAs
         "Aurora (native)",
         "Aurora 2 (native)",
         "Candle",
-        "Dark Runner",
-        "Runner",
+        "Runner Dark",
+        "Runner Random",
+        "Runner Wave",
     ]

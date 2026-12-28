@@ -85,7 +85,7 @@ async def test_a_strip_without_whites_has_no_range(hass: HomeAssistant) -> None:
 # --- a temperature is plain white light -----------------------------------------------------------
 
 
-@pytest.mark.parametrize("effect", ["Solid", "Aurora (native)", "Runner"])
+@pytest.mark.parametrize("effect", ["Solid", "Aurora (native)", "Runner Wave"])
 @pytest.mark.parametrize("kind", KINDS)
 async def test_a_temperature_turns_the_strip_into_plain_white_light(
     hass: HomeAssistant, clock: FakeTime, kind: tuple[str, ...], effect: str
@@ -184,7 +184,7 @@ async def test_a_temperature_leaves_the_brightness_as_it_is(
 ) -> None:
     light = FakeLight("a", clock, modes=FULL)
     await add_strip(hass, light)
-    await call(hass, "light.turn_on", effect="Runner", brightness=33)
+    await call(hass, "light.turn_on", effect="Runner Wave", brightness=33)
     await clock.passes(2)
     before = len(light.calls)
 
@@ -199,7 +199,7 @@ async def test_a_temperature_leaves_the_brightness_as_it_is(
 async def test_a_temperature_switches_the_strip_on(hass: HomeAssistant, clock: FakeTime) -> None:
     light = FakeLight("a", clock, modes=FULL)
     await add_strip(hass, light)
-    await call(hass, "light.turn_on", effect="Runner", brightness=50)
+    await call(hass, "light.turn_on", effect="Runner Wave", brightness=50)
     await call(hass, "light.turn_off")
     light.calls.clear()
 
@@ -213,7 +213,7 @@ async def test_a_temperature_switches_the_strip_on(hass: HomeAssistant, clock: F
 
 async def test_a_temperature_ends_a_playlist(hass: HomeAssistant, clock: FakeTime) -> None:
     await add_strip(hass, FakeLight("a", clock, modes=FULL))
-    entries = [{"effect": "Solid", "duration": 5}, {"effect": "Runner", "duration": 5}]
+    entries = [{"effect": "Solid", "duration": 5}, {"effect": "Runner Wave", "duration": 5}]
     await call(hass, "light.turn_on")
     await call(hass, "fauxled.start_playlist", entries=entries)
     await clock.passes(1)
@@ -239,10 +239,10 @@ async def test_an_effect_ends_plain_white_light(
     await clock.passes(1)
     before = len(light.calls)
 
-    await call(hass, "light.turn_on", effect="Runner")
+    await call(hass, "light.turn_on", effect="Runner Wave")
     await clock.passes(8)
 
-    assert look(hass) == ("Runner", mode, None)
+    assert look(hass) == ("Runner Wave", mode, None)
     # An effect never drives a colour light by temperature, whatever it shows (S4).
     assert told(light, before) == {"xy_color"}
 
@@ -256,7 +256,7 @@ async def test_an_effect_begins_in_the_white_that_the_strip_had(
     warm = list(temperature_to_rgb(ColorTemperature(2700)).color)
     assert attributes(hass, "colors") == ([warm, [0, 0, 0], [0, 0, 0]],)
 
-    await call(hass, "fauxled.set_effect", effect="Runner")
+    await call(hass, "fauxled.set_effect", effect="Runner Wave")
 
     assert attributes(hass, "rgb_color") == (tuple(warm),)
     assert attributes(hass, "colors") == ([warm, [0, 0, 0], [0, 0, 0]],)
@@ -306,10 +306,10 @@ async def test_a_temperature_next_to_an_effect_is_its_first_colour(
     await add_strip(hass, light)
 
     await call(hass, "fauxled.set_palette", palette="* Color 1")
-    await call(hass, "light.turn_on", effect="Runner", color_temp_kelvin=2700)
+    await call(hass, "light.turn_on", effect="Runner Wave", color_temp_kelvin=2700)
     await clock.passes(5)
 
-    assert look(hass) == ("Runner", "rgb", None)
+    assert look(hass) == ("Runner Wave", "rgb", None)
     warm = tuple(temperature_to_rgb(ColorTemperature(2700)).color)
     assert attributes(hass, "rgb_color") == (warm,)
     assert told(light) == {"xy_color"}
@@ -321,14 +321,14 @@ async def test_on_white_lights_the_effect_goes_on_in_the_new_white(
     light = FakeLight("a", clock, modes=("color_temp",))
     await add_strip(hass, light)
     await call(hass, "fauxled.set_palette", palette="* Color 1")
-    await call(hass, "light.turn_on", effect="Runner")
+    await call(hass, "light.turn_on", effect="Runner Wave")
     await clock.passes(1)
 
     await call(hass, "light.turn_on", color_temp_kelvin=4545)
     await clock.passes(5)
 
     # They have no other colour that an effect could be in.
-    assert look(hass) == ("Runner", "color_temp", 4545)
+    assert look(hass) == ("Runner Wave", "color_temp", 4545)
     assert 4545 in [each.data.get("color_temp_kelvin") for each in light.calls]
 
 
@@ -338,7 +338,7 @@ async def test_white_lights_fade_between_an_effect_and_plain_white(
     light = FakeLight("a", clock, modes=("color_temp",))
     await add_strip(hass, light)
     await call(hass, "fauxled.set_palette", palette="* Color 1")
-    await call(hass, "light.turn_on", effect="Runner", color_temp_kelvin=2200)
+    await call(hass, "light.turn_on", effect="Runner Wave", color_temp_kelvin=2200)
     await call(hass, "fauxled.set_colors", color1=[255, 249, 255])  # as cold as it gets
     await clock.passes(1)
     light.calls.clear()
@@ -474,7 +474,7 @@ async def test_a_scene_brings_back_plain_white_light(hass: HomeAssistant, clock:
     await call(hass, "light.turn_on", color_temp_kelvin=2689, brightness=77)
     snapshot = {"scene_id": "calm", "snapshot_entities": ["light.shelf"]}
     await hass.services.async_call("scene", "create", snapshot, blocking=True)
-    await call(hass, "light.turn_on", effect="Runner", brightness=200)
+    await call(hass, "light.turn_on", effect="Runner Wave", brightness=200)
     calm = {"entity_id": "scene.calm"}
 
     await hass.services.async_call("scene", "turn_on", calm, blocking=True)

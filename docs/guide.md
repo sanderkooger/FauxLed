@@ -51,11 +51,14 @@ can do:
 | Several kinds | yes | if one light has it | if one light has it |
 
 - **Brightness** is the level of the whole strip. Effects never change it.
-- **Effect:** the list begins with **Solid**, which is plain light in one colour. Then come the five
+- **Effect:** the list begins with **Solid**, which is plain light in one colour. Then come the six
   [native effects](#native-effects): **Aurora (native)**, **Aurora 2 (native)**, **Candle**,
-  **Dark Runner** and **Runner**. Earlier versions [had more](#effects-of-earlier-versions).
-- **Colour** is the first colour of the strip. It shows in Solid, and in an effect with one of the
-  four palettes that are made of the strip's own colours, such as `* Color 1`.
+  **Runner Dark**, **Runner Random** and **Runner Wave**. Two of them
+  [had other names](#old-names-of-effects), and earlier versions
+  [had more effects](#effects-of-earlier-versions).
+- **Colour** is the first colour of the strip. It shows in Solid and in Candle, in Runner Random
+  with the palette `Default`, and in an effect with one of the four palettes that are made of the
+  strip's own colours, such as `* Color 1`.
 - **Colour temperature** is [plain white light](#white-light).
 - **Transition** is how long the change takes. Without one, changes take 0.75 seconds, as in WLED.
 - **Switching off** switches all lights of the strip off.
@@ -76,6 +79,34 @@ change one of them by hand, it stays that way until the strip has something new 
 | `members` | The lights of the strip in their order, each with its `entity_id` and its `name` |
 | `playlist`, `playlist_entry` | [The playlist](#playlists) that plays, and the number of the entry that is on |
 | `delivery_mode` | Whether the strip waits until its lights have answered: [`readback` or `send_only`](#delivery-mode). While a native effect is on, it is always `readback`. |
+
+### Old names of effects
+
+Up to version 0.8.0, two effects had other names:
+
+| Before | Now |
+|---|---|
+| Runner | **Runner Wave** |
+| Dark Runner | **Runner Dark** |
+
+They look exactly as they did. **The old names still work, and always will**, wherever you choose an
+effect: in every action, script, automation and scene, and in the entries of a playlist. "Runner"
+shows Runner Wave. So do the codes that strips have saved, `FAUXLED_RUNNER` and
+`FAUXLED_DARK_RUNNER`, and after the update, a strip goes on with what it was showing. You do not
+have to change any of that. Only the list does not have the old names any more, and the strip never
+says them.
+
+**Whatever reads the effect needs the new name.** If a template, a condition or a trigger compares
+the attribute `effect` with "Runner", it is silently never true again, because the strip now says
+"Runner Wave". There is no error, and the log does not mention it. The same goes for cards that
+compare it. Google Assistant takes the names from the list, so it only knows the new ones.
+
+To find these places, search your automations, scripts, templates and dashboards for `effect`, and
+write the new name there. A template that has both names is right before and after the update:
+
+```jinja
+{{ state_attr('light.shelf', 'effect') in ('Runner', 'Runner Wave') }}
+```
 
 ### Effects of earlier versions
 
@@ -222,8 +253,8 @@ the strip is doing:
 |---|---|
 | is off, or shows Solid | stays as you have set it |
 | runs an effect that is made of light, which are Candle and the auroras | goes back to the effect with one of its next commands |
-| runs Runner, in which only colours change | keeps its brightness, and goes on in the colours of the effect. If you have switched it off, it comes on again. |
-| runs Dark Runner, in which most lights are off | stays as you have set it until the spot has come by. If you switch on a dark one, it is dark again after that. |
+| runs Runner Wave, in which only colours change | keeps its brightness, and goes on in the colours of the effect. If you have switched it off, it comes on again. |
+| runs Runner Dark or Runner Random, in which most lights are off | stays as you have set it until the spot has come by. If you switch on a dark one, it is dark again after that. |
 
 The brightness of the strip is for all of its bulbs, so moving that slider makes them equal again.
 If a bulb should always be darker than the others, use its [calibration](#options) instead.
@@ -251,7 +282,7 @@ steps from its warmest to its coolest white. Lights without colours only have th
 ## The controls of an effect
 
 An effect uses some of the controls, and leaves the others alone. The attribute `controls` tells
-which, and what each of them is for. For Runner, that is:
+which, and what each of them is for. For Runner Wave, that is:
 
 | Control | What it is for |
 |---|---|
@@ -282,36 +313,38 @@ second to answer, so it would miss most of them. **A native effect is made of fa
 goes on in ticks, of one second each to begin with. In every tick, FauxLed tells each light a
 colour, a brightness or both, and how long to take. The light does the rest by itself, and gets
 there just when the next tick begins. So it moves all the time, with one command a second. There are
-five:
+six:
 
 | Effect | What you see | Its controls |
 |---|---|---|
 | **Aurora (native)** | Soft swells of light drift along the strip and fade away, like northern lights. | palette, seconds per spot, direction, intensity, softness, depth, width |
 | **Aurora 2 (native)** | The same, but livelier and in other colours | the same |
 | **Candle** | The whole strip flickers like the light of a flame, or every light like a candle of its own. | the first two colours, seconds per spot, intensity, width |
-| **Dark Runner** | One spot of light runs along the strip, and all other lights are off. | palette, seconds per spot, direction, intensity |
-| **Runner** | A wave of colours runs along the strip. Every light does what the one before it did, and none changes its brightness. | palette, seconds per spot, direction, intensity |
+| **Runner Dark** | One spot of light runs along the strip, and all other lights are off. Every spot has the next colour of the palette. | palette, seconds per spot, direction, intensity |
+| **Runner Random** | The same, but every spot [draws its colour by chance](#colours-by-chance). | the first two colours, palette, seconds per spot, direction, intensity |
+| **Runner Wave** | A wave of colours runs along the strip. Every light does what the one before it did, and none changes its brightness. | palette, seconds per spot, direction, intensity |
 
-- **With the palette `Default`**, each has colours that suit it: Runner and Dark Runner a rainbow,
-  and the auroras WLED's palettes Aurora and Aurora 2.
-- **Runner and Dark Runner take six colours from their palette**, which are equally far apart. In a
-  rainbow, these are red, yellow, green, cyan, blue and magenta. All of them are shown as bright as
-  the strip is, also where the palette is dark, and black gaps are left out.
-- **In Dark Runner, a spot keeps its colour on its way**, and the next one has the next of the six.
-  From the center outward or from the ends inward, each half of the strip has a spot of its own. The
-  lights that the spot has left are really off, but the strip itself stays on.
+- **With the palette `Default`**, each has colours that suit it: the three runners a rainbow, and
+  the auroras WLED's palettes Aurora and Aurora 2. Runner Random takes
+  [the colours of the strip](#colours-by-chance) instead, once you have chosen any.
+- **The runners take six colours from their palette**, which are equally far apart. In a rainbow,
+  these are red, yellow, green, cyan, blue and magenta. All of them are shown as bright as the strip
+  is, also where the palette is dark, and black gaps are left out.
+- **In Runner Dark and Runner Random, a spot keeps its colour on its way.** From the center outward
+  or from the ends inward, each half of the strip has a spot of its own, and both have the same
+  colour. The lights that the spot has left are really off, but the strip itself stays on.
 - **Candle has no palette.** The flame has the first colour of the strip. When it ducks, it goes
   towards the second one, unless that is black.
 - **An effect comes to the lights one by one.** In its first tick there is only one light that takes
   part, in the second one there are two, and so on. The others stay as they were until then, and are
-  not dark yet in Dark Runner either.
+  not dark yet in Runner Dark and Runner Random either.
 
 They are FauxLed's own. The two auroras have " (native)" behind their names because WLED has an
-effect called Aurora, which [earlier versions](#effects-of-earlier-versions) had too. The wave of
-Runner was sent to five of IKEA's KAJPLATS bulbs by hand, one second per spot, and was completely
-smooth. Version 0.7.0 has run on the same bulbs. **Dark Runner, and the pace as it is now, have only
-been tried on simulated lights.** How well another bulb fades, and which colours it shows on the
-way, is up to its maker.
+effect called Aurora, which [earlier versions](#effects-of-earlier-versions) had too. The colours of
+Runner Wave were sent to five of IKEA's KAJPLATS bulbs by hand, one second per spot, and that was
+completely smooth. Since then, versions 0.7.0 and 0.8.0 have run on them. **Runner Random is newer,
+and has only been tried on simulated lights.** How well another bulb fades, and which colours it
+shows on the way, is up to its maker.
 
 A calm wave from the middle to both ends, for a script or an automation:
 
@@ -320,7 +353,7 @@ A calm wave from the middle to both ends, for a script or an automation:
   target:
     entity_id: light.shelf
   data:
-    effect: Runner
+    effect: Runner Wave
     brightness_pct: 60
 - action: fauxled.set_palette
   target:
@@ -339,18 +372,57 @@ A calm wave from the middle to both ends, for a script or an automation:
     option: center_out
 ```
 
-### Christmas
+### Colours by chance
 
-Next to WLED's 73 palettes, there is one of FauxLed's own: **Christmas**, in green and red. It is
-the last one in the list. In Runner, the lights are red and green in turns, and all of them change
-in every tick. In Dark Runner, a red spot and a green one take turns:
+In **Runner Random**, a spot draws its colour when it sets off. What it can draw is up to the
+palette:
+
+| Palette | What a spot draws |
+|---|---|
+| Any one that you choose, such as Rainbow | One of its six colours, but never the one that the last spot had |
+| One that has only two colours, such as Christmas or `* Colors 1&2` | The one that the last spot did not have, so they take turns |
+| `Default` | The first or the second colour of the strip. Here, two spots in a row can have the same one. |
+
+- **The first colour is the one that you pick for the strip**, also if that is a white, and
+  `fauxled.set_colors` sets the second one too. Black is never drawn. So as long as the second
+  colour is black, which it is on a new strip, all spots have the first one.
+- **As long as you have not chosen any colour at all, `Default` is a rainbow**, as in the other
+  runners.
+- **Each time that the effect begins, it draws the same colours again.** Another strip draws others.
+
+Red and blue spots by chance:
 
 ```yaml
 - action: light.turn_on
   target:
     entity_id: light.shelf
   data:
-    effect: Dark Runner
+    effect: Runner Random
+    rgb_color: [255, 0, 0]
+- action: fauxled.set_colors
+  target:
+    entity_id: light.shelf
+  data:
+    color2: [0, 0, 255]
+- action: fauxled.set_palette
+  target:
+    entity_id: light.shelf
+  data:
+    palette: Default
+```
+
+### Christmas
+
+Next to WLED's 73 palettes, there is one of FauxLed's own: **Christmas**, in green and red. It is
+the last one in the list. In Runner Wave, the lights are red and green in turns, and all of them
+change in every tick. In Runner Dark and Runner Random, a red spot and a green one take turns:
+
+```yaml
+- action: light.turn_on
+  target:
+    entity_id: light.shelf
+  data:
+    effect: Runner Dark
 - action: fauxled.set_palette
   target:
     entity_id: light.shelf
@@ -358,8 +430,8 @@ in every tick. In Dark Runner, a red spot and a green one take turns:
     palette: Christmas
 ```
 
-In Runner, a light may pass yellow on its way from red to green, because yellow lies between the
-two. With a higher [intensity](#intensity), that takes less time.
+In Runner Wave, a light may pass yellow on its way from red to green, because yellow lies between
+the two. With a higher [intensity](#intensity), that takes less time.
 
 ### Seconds per spot
 
@@ -386,8 +458,8 @@ So it is up to you how much your lights have to do:
 | 20 | 40 | 20 | 10 |
 | 50 | 100 | 50 | 25 |
 
-That is the most that there can be. Dark Runner needs three in a tick for the whole strip, or six if
-it has two spots.
+That is the most that there can be. Runner Dark and Runner Random need three in a tick for the whole
+strip, or six if they have two spots.
 
 **Not every network of bulbs can carry that many.** If yours cannot, the effect keeps its pace, but
 now and then a light misses a tick. The strip can also be up to two seconds behind then, so what you
@@ -425,8 +497,9 @@ way to the second colour.
 | From the ends inward | `edges_in` | From both ends to the middle |
 | Back and forth | `back_and_forth` | To one end and back again |
 
-The auroras do not go back and forth, and run forward then. Candle has no direction. In Dark Runner,
-the spot turns round at the ends of the strip, and has the next colour on its way back.
+The auroras do not go back and forth, and run forward then. Candle has no direction. In Runner Dark,
+the spot turns round at the ends of the strip, and has the next colour on its way back. In Runner
+Random, it draws a new one there.
 
 ### Softness, depth and width
 
@@ -472,15 +545,15 @@ tick at the latest. What it has missed is not made up for, and the others do not
   answered. An action that sets one of them does nothing then. Afterwards, they are as they were.
 - **Dark lights glow a little** in the auroras. They go down to their lowest brightness, and never
   switch off.
-- **In Dark Runner, dark lights are off.** Many bulbs cannot fade until they are off. So a light
-  fades to its lowest brightness while the next one gets light, and is switched off with the next
-  tick, or after its fade if that is sooner by more than 1.5 seconds. In Home Assistant, it is off
-  then like any other light, and an automation can notice that.
+- **In Runner Dark and Runner Random, dark lights are off.** Many bulbs cannot fade until they are
+  off. So a light fades to its lowest brightness while the next one gets light, and is switched off
+  with the next tick, or after its fade if that is sooner by more than 1.5 seconds. In Home
+  Assistant, it is off then like any other light, and an automation can notice that.
 - **A light that cannot fade goes in steps**, as many as it can follow: ten a second at most, and
   just one for each tick if it answers slowly. So does a light for which you have turned off
   [**Fade between frames**](#options). To go dark, both just switch off.
-- **With the palette `* Random Cycle`**, Runner and Dark Runner have six new colours in every round.
-  The auroras keep those that they began with.
+- **With the palette `* Random Cycle`**, the runners have six new colours in every round. In Runner
+  Random, that is after every six spots. The auroras keep those that they began with.
 
 ## Services
 
@@ -494,12 +567,13 @@ target. They change what it shows, but never switch it on or off.
 | `fauxled.previous_effect` | | Shows the effect before in the list, or the entry before in a playlist |
 | `fauxled.set_speed` | `master_speed` 0.1–5 | Changes how fast time runs for the strip, without a jump or a restart |
 | `fauxled.set_palette` | `palette`: a name, or its number | Changes the palette |
-| `fauxled.set_colors` | `color1`, `color2` and `color3`, or some of them | Changes the colours. The first is that of Solid. The palettes `* Color 1`, `* Colors 1&2`, `* Color Gradient` and `* Colors Only` are made of them. |
+| `fauxled.set_colors` | `color1`, `color2` and `color3`, or some of them | Changes the colours. The first is that of Solid. The palettes `* Color 1`, `* Colors 1&2`, `* Color Gradient` and `* Colors Only` are made of them. Candle and [Runner Random](#colours-by-chance) use the first two. |
 | `fauxled.start_playlist` | `entries`, `repeat`, `transition` | Shows effects one after another, [see below](#playlists) |
 | `fauxled.stop_playlist` | | Stays on the entry that is on |
 | `fauxled.self_test` | `effects`, `duration` | Tests the strip, [see below](#self-test) |
 
-Capitals do not matter in the names of effects and palettes.
+Capitals do not matter in the names of effects and palettes, and [old names](#old-names-of-effects)
+of effects work too.
 
 An evening light, as a complete automation:
 
@@ -539,7 +613,7 @@ Red and blue that run along the strip, instead of a palette with many colours:
   target:
     entity_id: light.shelf
   data:
-    effect: Runner
+    effect: Runner Wave
     rgb_color: [255, 0, 0]
 - action: fauxled.set_colors
   target:
@@ -592,7 +666,7 @@ actions:
       entity_id: light.shelf
     data:
       entries:
-        - effect: Runner
+        - effect: Runner Wave
           palette: Sunset
           seconds_per_spot: 10
           duration: "01:30:00"
@@ -637,10 +711,10 @@ actions:
 ## Self-test
 
 The self-test plays every effect for two seconds, and then goes on with what the strip was doing. It
-takes about twelve seconds, and a little longer if the lights answer slowly. Solid goes from colour
-to colour meanwhile, or there would be nothing to measure. Two seconds are enough to see whether
-every light answers. To see how an effect looks, choose a longer `duration`. Switching the strip on
-or off stops the test.
+takes about fourteen seconds, and a little longer if the lights answer slowly. Solid goes from
+colour to colour meanwhile, or there would be nothing to measure. Two seconds are enough to see
+whether every light answers. To see how an effect looks, choose a longer `duration`. Switching the
+strip on or off stops the test.
 
 ```yaml
 - action: fauxled.self_test
@@ -836,9 +910,8 @@ within a second. FauxLed does not stop it.
 
 ## Limitations
 
-- FauxLed has run its [native effects](#native-effects) on five real bulbs in version 0.7.0. Dark
-  Runner, and the pace as it is now, are newer than that and have only been tried on simulated
-  lights.
+- FauxLed has run its [native effects](#native-effects) on five real bulbs in versions 0.7.0 and
+  0.8.0. Runner Random is newer than that, and has only been tried on simulated lights.
 - A scene brings back the effect, the brightness and the first colour, or the colour temperature.
   Add the entities for the master speed, palette, seconds per spot, direction, intensity, softness,
   depth and width to it, and it brings these back too. For the last three, you may have to choose
@@ -853,6 +926,7 @@ within a second. FauxLed does not stop it.
 | What you see | What it means |
 |---|---|
 | "FauxLed has no effect called …" | An action or a scene asks for an effect that is [gone since an update](#effects-of-earlier-versions), or its name has a mistake in it. |
+| Since an update, an automation, a template or a card does not notice any more which effect is on | It compares the attribute `effect` with an old name. [Give it the new one.](#old-names-of-effects) |
 | "… shows Solid where it had an effect that FauxLed has no more …" in the log | The strip was showing [an effect of an earlier version](#effects-of-earlier-versions). Choose another one. |
 | "The FauxLed core is missing" in the log | The source code was installed instead of `fauxled.zip`. [Install the zip.](../README.md#install) |
 | A light flickers or lags behind | Turn off **Fade between frames** for it. |
@@ -865,11 +939,12 @@ within a second. FauxLed does not stop it.
 | One light is brighter than the others | Lower its brightness under **Calibrate a light**. |
 | "… cannot show all colours …" in the log | It is a white light, and shows what it can. Or you chose a [temperature](#white-light) that only other lights of the strip can show. |
 | "… does not take commands …" in the log | Home Assistant reports errors for this light. FauxLed keeps trying, at most 30 seconds apart. |
-| The colour of the strip changes nothing | Runner, Dark Runner and the auroras take their colours from the palette. Choose Solid or Candle, or the palette `* Color 1`. |
+| The colour of the strip changes nothing | Runner Wave, Runner Dark and the auroras take their colours from the palette, and so does Runner Random if you have chosen one. Choose Solid or Candle, or the palette `* Color 1`. |
+| In Runner Random, all spots have the same colour | With the palette `Default`, it only draws the colours of the strip, and there is [only one](#colours-by-chance). Choose a palette, or a second colour with `fauxled.set_colors`. |
 | The palette changes nothing | Solid and Candle have the colours of the strip. |
 | An effect is slower than "Seconds per spot" says | No tick is shorter than [half a second](#seconds-per-spot), and the master speed counts too. The sensor "Fades on time" says how long a tick is. |
 | In an effect, a light misses a colour now and then, or everything comes too late | Your lights or their network cannot carry so many commands. Choose [more seconds per spot](#seconds-per-spot). |
-| All lights but one or two are off | The effect is [Dark Runner](#native-effects). |
+| All lights but one or two are off | The effect is [Runner Dark or Runner Random](#native-effects). |
 | An effect ends by itself, and the strip turns white | Something sets a [colour temperature](#white-light), such as an automation that follows the daylight. Leave the strip out of it. |
 
 If that does not help, run the self-test, download the diagnostics and
@@ -905,7 +980,7 @@ What it does, one after the other:
    your home that needs Home Assistant works until it is back**, which takes a minute or more. So
    the script asks first. If Home Assistant runs the same code already, it skips these two steps.
 3. **It runs the [self-test](#self-test)** and says of each effect and each light whether it passed.
-   All of them take about twelve seconds, at two seconds each.
+   All of them take about fourteen seconds, at two seconds each.
 4. **It lets Solid go from colour to colour for a minute** and counts the frames that the lights
    answer.
 5. **It puts the lights back** as they were before the restart, and tells you if one of them does
@@ -920,7 +995,7 @@ the lights alone while it runs: switching the strip stops the self-test.
 
 | Option | Meaning |
 |---|---|
-| `--effects Runner "Aurora (native)"` | Test only these effects, such as the one that you are working on |
+| `--effects "Runner Wave" "Aurora (native)"` | Test only these effects, such as the one that you are working on |
 | `--seconds 30` | Play each of them for longer. With one or two effects, that gives you a steady look at them. |
 | `--delivery-mode send_only` | Do all of it in the [delivery mode](#delivery-mode) Send only. The framerate then says how many commands Home Assistant accepts, and [not what the bulbs do](../Benchmarks.md#what-it-is-in-send-only). Without this option it is Readback, whatever the strip is set to. |
 | `--strip light.shelf` | Which strip, if you have several |

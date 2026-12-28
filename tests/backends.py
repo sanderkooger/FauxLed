@@ -216,7 +216,7 @@ class House:
 
 
 def house(
-    effect: str = "Runner",
+    effect: str = "Runner Wave",
     abilities: Abilities | Sequence[Abilities] = KAJPLATS,
     *,
     length: int = 5,

@@ -21,8 +21,10 @@ RAINBOW = (RED, YELLOW, GREEN, CYAN, BLUE, MAGENTA)
 
 NAMES = [spec.name for spec in NATIVES.values()]
 EFFECTS = pytest.mark.parametrize("effect", NAMES)
+# Those with a spot of light, where all other lamps are off.
+SPOTS = {"Runner Dark", "Runner Random"}
 # Those whose brightness goes up and down. All others leave that of the strip alone.
-BRIGHT = {"Aurora (native)", "Aurora 2 (native)", "Candle", "Dark Runner"}
+BRIGHT = {"Aurora (native)", "Aurora 2 (native)", "Candle", *SPOTS}
 FAINTEST = 1 / 255  # the least light that these bulbs have
 
 
@@ -36,7 +38,7 @@ def told(ticks: list[list[list[Command]]]) -> list[list[int]]:
 
 def test_the_recipe_of_the_live_run() -> None:
     # On 28 December 2026, this was sent by hand to five KAJPLATS bulbs, and looked smooth.
-    recipe = house("Runner", busy=0.6)
+    recipe = house("Runner Wave", busy=0.6)
 
     recipe.run(44.5)
 
@@ -71,15 +73,15 @@ def test_the_lamps_come_in_one_by_one_and_then_get_one_command_per_tick(
     # The first tick is for the first lamp only, the second one for two of them, and so on.
     for number, lamps in enumerate(counts[:5]):
         assert lamps[number:] == [1] + [0] * (4 - number)
-        if effect != "Dark Runner":  # there, a lamp that is off is told nothing
+        if effect not in SPOTS:  # there, a lamp that is off is told nothing
             assert lamps[:number] == [1] * number
     # Nobody ever gets two. A lamp that has its next look already gets none, which is a matter of
     # chance in a candle, and of the slowest places of a sky in an aurora.
     full = counts[5:]
     assert {commands for lamps in full for commands in lamps} <= {0, 1}
-    if effect == "Runner":
+    if effect == "Runner Wave":
         assert full == [[1] * 5] * 115
-    if effect == "Dark Runner":  # A lamp lights up, one fades out, one is switched off,
+    if effect in SPOTS:  # A lamp lights up, one fades out, one is switched off,
         assert {sum(lamps) for lamps in full} == {3}  # and nobody else hears a thing.
     else:
         assert sum(map(sum, full)) >= 0.97 * 5 * 115
@@ -127,11 +129,11 @@ def test_only_an_effect_that_is_made_of_light_sends_any(effect: str) -> None:
         # The first command has the brightness of the strip, because nobody else tells the lamp.
         assert driver.log[0].command.level is not None
     # And only one kind of them switches any lamp off.
-    assert any(command.level == 0 for command in later) == (effect == "Dark Runner")
+    assert any(command.level == 0 for command in later) == (effect in SPOTS)
 
 
 def test_a_lamp_that_has_its_colour_already_is_told_nothing() -> None:
-    still = house("Runner", palette=Meta.COLOR_1)
+    still = house("Runner Wave", palette=Meta.COLOR_1)
 
     still.run(100)
 
@@ -140,7 +142,7 @@ def test_a_lamp_that_has_its_colour_already_is_told_nothing() -> None:
 
 
 def test_a_colour_passes_from_lamp_to_lamp() -> None:
-    show = house("Runner", palette=9, length=8)
+    show = house("Runner Wave", palette=9, length=8)
     show.run(40)
 
     shown = [[lamps[lamp][0].color for lamps in show.ticks()[lamp:40]] for lamp in range(8)]
@@ -160,7 +162,7 @@ def test_a_colour_passes_from_lamp_to_lamp() -> None:
     ],
 )
 def test_the_lamps_come_in_where_the_wave_does(direction: str, first: list[list[int]]) -> None:
-    show = house("Runner", direction=direction)
+    show = house("Runner Wave", direction=direction)
 
     show.run(60)
 
@@ -261,7 +263,7 @@ def test_every_backend_shows_the_same_effect(effect: str, abilities: Abilities) 
 
 @pytest.mark.parametrize(("intensity", "fade"), [(0, 1.0), (128, 0.6), (255, 0.3)])
 def test_the_lamp_behind_a_spot_fades_out_and_is_switched_off(intensity: int, fade: float) -> None:
-    show = house("Dark Runner", busy=0.6, intensity=intensity)
+    show = house("Runner Dark", busy=0.6, intensity=intensity)
 
     show.run(44.5)
 
@@ -282,7 +284,7 @@ def test_the_lamp_behind_a_spot_fades_out_and_is_switched_off(intensity: int, fa
 
 @pytest.mark.parametrize("abilities", [KAJPLATS, STEPPER, SLUGGARD], ids=["bulb", "steps", "slow"])
 def test_only_the_lamp_with_the_spot_gives_light(abilities: Abilities) -> None:
-    show = house("Dark Runner", abilities)
+    show = house("Runner Dark", abilities)
 
     for tick in range(30):
         show.run(0.99)
@@ -299,7 +301,7 @@ def test_only_the_lamp_with_the_spot_gives_light(abilities: Abilities) -> None:
 
 @pytest.mark.parametrize("intensity", [128, 255])
 def test_in_a_long_tick_a_lamp_is_off_as_soon_as_it_has_faded_out(intensity: int) -> None:
-    show = house("Dark Runner", seconds_per_spot=10, intensity=intensity)
+    show = house("Runner Dark", seconds_per_spot=10, intensity=intensity)
     fade = transition_for(intensity, 10)
 
     show.run(25)
@@ -313,7 +315,7 @@ def test_in_a_long_tick_a_lamp_is_off_as_soon_as_it_has_faded_out(intensity: int
 
 
 def test_a_lamp_with_short_fades_goes_dark_in_several_of_them() -> None:
-    show = house("Dark Runner", SLUGGARD, seconds_per_spot=6)
+    show = house("Runner Dark", SLUGGARD, seconds_per_spot=6)
 
     show.run(17)
 
@@ -322,7 +324,7 @@ def test_a_lamp_with_short_fades_goes_dark_in_several_of_them() -> None:
 
 
 def test_a_lamp_that_cannot_fade_so_quickly_is_switched_off_at_once() -> None:
-    show = house("Dark Runner", SLUGGARD, seconds_per_spot=0.5)
+    show = house("Runner Dark", SLUGGARD, seconds_per_spot=0.5)
 
     show.run(2.4)
 
@@ -335,7 +337,7 @@ def test_a_lamp_that_cannot_fade_so_quickly_is_switched_off_at_once() -> None:
 
 
 def test_a_strip_that_goes_on_switches_the_lamps_without_a_spot_off_at_once() -> None:
-    show = house("Dark Runner")
+    show = house("Runner Dark")
     show.strip.fill()
 
     show.run(0.5)
@@ -347,7 +349,7 @@ def test_a_strip_that_goes_on_switches_the_lamps_without_a_spot_off_at_once() ->
 
 
 def test_the_brightness_of_the_strip_is_that_of_the_spot() -> None:
-    show = house("Dark Runner")
+    show = house("Runner Dark")
     show.level = lambda _: 0.4
     show.run(19.99)
 
@@ -362,7 +364,7 @@ def test_the_brightness_of_the_strip_is_that_of_the_spot() -> None:
 
 
 def test_a_lamp_that_cannot_fade_goes_in_steps() -> None:
-    show = house("Runner", STEPPER)
+    show = house("Runner Wave", STEPPER)
     show.run(20)
 
     # As many as it can follow, evenly over the tick, and each of them is on the way to the next
@@ -377,7 +379,7 @@ def test_a_lamp_that_cannot_fade_goes_in_steps() -> None:
 
 
 def test_a_lamp_with_short_fades_makes_several_of_them() -> None:
-    show = house("Runner", SLUGGARD, seconds_per_spot=6.0)
+    show = house("Runner Wave", SLUGGARD, seconds_per_spot=6.0)
     show.run(60)
 
     _, (commands, *_), *_ = show.ticks(6.0)
@@ -385,14 +387,14 @@ def test_a_lamp_with_short_fades_makes_several_of_them() -> None:
     hues = [rgb_to_hsv(command.color).hue for command in commands if command.color]
     assert hues == pytest.approx([20, 40, 60], abs=0.3)
     # And if a tick is not made of whole seconds, its fade is over a little sooner, never later.
-    odd = house("Runner", SLUGGARD, seconds_per_spot=1.9)
+    odd = house("Runner Wave", SLUGGARD, seconds_per_spot=1.9)
     odd.run(19)
     assert {command.transition for driver in odd.drivers for _, command in driver.log} == {1.0}
 
 
 def test_lamps_of_different_brands_can_share_a_strip() -> None:
     kinds = [KAJPLATS, STEPPER, SLUGGARD, KAJPLATS, STEPPER]
-    show = house("Runner", kinds)
+    show = house("Runner Wave", kinds)
 
     show.run(29.99)
 

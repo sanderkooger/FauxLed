@@ -110,7 +110,7 @@ async def test_lights_can_be_added_removed_and_reordered(
     a, b, c = lights = [FakeLight(name, clock) for name in "abc"]
     await add_lights(hass, *lights)
     entry = await add_strip(hass, a, b, calibration={"light.a": {"brightness": 50}})
-    await call(hass, "light.turn_on", effect="Runner")
+    await call(hass, "light.turn_on", effect="Runner Wave")
 
     form = await options_step(hass, entry, "lights")
     (field,) = form["data_schema"].schema

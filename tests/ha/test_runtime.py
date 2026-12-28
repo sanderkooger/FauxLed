@@ -505,7 +505,7 @@ async def test_a_light_group_is_one_pixel(hass: HomeAssistant, clock: FakeTime) 
     await hass.async_block_till_done()
     await add_strip(hass, *lights, fixtures=["light.lamp", "light.l2"])
 
-    await call(hass, "light.turn_on", effect="Runner")
+    await call(hass, "light.turn_on", effect="Runner Wave")
     await clock.passes(60)
 
     first, second, other = (light.colors for light in lights)

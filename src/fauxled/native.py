@@ -22,7 +22,7 @@ from fauxled.color import BLACK, RGB, dimmed
 from fauxled.effect import Settings
 from fauxled.manifest import load_palettes
 from fauxled.palette import Colors, Meta, stops_of
-from fauxled.ring import Stop, Stops, along, lighted, ring
+from fauxled.ring import Stop, Stops, along, different, lighted, ring
 from fauxled.rng import Random
 
 # --- what a user can set besides the palette and the colours --------------------------------------
@@ -118,6 +118,10 @@ class Look(NamedTuple):
 
 DARK = Look(BLACK, 0.0)  # what a lamp shows that is off
 
+# What the first two colours of a strip are as long as nobody has chosen any: those of a new one, or
+# none at all.
+NOT_CHOSEN = (Settings().colors[:2], (BLACK, BLACK))
+
 
 @dataclass(frozen=True, slots=True)
 class NativeSpec:
@@ -127,7 +131,7 @@ class NativeSpec:
     name: str
     look: Callable[["Course", int, int], Look]  # of a lamp in a tick, both counted from 0
     controls: Mapping[str, str]  # those that matter to it, and what each of them is for
-    default_palette: int  # the ID of the palette that "Default" stands for
+    default_palette: int  # the ID of the palette that "Default" stands for; see Course.palette
     directions: tuple[str, ...]  # in which it can run
     ring: int  # how many colours, equally far apart, it takes from its palette; 0 if it does not
     closed: bool  # the last colour of the palette is followed by its first one
@@ -211,10 +215,34 @@ class Course:
             tick = way - abs(way - tick % (2 * way))
         return tick - self.place(lamp)
 
+    @property
+    def palette(self) -> int:
+        """The palette that the effect takes its colours from.
+
+        "Default" stands for the one that the effect has declared. But an effect can have declared
+        the first two colours of the strip as well. Then it stands for these, as soon as somebody
+        has chosen any.
+        """
+        own = {"palette", "color1", "color2"} <= self.spec.controls.keys()
+        if own and self.settings.colors[:2] not in NOT_CHOSEN:
+            return self.settings.palette or Meta.COLORS_1_AND_2
+        return self.settings.palette or self.spec.default_palette
+
     def color(self, number: int) -> RGB:
         """Return a colour of the ring, which goes on and on, at full value."""
         rounds, which = divmod(number, self.spec.ring)
         return ring(self._stops(rounds), self.spec.ring, closed=self.spec.closed)[which]
+
+    def pool(self, number: int) -> tuple[RGB, ...]:
+        """Return the colours that chance can choose from in the place of one of the ring.
+
+        Each of them is there once. If the palette is made of the strip's own colours, they are
+        these, without black and without what is between them. If not, they are those of the ring.
+        """
+        stops = self._stops(number // self.spec.ring)
+        if Meta.COLOR_1 <= self.palette <= Meta.COLORS_ONLY:
+            return different(tuple(stop.color for stop in stops))
+        return different(ring(stops, self.spec.ring, closed=self.spec.closed))
 
     def along(self, position: float) -> Stop:
         """Return what the palette has at a place, 0-1: a colour, and how much light."""
@@ -226,9 +254,8 @@ class Course:
 
     def _stops(self, number: int) -> Stops:
         """Return the palette. "* Random Cycle" is another one in every round."""
-        palette = self.settings.palette or self.spec.default_palette
-        number = number if palette == Meta.RANDOM_CYCLE else 0
-        return _lights(palette, self.settings.colors, self.seed, number, self.spec.closed)
+        number = number if self.palette == Meta.RANDOM_CYCLE else 0
+        return _lights(self.palette, self.settings.colors, self.seed, number, self.spec.closed)
 
 
 @lru_cache(maxsize=256)

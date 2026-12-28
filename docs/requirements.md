@@ -9,10 +9,11 @@ Home Assistant integration and effects. Phase 4 (hardening and release) is under
 [architecture.md](architecture.md#open-questions) says which requirements are still open.
 
 **Amended 28-12-2026: WLED's effects are removed**
-([ADR 0024](adr/0024-the-legacy-family-is-removed.md)). FauxLed has Solid, two auroras and Runner,
-and WLED's palettes. Candle, Dark Runner and a palette of FauxLed's own have joined them since. So
-P1, P2, P4, P6 and P7 do not hold any more, nor do other parts of this document as far as they are
-about WLED's effects. They stay as they were written, with a note at each of them.
+([ADR 0024](adr/0024-the-legacy-family-is-removed.md)). FauxLed has Solid, two auroras and Runner
+Wave, and WLED's palettes. Candle, Runner Dark, Runner Random and a palette of FauxLed's own have
+joined them since. So P1, P2, P4, P6 and P7 do not hold any more, nor do other parts of this
+document as far as they are about WLED's effects. They stay as they were written, with a note at
+each of them.
 
 **Reference read (behaviour only, clean room):** `wled/WLED` commit `8122976c6c2acfe03bd150af198edee12ea3be12`
 (24-12-2026). Measured on that tree by the Phase 0 manifest (counts cross-checked by compiling
@@ -122,7 +123,7 @@ S6, H2 and §10. WLED's effects, and everything else in this document, stay as t
   ([ADR 0018](adr/0018-the-native-catalogue.md), [ADR 0019](adr/0019-aurora-as-fades.md)). *(Amended
   28-12-2026: Runner and the two auroras are left. [removed-effects.md](removed-effects.md)
   describes the others. Candle has joined them, and has the name of a WLED effect, which is free
-  now. So has Dark Runner, N11.)*
+  now. So have Runner Dark and Runner Random, N11 and N12, and Runner is called Runner Wave, N13.)*
 - **N2** A native effect is a path of colours, made of straight edges that are joined at knots. A
   light gets one command for each knot that reaches it — fade to the next one, arriving together
   with it — and keeps a colour without any ([ADR 0014](adr/0014-knots-and-seconds-per-spot.md)).
@@ -167,10 +168,20 @@ S6, H2 and §10. WLED's effects, and everything else in this document, stay as t
   backend, and never a change of an effect. Where a light can do less, the engine does the best it
   can, and the effect means the same ([ADR 0026](adr/0026-the-engine-and-its-backends.md)).
 - **N11** *(Added 28-12-2026.)* An effect can want a light to be dark. Then it is off, and not only
-  faint. If it can fade, it goes down to its faintest light first. The strip stays on. Dark Runner
+  faint. If it can fade, it goes down to its faintest light first. The strip stays on. Runner Dark
   is the first of these: one spot of light runs from light to light in the six colours of N8, one
   after another, and all other lights are dark
-  ([ADR 0027](adr/0027-the-pace-you-set.md#dark-runner)).
+  ([ADR 0027](adr/0027-the-pace-you-set.md#runner-dark)).
+- **N12** *(Added 28-12-2026.)* Runner Random is like Runner Dark, but every spot draws its colour
+  by chance and keeps it. With a palette that somebody has chosen, it draws from the colours of that
+  palette, and never the one that the spot before it had. With the palette "Default", it draws the
+  first or the second colour of the strip, but not black, and a colour of a rainbow while nobody has
+  chosen any. The seed of the strip decides
+  ([ADR 0027](adr/0027-the-pace-you-set.md#runner-random)).
+- **N13** *(Added 28-12-2026.)* The name of a runner says what it does, so Runner has become Runner
+  Wave, and Dark Runner has become Runner Dark. An effect that gets another name stays the same. Its
+  old name and its old code lead to it for ever, wherever somebody names an effect and in whatever a
+  strip has saved ([ADR 0024](adr/0024-the-legacy-family-is-removed.md#effects-with-another-name)).
 
 ## 5. Concurrency & performance (K)
 - **K1** All fixtures of a strip are updated within one tick budget (target ≤ 50 ms for 8 fixtures).

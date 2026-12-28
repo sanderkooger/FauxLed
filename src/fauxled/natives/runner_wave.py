@@ -1,4 +1,4 @@
-"""Runner: a wave of colours runs from spot to spot.
+"""Runner Wave: a wave of colours runs from spot to spot.
 
 In every tick, each lamp takes over the colour that the lamp before it had, and the first one gets
 the next colour of the palette. All of them fade at the same time, so the colours seem to glide
@@ -11,7 +11,7 @@ from fauxled.native import Course, Look, native
 
 
 @native(
-    "Runner",
+    "Runner Wave",
     controls={
         "palette": "The colors of the wave",
         "seconds_per_spot": "How long a color takes to the next lamp",
@@ -21,6 +21,6 @@ from fauxled.native import Course, Look, native
     default_palette="Rainbow",
     ring=6,
 )
-def runner(course: Course, lamp: int, tick: int) -> Look:
+def runner_wave(course: Course, lamp: int, tick: int) -> Look:
     """Let the ring of colours pass the lamp."""
     return Look(course.color(course.passed(lamp, tick)))

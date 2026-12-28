@@ -1,10 +1,11 @@
-"""How Candle, Dark Runner and the auroras look, and what holds for the light of every effect.
+"""How the effects look that are not Runner Wave, and what holds for the light of every effect.
 
-What else holds for all of them is in test_native.py and test_ticks.py, and so is Runner.
+What else holds for all of them is in test_native.py and test_ticks.py, and so is Runner Wave.
 """
 
 import re
 from cmath import exp
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import replace
 from itertools import pairwise, product
@@ -31,10 +32,11 @@ from fauxled.native import (
 from fauxled.natives import NATIVES
 from fauxled.natives.aurora import CALM, ROUND, Sky
 from fauxled.natives.aurora_2 import LIVELY
+from fauxled.palette import Meta
 
 ORDER = ("color1", "color2", "palette", "seconds_per_spot", "direction", "intensity")
 ORDER += ("softness", "depth", "width")
-CANDLE, DARK_RUNNER = named("CANDLE"), named("DARK_RUNNER")
+CANDLE, RUNNER_DARK, RUNNER_RANDOM = map(named, ("CANDLE", "RUNNER_DARK", "RUNNER_RANDOM"))
 SKIES = [(named("AURORA"), CALM), (named("AURORA_2"), LIVELY)]
 RED, YELLOW, ORANGE = RGB(255, 0, 0), RGB(255, 255, 0), RGB(255, 160, 0)
 GREEN, CYAN = RGB(0, 255, 0), RGB(0, 255, 255)
@@ -42,6 +44,7 @@ BLUE, MAGENTA = RGB(0, 0, 255), RGB(255, 0, 255)
 RAINBOW = [RED, YELLOW, GREEN, CYAN, BLUE, MAGENTA]
 DOCS = Path(__file__).parents[1] / "docs"
 EFFECTS = pytest.mark.parametrize("spec", NATIVES.values(), ids=lambda spec: spec.name)
+SPOTS = pytest.mark.parametrize("spec", [RUNNER_DARK, RUNNER_RANDOM], ids=lambda spec: spec.name)
 
 
 def apart(one: RGB, other: RGB) -> float:
@@ -265,7 +268,7 @@ def test_chance_is_the_same_for_everybody_who_looks() -> None:
     assert lights(on) != lights(course(CANDLE, seed=4))
 
 
-# --- Dark Runner ----------------------------------------------------------------------------------
+# --- Runner Dark and Runner Random ----------------------------------------------------------------
 
 
 def spots(on: Course, ticks: int, first: int = 0) -> list[dict[int, RGB]]:
@@ -284,6 +287,7 @@ def spots(on: Course, ticks: int, first: int = 0) -> list[dict[int, RGB]]:
     return seen
 
 
+@SPOTS
 @pytest.mark.parametrize(
     ("direction", "way"),
     [
@@ -296,42 +300,20 @@ def spots(on: Course, ticks: int, first: int = 0) -> list[dict[int, RGB]]:
     ],
 )
 def test_one_spot_runs_along_the_strip_and_the_rest_is_off(
-    direction: str, way: list[list[int]]
+    spec: NativeSpec, direction: str, way: list[list[int]]
 ) -> None:
-    on = course(DARK_RUNNER, direction=direction)
+    on = course(spec, direction=direction)
 
     assert [[*lit] for lit in spots(on, 4 * len(way))] == way * 4
 
 
-def test_a_spot_takes_its_colour_along_and_the_next_one_has_another() -> None:
-    on = course(DARK_RUNNER)  # the palette is Rainbow
-
-    seen = [color for lit in spots(on, 40) for color in lit.values()]
-
-    runs = [seen[begin : begin + 5] for begin in range(0, 40, 5)]
-    assert runs == [[color] * 5 for color in [*RAINBOW, RED, YELLOW]]
-
-
-def test_a_spot_that_turns_round_goes_back_in_another_colour() -> None:
-    on = course(DARK_RUNNER, direction="back_and_forth")
-
-    seen = [color for lit in spots(on, 12) for color in lit.values()]
-
-    assert seen == [RED] * 4 + [YELLOW] * 4 + [GREEN] * 4
-
-
-def test_the_spots_of_christmas_are_red_and_green_in_turns() -> None:
-    on = course(DARK_RUNNER, palette=PALETTES["Christmas"])
-
-    assert [lit[tick % 5] for tick, lit in enumerate(spots(on, 20))] == (
-        [RED] * 5 + [GREEN] * 5 + [RED] * 5 + [GREEN] * 5
-    )
-
-
+@SPOTS
 @pytest.mark.parametrize("direction", DIRECTIONS)
 @pytest.mark.parametrize("length", [1, 2, 3, 4, 10, 25])
-def test_there_is_a_spot_in_every_tick_on_any_strip(direction: str, length: int) -> None:
-    on = course(DARK_RUNNER, length, direction=direction)
+def test_there_is_a_spot_in_every_tick_on_any_strip(
+    spec: NativeSpec, direction: str, length: int
+) -> None:
+    on = course(spec, length, direction=direction)
 
     # On the way from the middle or from the ends there are two, one for each half.
     halves = direction in ("center_out", "edges_in")
@@ -342,6 +324,173 @@ def test_there_is_a_spot_in_every_tick_on_any_strip(direction: str, length: int)
     assert {lamp for lit in seen for lamp in lit} == {*range(length)}
     if on.places > 1:
         assert all(one.keys().isdisjoint(other) for one, other in pairwise(seen))
+
+
+# --- the colours of Runner Dark -------------------------------------------------------------------
+
+
+def test_a_spot_takes_its_colour_along_and_the_next_one_has_another() -> None:
+    on = course(RUNNER_DARK)  # the palette is Rainbow
+
+    seen = [color for lit in spots(on, 40) for color in lit.values()]
+
+    runs = [seen[begin : begin + 5] for begin in range(0, 40, 5)]
+    assert runs == [[color] * 5 for color in [*RAINBOW, RED, YELLOW]]
+
+
+def test_a_spot_that_turns_round_goes_back_in_another_colour() -> None:
+    on = course(RUNNER_DARK, direction="back_and_forth")
+
+    seen = [color for lit in spots(on, 12) for color in lit.values()]
+
+    assert seen == [RED] * 4 + [YELLOW] * 4 + [GREEN] * 4
+
+
+def test_the_spots_of_christmas_are_red_and_green_in_turns() -> None:
+    on = course(RUNNER_DARK, palette=PALETTES["Christmas"])
+
+    assert [lit[tick % 5] for tick, lit in enumerate(spots(on, 20))] == (
+        [RED] * 5 + [GREEN] * 5 + [RED] * 5 + [GREEN] * 5
+    )
+
+
+# --- the colours of Runner Random -----------------------------------------------------------------
+
+
+def draws(on: Course, count: int = 600) -> list[RGB]:
+    """Return the colours of so many spots, one after another."""
+    alone = replace(on, length=1)  # where every tick has a spot of its own
+    return [color for lit in spots(alone, count) for color in lit.values()]
+
+
+def never_twice_in_a_row(drawn: list[RGB]) -> bool:
+    return all(one != other for one, other in pairwise(drawn))
+
+
+@pytest.mark.parametrize("direction", DIRECTIONS)
+def test_a_spot_keeps_the_colour_that_it_has_drawn(direction: str) -> None:
+    on = course(RUNNER_RANDOM, direction=direction, seed=3)
+    # Back and forth, the way back is another spot, which begins next to the end.
+    way = 4 if direction == "back_and_forth" else on.places
+
+    seen = [{*lit.values()} for lit in spots(on, 40 * way)]
+
+    # So have both halves of the strip. A strip of any length draws the same, in every direction.
+    assert seen == [{color} for color in draws(on, 40) for _ in range(way)]
+
+
+def test_a_spot_draws_by_chance_and_not_in_the_order_of_the_palette() -> None:
+    drawn = draws(course(RUNNER_RANDOM, seed=3), 3000)  # the palette is Rainbow
+
+    # No colour comes more often than another one, and no other colour comes next more often.
+    colors = Counter(drawn)
+    assert colors.keys() == {*RAINBOW}
+    assert [*colors.values()] == pytest.approx([500] * 6, rel=0.1)
+    steps = Counter((RAINBOW.index(b) - RAINBOW.index(a)) % 6 for a, b in pairwise(drawn))
+    assert steps.keys() == {1, 2, 3, 4, 5}
+    assert [*steps.values()] == pytest.approx([600] * 5, rel=0.1)
+
+
+def test_a_palette_has_all_the_colours_that_there_are() -> None:
+    for name, number in PALETTES.items():
+        if number <= Meta.COLORS_ONLY:
+            continue  # these are not stored, and have tests of their own
+        on = course(RUNNER_RANDOM, palette=number, color1=BLUE, color2=RED, seed=3)
+        ring = {on.color(place) for place in range(6)}
+
+        drawn = draws(on)
+
+        assert {*drawn} <= ring, name
+        assert never_twice_in_a_row(drawn), name
+        # Two that nobody can tell apart are one. Else a spot could seem to have the same again.
+        same = [color for color in ring if color not in drawn]
+        assert len(same) == {"Aurora": 1, "Breeze": 1}.get(name, 0), name
+        assert all(min(apart(one, other) for other in drawn) < 0.004 for one in same), name
+
+
+def test_the_two_colours_of_christmas_take_turns() -> None:
+    # A spot never has the colour of the one before it. So chance only decides which one begins.
+    christmas = PALETTES["Christmas"]
+    turns = [draws(course(RUNNER_RANDOM, palette=christmas, seed=seed), 20) for seed in range(8)]
+
+    assert {tuple(drawn) for drawn in turns} == {(RED, GREEN) * 10, (GREEN, RED) * 10}
+
+
+def test_with_the_palette_default_a_spot_has_the_first_or_the_second_colour() -> None:
+    on = course(RUNNER_RANDOM, color1=BLUE, color2=ORANGE, color3=GREEN, seed=3)
+
+    drawn = draws(on, 2000)
+
+    # Here chance is all that decides. So both come as often, and each can come again at once.
+    assert Counter(drawn) == {color: pytest.approx(1000, rel=0.1) for color in (BLUE, ORANGE)}
+    again = sum(one == other for one, other in pairwise(drawn))
+    assert again == pytest.approx(1000, rel=0.1)
+
+
+@pytest.mark.parametrize(
+    ("color1", "color2", "shown"),
+    [
+        # Black is no colour that a spot could have.
+        (BLUE, BLACK, {BLUE}),
+        (BLACK, BLUE, {BLUE}),
+        (WHITE, WHITE, {WHITE}),
+        # How bright a spot is, is up to the strip.
+        (dimmed(BLUE, 0.4), RED, {BLUE, RED}),
+        (dimmed(BLUE, 0.4), BLUE, {BLUE}),
+        # As long as nobody has chosen a colour, the palette Default is Rainbow.
+        (*Settings().colors[:2], {*RAINBOW}),
+        (BLACK, BLACK, {*RAINBOW}),
+        (Settings().color1, BLUE, {ORANGE, BLUE}),
+    ],
+)
+def test_only_a_colour_that_somebody_has_chosen_is_drawn(
+    color1: RGB, color2: RGB, shown: set[RGB]
+) -> None:
+    drawn = draws(course(RUNNER_RANDOM, color1=color1, color2=color2, seed=3))
+
+    assert {*drawn} == shown
+
+
+@pytest.mark.parametrize(
+    ("palette", "shown", "without_black"),
+    [
+        (Meta.COLOR_1, {RED}, {RED}),
+        (Meta.COLORS_1_AND_2, {RED, BLUE}, {RED}),
+        (Meta.COLOR_GRADIENT, {RED, BLUE, GREEN}, {RED, GREEN}),
+        (Meta.COLORS_ONLY, {RED, BLUE, GREEN}, {RED, GREEN}),
+    ],
+)
+def test_a_palette_of_the_strips_own_colours_has_nothing_between_them(
+    palette: Meta, shown: set[RGB], without_black: set[RGB]
+) -> None:
+    # Runner Dark goes through violet on its way from red to blue. Whoever has chosen two colours
+    # wants to see these two.
+    drawn = draws(course(RUNNER_RANDOM, palette=palette, color1=RED, color2=BLUE, color3=GREEN))
+    assert {*drawn} == shown
+    assert never_twice_in_a_row(drawn) == (len(shown) > 1)
+
+    drawn = draws(course(RUNNER_RANDOM, palette=palette, color1=RED, color3=GREEN))
+    assert {*drawn} == without_black
+    # And like in all other effects, a strip without any colour is white.
+    assert {*draws(course(RUNNER_RANDOM, palette=palette, color1=BLACK))} == {WHITE}
+
+
+def test_a_random_palette_has_other_colours_after_every_six_spots() -> None:
+    on = course(RUNNER_RANDOM, palette=Meta.RANDOM_CYCLE, seed=7)
+
+    drawn = draws(on)
+
+    for spot, color in enumerate(drawn):
+        begin = spot // 6 * 6
+        assert color in [on.color(number) for number in range(begin, begin + 6)]
+    assert never_twice_in_a_row(drawn)  # and not where one palette ends and the next one begins
+
+
+def test_a_strip_draws_the_same_again_and_another_strip_does_not() -> None:
+    drawn = draws(course(RUNNER_RANDOM, seed=3))
+
+    assert draws(course(RUNNER_RANDOM, seed=3)) == drawn
+    assert draws(course(RUNNER_RANDOM, seed=4)) != drawn
 
 
 # --- Aurora and Aurora 2 --------------------------------------------------------------------------
@@ -417,7 +566,7 @@ def test_the_sky_drifts_where_somebody_wants(spec: NativeSpec, sky: Sky, directi
             moment = round(tick + on.place(lamp) * later)
             here, there = sky.one.at(on, lamp, moment), sky.one.at(on, first, tick)
             assert here == pytest.approx(there, abs=0.1)
-        # The colours pass on like those of Runner, from lamp to lamp in every tick.
+        # The colours pass on like those of Runner Wave, from lamp to lamp in every tick.
         colors = [look.color for look in looks(on, lamp, 50)]
         assert colors == [look.color for look in looks(on, first, 50)]
 

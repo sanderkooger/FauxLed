@@ -5,8 +5,9 @@ popup of the card. This amends the popup of [ADR 0022](0022-a-card-like-home-ass
 
 *Amended on 28 December 2026:* Swell and L-Breathe are removed
 ([ADR 0024](0024-the-legacy-family-is-removed.md)). The auroras change the brightness too, and so
-does Candle. Runner did in most palettes up to 0.6.0. Now it leaves the brightness of a bulb alone
-([ADR 0025](0025-the-tick-model.md)).
+does Candle. Runner, which is called Runner Wave now, did in most palettes up to 0.6.0. Since then,
+it leaves the brightness of a bulb alone ([ADR 0025](0025-the-tick-model.md)). Runner Dark and
+Runner Random switch bulbs on and off ([ADR 0027](0027-the-pace-you-set.md#dark)).
 
 ## Decision
 

@@ -210,9 +210,9 @@ def test_the_effects_to_test_can_be_chosen(monkeypatch: pytest.MonkeyPatch) -> N
 
     for wanted in (names, [name.lower() for name in names], None):
         assert bench_lights._effects(hass, strip, wanted) == names
-    assert bench_lights._effects(hass, strip, ["runner", "SOLID"]) == ["Runner", "Solid"]
+    assert bench_lights._effects(hass, strip, ["runner", "SOLID"]) == ["Runner Wave", "Solid"]
     with pytest.raises(BenchError, match=r"there is no effect Disco, L-Rainbow$"):
-        bench_lights._effects(hass, strip, ["Disco", "Runner", "L-Rainbow"])
+        bench_lights._effects(hass, strip, ["Disco", "Runner Wave", "L-Rainbow"])
 
 
 # --- what is installed ----------------------------------------------------------------------------

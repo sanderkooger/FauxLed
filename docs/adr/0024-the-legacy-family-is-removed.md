@@ -8,10 +8,12 @@ ones needed, and what becomes of what a strip has saved. This supersedes
 [ADR 0018](0018-the-native-catalogue.md).
 
 *Amended later on 28 December 2026:* [ADR 0025](0025-the-tick-model.md) has rebuilt the three native
-effects and added Candle, so there are five effects, and six with Dark Runner of
-[ADR 0027](0027-the-pace-you-set.md#dark-runner). With that, `compiler.py` is gone as well, the
-golden traces are new, and there is an intensity again. It is another one: what a strip has saved as
-the intensity of one of WLED's effects is passed over, as this record says.
+effects and added Candle. With that, `compiler.py` is gone as well, the golden traces are new, and
+there is an intensity again. It is another one: what a strip has saved as the intensity of one of
+WLED's effects is passed over, as this record says. [ADR 0027](0027-the-pace-you-set.md) has added
+two more runners, so there are seven effects now. Two of them have been renamed since. What is
+called Runner here is Runner Wave now, and
+[its old name still leads to it](#effects-with-another-name).
 
 ## Decision
 
@@ -66,7 +68,7 @@ A snapshot has the code of the effect, and so has each entry of the playlist tha
 
 | What was saved | What the strip shows |
 |---|---|
-| The code of one of the four effects | that effect |
+| The code of one of the four effects | that effect, also if it [has another name](#effects-with-another-name) now |
 | Something else that begins with `FX_MODE_`, `FAUXLED_` or `L-`, in capitals or not | Solid |
 | Anything else | It is refused as a mistake, as before. |
 
@@ -88,6 +90,34 @@ it. If FauxLed showed Solid then, the mistake would never come to light. So `nam
 raise an error for it, and an action says that there is no such effect. ADR 0020 had promised that
 the names from before the prefix stay valid for ever. That promise ends with the effects that they
 led to.
+
+## Effects with another name
+
+*Added later on 28 December 2026.* There are three runners now, and the name of each says what it
+does. So Runner has become Runner Wave, and Dark Runner has become Runner Dark. The code of an
+effect follows from its name, so these two have new codes as well.
+
+An effect with another name is not gone. So what it had before is an alias of it, and not a reason
+to show Solid:
+
+| What somebody wrote, or what a strip has saved | Where it leads |
+|---|---|
+| Runner, `FAUXLED_RUNNER` | Runner Wave, `FAUXLED_RUNNER_WAVE` |
+| Dark Runner, `FAUXLED_DARK_RUNNER` | Runner Dark, `FAUXLED_RUNNER_DARK` |
+
+- **An alias holds wherever an effect can be named**: in actions, scenes and playlists, in the
+  self-test, in `fauxled preview` and in a snapshot. `ALIASES` in the catalogue has all of them.
+  They are a part of `NAMES`, where `named()`, `find()` and `find_saved()` look everything up.
+- **A strip goes on in the same tick**, because the effect is the same function. When it is saved
+  the next time, it has the code of today.
+- **None of them ever goes or leads to another effect.** No new effect can have one of these names
+  or codes, or an automation would silently show something else. `tests/old_names.py` has the same
+  list, and the tests try all of it in every place.
+- **What a strip says is always the name of today.** It does not know who reads its attribute
+  `effect`. So a template that compares it with "Runner" is never true again, without an error. That
+  makes it a breaking change to rename an effect.
+- **What is gone has no alias.** There is no effect that WLED's or the ten native ones could
+  honestly lead to.
 
 ## What went with the effects
 

@@ -1,8 +1,8 @@
 # AGENTS.md
 
 The working manual for coding agents and people. [docs/requirements.md](docs/requirements.md) is the
-specification. FauxLed is in Phase 4, and 0.0.1 was its first release. It has six effects: Solid,
-which is plain light, and five [native effects](#adding-a-native-effect), which are made of ticks.
+specification. FauxLed is in Phase 4, and 0.0.1 was its first release. It has seven effects: Solid,
+which is plain light, and six [native effects](#adding-a-native-effect), which are made of ticks.
 WLED's effects, which it had up to 0.6.0, [are gone](docs/adr/0024-the-legacy-family-is-removed.md).
 [docs/architecture.md](docs/architecture.md#open-questions) says what is still open.
 
@@ -19,7 +19,7 @@ WLED's effects, which it had up to 0.6.0, [are gone](docs/adr/0024-the-legacy-fa
 | `src/fauxled/ring.py` | The colour ring: a palette as a few colours that are equally far apart |
 | `src/fauxled/natives/` | The native effects, one file each |
 | `src/fauxled/planner.py` | `Planner`: which lamp is told what in which tick. `Strip` has one while a native effect is on. |
-| `src/fauxled/catalogue.py` | `CATALOGUE`: all effects, in the order in which people see them, the [names](#the-names-of-effects) that lead to them, and what is shown for one that is gone |
+| `src/fauxled/catalogue.py` | `CATALOGUE`: all effects, in the order in which people see them, the [names](#the-names-of-effects) that lead to them, `ALIASES` with those from before a rename, and what is shown for one that is gone |
 | `src/fauxled/playlist.py` | `Playlist`: which look is on at which moment. `Strip` plays it. |
 | `src/fauxled/palette.py`, `color.py`, `rng.py` | Palettes, colour conversions and blending, seeded randomness |
 | `src/fauxled/cli.py` | The `fauxled` command. Its pictures need Pillow, the `cli` extra. |
@@ -45,7 +45,7 @@ WLED's effects, which it had up to 0.6.0, [are gone](docs/adr/0024-the-legacy-fa
 | `tools/check_commits.py` | Checks commit messages, and says what each type does to the version |
 | `tools/prepare_release.py` | Works out the next version, and writes it into the files that have it |
 | `.github/workflows/` | `ci.yml` runs all checks, `commits.yml` checks the messages of a pull request, and `release.yml` makes the releases |
-| `tests/` | The tests of the core. `golden_traces.json` holds who is told what in which tick of a native effect. `backends.py` has several kinds of lamps that are made up, and an engine that drives them in fake time. `courses.py` puts a native effect on a strip. |
+| `tests/` | The tests of the core. `golden_traces.json` holds who is told what in which tick of a native effect. `backends.py` has several kinds of lamps that are made up, and an engine that drives them in fake time. `courses.py` puts a native effect on a strip. `old_names.py` has the names that effects had before. |
 | `tests/ha/` | The tests of the integration, with fake lights and fake time in `fakes.py` |
 | `tests/js/` | The tests of the card. `dom.mjs` is a page that is made up, `css.mjs` works out the lengths in the stylesheet, and `strip.json` has what a real strip reports. |
 | `docs/guide.md` | How to use FauxLed in Home Assistant. Tests run its examples and those in the README. |
@@ -73,7 +73,7 @@ node --test tests/js/*.test.mjs                       # the card; needs Node 20,
 uvx pre-commit run --all-files                        # all gates for Python at once
 
 uv run fauxled list                                   # effects and palettes
-uv run fauxled preview --effect Runner --out a.png    # a row for each frame; .gif for an animation
+uv run fauxled preview --effect Candle --out a.png    # a row for each frame; .gif for an animation
 uv run fauxled gallery --seed 4 --seconds 60 --fps 2 --out docs/images/gallery.png  # for the README
 uv run python tests/test_golden_traces.py             # store new traces of the native effects
 uv run python tools/bench_load.py                     # load of a real Home Assistant, 6 minutes
@@ -154,14 +154,19 @@ of its palette, so none of them may ever get another number. Then
 
 An effect has a code, which is what gets saved, and a name that people see.
 
-- **`named()` finds an effect by what somebody wrote**, and `find()` by a code or a name. Both raise
-  an error if there is none. They are in `catalogue.py`. Never look through a list of names
-  yourself.
+- **`named()` finds an effect by what somebody wrote**, and `find()` by a code or a name. Both know
+  the names from before a rename, and raise an error if there is no such effect. They are in
+  `catalogue.py`. Never look through a list of names yourself.
 - **`find_saved()` is for what a strip has saved**, and for nothing else. It gives Solid for an
   effect that an earlier version had, whether that was one of WLED's or a native one.
   [ADR 0024](docs/adr/0024-the-legacy-family-is-removed.md#what-a-strip-had-saved) has the reasons.
-- **A code never changes.** A new effect with the code of [a removed one](docs/removed-effects.md)
-  comes up on every strip that had saved that one.
+- **A code only changes together with its name**, and the old ones stay valid for ever. To rename an
+  effect, put both into `ALIASES` in `catalogue.py` and into `tests/old_names.py`, and never take
+  anything out of these. An alias only helps those who choose an effect. A template that compares
+  the effect of a strip needs the new name, so a rename is a breaking change
+  ([ADR 0024](docs/adr/0024-the-legacy-family-is-removed.md#effects-with-another-name)).
+- **No effect gets a code that another one had**, or a name that is in `ALIASES`. With the code of
+  [a removed one](docs/removed-effects.md), it comes up on every strip that had saved that one.
 - **Write what people see** in texts, in examples, and in a test that does what a user does.
 
 ## Adding a native effect
@@ -169,7 +174,7 @@ An effect has a code, which is what gets saved, and a name that people see.
 A native effect is made of ticks instead of frames, for lights that answer slowly. In every tick,
 each lamp gets one command at most: a colour, a brightness or both, with a transition that is over
 when the next tick begins. [ADR 0025](docs/adr/0025-the-tick-model.md) has the reasons.
-[`runner.py`](src/fauxled/natives/runner.py) is a small example, and
+[`runner_wave.py`](src/fauxled/natives/runner_wave.py) is a small example, and
 [`candle.py`](src/fauxled/natives/candle.py) one that is made of light.
 
 1. **Find a name** that no other effect has. `@native` makes [its code](#the-names-of-effects) from
@@ -188,10 +193,10 @@ when the next tick begins. [ADR 0025](docs/adr/0025-the-tick-model.md) has the r
      give it as a part of the strip's: `Look(color, light)`, from 0 to 1.
    - **`DARK` is the only look without any light**, and switches the lamp off. A light of 0 is the
      faintest that the lamp has. [ADR 0027](docs/adr/0027-the-pace-you-set.md#dark) has the reasons,
-     and [`dark_runner.py`](src/fauxled/natives/dark_runner.py) is an example.
+     and [`runner_dark.py`](src/fauxled/natives/runner_dark.py) is an example.
    - A colour is always at full value. How bright it is belongs into the light.
    - `course.color(number)` is a colour of the ring, and `course.along(position)` what a palette has
-     at a place, with its light.
+     at a place, with its light. `course.pool(number)` has the colours that chance can choose from.
    - `course.passed(lamp, tick)` is how many colours have passed a lamp. With it, a lamp has what
      the one before it had a tick ago, in every direction. `course.place(lamp)` is the tick in which
      the effect comes to a lamp, and `course.places` how many of these ticks there are.
@@ -204,7 +209,9 @@ when the next tick begins. [ADR 0025](docs/adr/0025-the-tick-model.md) has the r
      every effect has ticks and fades. `directions`, if not all of them.
    - `ring` is how many colours it takes from its palette, equally far apart. Six are right for a
      rainbow. `closed=False` is for a palette that does not go round.
-5. **Look at it**: `uv run fauxled preview --effect "Runner" --out runner.gif`.
+   - `default_palette` is what the palette Default stands for. In an effect that declares `palette`,
+     `color1` and `color2`, that is these two colours, as soon as somebody has chosen any.
+5. **Look at it**: `uv run fauxled preview --effect "Runner Wave" --out wave.gif`.
 6. **Store its traces** with `uv run python tests/test_golden_traces.py`. Only those of your effect
    may be new. Draw the README's gallery again.
 7. **Describe it** in the table in [docs/guide.md](docs/guide.md#native-effects). What it costs at

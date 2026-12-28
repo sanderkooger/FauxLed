@@ -42,14 +42,14 @@ async def test_the_controls_can_be_set(hass: HomeAssistant, clock: FakeTime) -> 
     await add_strip(hass, FakeLight("a", clock))
     await call(hass, "light.turn_on")
 
-    await call(hass, "fauxled.set_effect", effect="Runner")
+    await call(hass, "fauxled.set_effect", effect="Runner Wave")
     await call(hass, "fauxled.set_speed", master_speed=0.5)
     await call(hass, "fauxled.set_palette", palette="Lava")
     await call(hass, "fauxled.set_colors", color1=[1, 2, 3], color3=[7, 8, 9])
     await call(hass, "fauxled.set_colors", color2=[4, 5, 6])
 
     names = ("effect", "master_speed", "palette")
-    assert [attribute(hass, name) for name in names] == ["Runner", 0.5, "Lava"]
+    assert [attribute(hass, name) for name in names] == ["Runner Wave", 0.5, "Lava"]
     assert attribute(hass, "colors") == [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
 
 
@@ -57,7 +57,7 @@ async def test_the_second_colour_reaches_the_lights(hass: HomeAssistant, clock: 
     light = FakeLight("a", clock)
     await add_strip(hass, light)
     await call(hass, "fauxled.set_palette", palette="* Colors 1&2")
-    await call(hass, "light.turn_on", effect="Runner", rgb_color=(255, 0, 0))
+    await call(hass, "light.turn_on", effect="Runner Wave", rgb_color=(255, 0, 0))
 
     await call(hass, "fauxled.set_colors", color2=[0, 0, 255])
     await clock.passes(60)
@@ -131,13 +131,13 @@ async def test_a_strip_that_is_off_stays_off(hass: HomeAssistant, clock: FakeTim
     light = FakeLight("a", clock)
     await add_strip(hass, light)
 
-    await call(hass, "fauxled.set_effect", effect="runner")
+    await call(hass, "fauxled.set_effect", effect="runner wave")
     await clock.passes(1)
 
     assert hass.states.get("light.shelf").state == "off"
     assert light.calls == []
     await call(hass, "light.turn_on")
-    assert attribute(hass, "effect") == "Runner"
+    assert attribute(hass, "effect") == "Runner Wave"
 
 
 @pytest.mark.parametrize(
@@ -232,10 +232,10 @@ async def test_the_self_test_can_play_some_effects_for_longer(
     await add_strip(hass, light)
 
     report = await self_test(
-        hass, clock, 25, effects=["Runner", "solid", "runner"], duration={"seconds": 10}
+        hass, clock, 25, effects=["Runner Wave", "solid", "runner"], duration={"seconds": 10}
     )
 
-    assert report["effects"] == {"Runner": True, "Solid": True}  # each of them once
+    assert report["effects"] == {"Runner Wave": True, "Solid": True}  # each of them once
     assert report["seconds"] == pytest.approx(20, abs=1)
 
 
@@ -267,7 +267,7 @@ async def test_what_the_strip_did_before_is_not_a_part_of_the_self_test(
     await clock.passes(5.1)
     assert light.busy  # with a command of the strip itself
 
-    report = await self_test(hass, clock, 15, effects=["Runner"], duration=10)
+    report = await self_test(hass, clock, 15, effects=["Runner Wave"], duration=10)
 
     (counted,) = report["lights"]
     assert counted["answered"] == counted["sent"] > 0
@@ -285,7 +285,7 @@ async def test_a_late_report_from_before_is_not_an_answer_in_the_self_test(
 
     # When the second one begins, the light has yet to report how the first one ended.
     for _ in range(2):
-        testing = begin_self_test(hass, effects=["Runner"], duration=10)
+        testing = begin_self_test(hass, effects=["Runner Wave"], duration=10)
         while not testing.done():
             await clock.passes(0.1)
 
@@ -300,7 +300,7 @@ async def test_the_self_test_names_the_effects_that_a_light_failed(
     bad = FakeLight("bad", clock)
     await add_strip(hass, FakeLight("good", clock), bad)
 
-    testing = begin_self_test(hass, effects=["Runner", "Solid", "Aurora (native)"])
+    testing = begin_self_test(hass, effects=["Runner Wave", "Solid", "Aurora (native)"])
     await clock.passes(1.9)
     bad.error = HomeAssistantError("no route")
     await clock.passes(1)  # in which Solid begins
@@ -308,7 +308,7 @@ async def test_the_self_test_names_the_effects_that_a_light_failed(
     await clock.passes(10)
     report = (await testing)["light.shelf"]
 
-    assert report["effects"] == {"Runner": True, "Solid": False, "Aurora (native)": True}
+    assert report["effects"] == {"Runner Wave": True, "Solid": False, "Aurora (native)": True}
     assert [light["failed_effects"] for light in report["lights"]] == [[], ["Solid"]]
     assert [light["passed"] for light in report["lights"]] == [True, False]
 
@@ -364,14 +364,14 @@ async def test_a_strip_that_was_off_is_off_after_the_self_test(
 async def test_the_strip_goes_on_after_the_self_test(hass: HomeAssistant, clock: FakeTime) -> None:
     light = FakeLight("a", clock)
     entry = await add_strip(hass, light)
-    await call(hass, "light.turn_on", effect="Runner", brightness=40)
+    await call(hass, "light.turn_on", effect="Runner Wave", brightness=40)
     await clock.passes(1)
     before = entry.runtime_data.look
 
     await self_test(hass, clock)
 
     assert max(call.data.get("brightness", 0) for call in light.calls) <= 40
-    assert (attribute(hass, "effect"), attribute(hass, "brightness")) == ("Runner", 40)
+    assert (attribute(hass, "effect"), attribute(hass, "brightness")) == ("Runner Wave", 40)
     assert hass.states.get("light.shelf").state == "on"
     after = entry.runtime_data.look
     changed = {name for name in before if before[name] != after[name]}

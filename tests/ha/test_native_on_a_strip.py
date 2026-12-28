@@ -32,8 +32,9 @@ INTENSITY = "number.shelf_intensity"
 RATE, MODE = "number.shelf_frame_rate", "select.shelf_delivery_mode"
 TICKS, ON_TIME = "sensor.shelf_tick_rate", "sensor.shelf_fades_on_time"
 RAINBOW = [(255, 0, 0), (255, 255, 0), (0, 255, 0), (0, 255, 255), (0, 0, 255), (255, 0, 255)]
-STILL = {"effect": "Runner", "palette": "* Color 1"}  # a wave of one colour, which nobody sees
+STILL = {"effect": "Runner Wave", "palette": "* Color 1"}  # a wave of one colour, which nobody sees
 NATIVE = [spec.name for spec in NATIVES.values()]
+SPOTS = {"Runner Dark", "Runner Random"}  # where only one light is lit, and the others are off
 
 
 def lights_of(clock: FakeTime, count: int = 5, latency: float = 0.3) -> list[FakeLight]:
@@ -43,7 +44,7 @@ def lights_of(clock: FakeTime, count: int = 5, latency: float = 0.3) -> list[Fak
 async def start(
     hass: HomeAssistant,
     lights: list[FakeLight],
-    effect: str = "Runner",
+    effect: str = "Runner Wave",
     palette: str = "Default",
     **options: Any,
 ) -> Runtime:
@@ -165,13 +166,13 @@ async def test_every_effect_sends_a_light_no_more_than_one_command_in_a_tick(
         assert all(tick == int(tick) for tick in ticks)
         assert light.most_busy == 1
         bright = sum("brightness" in call_.data for call_ in told(light, begin))
-        if effect == "Dark Runner":  # of five ticks, a light needs something in three
+        if effect in SPOTS:  # of five ticks, a light needs something in three
             assert len({*ticks}) == len(ticks) == pytest.approx(3 / 5 * (60 - number), abs=2)
             assert {*transitions(light, begin)} == {pace, 0}
         else:
             assert len({*ticks}) == len(ticks) >= 0.9 * (60 - number)
             assert {*transitions(light, begin)} == {pace}
-            assert bright == 1 if effect == "Runner" else bright > 40
+            assert bright == 1 if effect == "Runner Wave" else bright > 40
     await stop(hass, clock)
 
 
@@ -220,7 +221,7 @@ async def test_at_half_a_second_every_light_changes_colour_every_half_second(
     await control(hass, PACE, 0.5)
     await clock.passes(3)
 
-    await call(hass, "light.turn_on", effect="Runner")
+    await call(hass, "light.turn_on", effect="Runner Wave")
     await clock.passes(29.9)
 
     for number, light in enumerate(lights):
@@ -700,7 +701,7 @@ async def test_every_direction_can_be_chosen(
     )
     await control(hass, DIRECTION, direction)
     await call(hass, "fauxled.set_palette", palette="Rainbow")
-    await call(hass, "light.turn_on", effect="Runner")
+    await call(hass, "light.turn_on", effect="Runner Wave")
     clock.begin = clock.now  # type: ignore[attr-defined]
 
     await clock.passes(11.5)
@@ -845,7 +846,7 @@ async def test_a_strip_goes_from_frames_to_ticks_and_back(
     await clock.passes(3)
     assert state(hass, TICKS) != "unavailable"
 
-    await call(hass, "light.turn_on", effect="Runner")
+    await call(hass, "light.turn_on", effect="Runner Wave")
     await clock.passes(3.05)
 
     # The effect begins at once, whether or not the light has answered to the last frame.
@@ -895,7 +896,7 @@ async def test_a_playlist_goes_from_ticks_to_frames_and_back(
     await start(hass, lights, "Solid")
     entries = [
         {
-            "effect": "Runner",
+            "effect": "Runner Wave",
             "duration": 6,
             "seconds_per_spot": 2,
             "direction": "backward",
@@ -906,7 +907,7 @@ async def test_a_playlist_goes_from_ticks_to_frames_and_back(
 
     await call(hass, "fauxled.start_playlist", entries=entries, transition=3)
     await clock.passes(5.9)
-    assert (attribute(hass, "effect"), attribute(hass, "playlist_entry")) == ("Runner", 1)
+    assert (attribute(hass, "effect"), attribute(hass, "playlist_entry")) == ("Runner Wave", 1)
     assert (attribute(hass, "seconds_per_spot"), attribute(hass, "intensity")) == (2, 255)
     assert attribute(hass, "playlist") == entries
     assert state(hass, RATE) == "unavailable"
@@ -923,7 +924,7 @@ async def test_a_playlist_goes_from_ticks_to_frames_and_back(
     assert len(lights[0].calls) - before == pytest.approx(19, abs=2)
 
     await clock.passes(3)
-    assert (attribute(hass, "effect"), attribute(hass, "playlist_entry")) == ("Runner", 1)
+    assert (attribute(hass, "effect"), attribute(hass, "playlist_entry")) == ("Runner Wave", 1)
     # Its first command is that of a tick already, and there is not one more frame.
     begin = next(at for at in times(lights[2], 6.2) if transitions(lights[2], at)[0] != 0.1)
     assert begin == pytest.approx(9.1, abs=0.1)
@@ -942,7 +943,7 @@ async def test_from_plain_white_a_light_jumps_to_its_first_colour(
     await clock.passes(3)
     assert "color_temp_kelvin" in lights[0].last
 
-    await call(hass, "light.turn_on", effect="Runner")
+    await call(hass, "light.turn_on", effect="Runner Wave")
     await clock.passes(5)
 
     # It makes the two with other LEDs, and cannot fade from the one to the other (S4).
@@ -964,7 +965,7 @@ async def test_a_native_effect_listens_to_answers_whatever_the_user_has_chosen(
     await clock.passes(3)
     assert attribute(hass, "delivery_mode") == "send_only"
 
-    await call(hass, "light.turn_on", effect="Runner")
+    await call(hass, "light.turn_on", effect="Runner Wave")
     await clock.passes(12)
 
     assert attribute(hass, "delivery_mode") == "readback"
@@ -988,7 +989,7 @@ async def test_it_listens_too_if_it_was_chosen_while_the_strip_was_off(
     entry = await add_strip(hass, *lights, delivery_mode="send_only")
     (fixture, _) = entry.runtime_data.fixtures
 
-    for effect, latency in (("Runner", 0.4), ("Solid", 0), ("Aurora (native)", 0.4)):
+    for effect, latency in (("Runner Wave", 0.4), ("Solid", 0), ("Aurora (native)", 0.4)):
         await call(hass, "fauxled.set_effect", effect=effect)
         assert attribute(hass, "delivery_mode") == "send_only"  # as long as nothing is on
         await call(hass, "light.turn_on")
@@ -1074,9 +1075,9 @@ async def test_the_intensity_is_a_slider_like_that_of_wled(
 async def test_the_strip_says_which_controls_a_native_effect_has(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
-    await start(hass, lights_of(clock, 1), "runner")
+    await start(hass, lights_of(clock, 1), "runner wave")
 
-    assert attribute(hass, "effect") == "Runner"
+    assert attribute(hass, "effect") == "Runner Wave"
     usual = ["palette", "seconds_per_spot", "direction", "intensity"]
     assert [*attribute(hass, "controls")] == usual
     await call(hass, "fauxled.set_effect", effect="aurora (native)")
@@ -1111,7 +1112,7 @@ async def test_what_has_no_meaning_for_ticks_is_not_available(
     assert "unavailable" not in [state(hass, name) for name in for_frames]
     assert [state(hass, name) for name in for_fades] == ["unavailable"]
 
-    await call(hass, "light.turn_on", effect="Runner")
+    await call(hass, "light.turn_on", effect="Runner Wave")
     assert [state(hass, name) for name in for_frames] == ["unavailable"] * 3
     assert "unavailable" not in [state(hass, name) for name in for_fades]
     assert "unavailable" not in [state(hass, name) for name in (PACE, DIRECTION, INTENSITY)]
@@ -1208,7 +1209,7 @@ async def test_the_diagnostics_tell_how_a_native_effect_is_played(
     entry = await add_strip(hass, *lights)
     await call(hass, "light.turn_on", effect="Solid")
     await clock.passes(3)
-    await call(hass, "light.turn_on", effect="Runner")
+    await call(hass, "light.turn_on", effect="Runner Wave")
     await clock.passes(12.5)  # when no command is under way
 
     report = await get_diagnostics_for_config_entry(hass, hass_client, entry)
@@ -1235,7 +1236,7 @@ async def test_a_native_effect_goes_on_after_a_restart(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     strip = Strip([f"light.l{i}" for i in range(5)])
-    strip.select("FAUXLED_RUNNER")
+    strip.select("FAUXLED_RUNNER_WAVE")
     strip.let_pass(9250)
     saved = {"on": True, "brightness": 90, "strip": strip.snapshot()}
     mock_restore_cache_with_extra_data(hass, [(State("light.shelf", "on"), saved)])
@@ -1249,7 +1250,7 @@ async def test_a_native_effect_goes_on_after_a_restart(
     # there from the beginning: the effect does not have to come in again.
     assert [times(light) for light in lights] == [[0, 0.75, 1.75, 2.75]] * 5
     assert told(lights[0])[0].data["brightness"] == 90
-    assert attribute(hass, "effect") == "Runner"
+    assert attribute(hass, "effect") == "Runner Wave"
     await stop(hass, clock)
 
 
@@ -1273,7 +1274,7 @@ async def test_the_self_test_plays_native_effects_too(hass: HomeAssistant, clock
     for light in lights:
         light.calls.clear()
     await clock.passes(9)
-    assert attribute(hass, "effect") == "Runner"
+    assert attribute(hass, "effect") == "Runner Wave"
     assert {len(light.calls) for light in lights} == {9}
     await stop(hass, clock)
 

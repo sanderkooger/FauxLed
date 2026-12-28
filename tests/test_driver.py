@@ -79,7 +79,7 @@ def test_who_has_two_kinds_of_light_cannot_fade_between_them(modes: set[Mode], a
 
 def strip() -> Strip:
     made = Strip(["one", "two"])
-    made.select("Runner")
+    made.select("Runner Wave")
     made.fill()
     return made
 
@@ -210,5 +210,5 @@ def test_no_brand_is_known_on_this_side_of_the_boundary() -> None:
     paths = [path for pattern in SIDE for path in SOURCE.glob(pattern)]
     found = {path.name: BRANDS.findall(path.read_text(encoding="utf-8")) for path in paths}
 
-    assert len(found) == 11
+    assert len(found) == 12
     assert {name: brands for name, brands in found.items() if brands} == {}

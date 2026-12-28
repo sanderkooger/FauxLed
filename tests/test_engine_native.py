@@ -18,10 +18,10 @@ from fauxled.playlist import Entry, Playlist
 
 RED, YELLOW, GREEN = RGB(255, 0, 0), RGB(255, 255, 0), RGB(0, 255, 0)
 BLUE, ORANGE = RGB(0, 0, 255), RGB(255, 160, 0)  # which is what a new strip shows
-SOLID, RUNNER, AURORA = "FX_MODE_STATIC", "FAUXLED_RUNNER", "FAUXLED_AURORA"
+SOLID, RUNNER_WAVE, AURORA = "FX_MODE_STATIC", "FAUXLED_RUNNER_WAVE", "FAUXLED_AURORA"
 
 
-def strip(effect: str = RUNNER, *, length: int = 5, **options: Any) -> Strip:
+def strip(effect: str = RUNNER_WAVE, *, length: int = 5, **options: Any) -> Strip:
     made = Strip([f"light.{i}" for i in range(length)], **options)
     made.select(effect)
     return made
@@ -50,9 +50,9 @@ def test_native_effects_are_chosen_like_solid() -> None:
     on = strip(SOLID)
     assert not on.native
 
-    on.select(RUNNER)
+    on.select(RUNNER_WAVE)
 
-    assert (on.effect, on.native, on.motion) == (RUNNER, True, Motion(1, "forward"))
+    assert (on.effect, on.native, on.motion) == (RUNNER_WAVE, True, Motion(1, "forward"))
     on.select("Solid")
     assert (on.effect, on.native) == (SOLID, False)
     on.select("aurora 2 (NATIVE)")
@@ -128,7 +128,7 @@ def test_an_effect_begins_at_its_beginning_and_can_begin_again() -> None:
 def test_a_native_effect_comes_to_the_lights_of_solid_one_by_one() -> None:
     on = strip(SOLID)
     assert on.advance(0).colors == (ORANGE,) * 5
-    on.select(RUNNER)
+    on.select(RUNNER_WAVE)
 
     show = over(on)
     show.run(3.5)
@@ -157,7 +157,7 @@ def test_the_lights_fade_over_from_a_native_effect_to_solid() -> None:
 def test_frames_go_on_from_what_the_lights_show_by_now() -> None:
     on, other = strip(SOLID, crossfade_ms=1000), strip()
     on.advance(0)
-    on.select(RUNNER)
+    on.select(RUNNER_WAVE)
     for running in (on, other):
         play(running, 100.5)  # and nobody has drawn a frame for all this time
 
@@ -170,7 +170,7 @@ def test_frames_go_on_from_what_the_lights_show_by_now() -> None:
 def test_the_first_frame_after_a_native_effect_is_news_for_every_light() -> None:
     on = strip(SOLID, crossfade_ms=0)
     on.advance(0)
-    on.select(RUNNER)
+    on.select(RUNNER_WAVE)
     play(on, 10)
 
     on.select(SOLID)
@@ -196,7 +196,7 @@ def test_a_light_jumps_to_the_effect_if_it_must_or_cannot_fade(
     on = strip(SOLID, crossfade_ms=crossfade, white_apart=apart)
     on.settings = replace(on.settings, color1=ColorTemperature(3000))
     assert on.advance(0).white is not None
-    on.select(RUNNER)
+    on.select(RUNNER_WAVE)
     show = over(on)
     for driver in show.drivers:
         driver.known = True  # it shows the white of Solid
@@ -251,7 +251,7 @@ def test_lights_in_a_long_tick_take_as_long_for_a_change_as_they_were_asked_to(
 
 def test_lights_fade_from_one_entry_of_a_playlist_to_the_next() -> None:
     look = {"palette": Meta.COLOR_1, "seconds_per_spot": 60}
-    entries = tuple(Entry(RUNNER, 30_000, {**look, "color1": color}) for color in (RED, BLUE))
+    entries = tuple(Entry(RUNNER_WAVE, 30_000, {**look, "color1": color}) for color in (RED, BLUE))
     on = strip(SOLID)
     on.advance(0)
     on.play(Playlist(entries, crossfade_ms=8000))
@@ -302,7 +302,7 @@ def test_no_change_and_no_slow_light_has_a_say_in_the_pace() -> None:
 
 def test_a_playlist_has_solid_and_native_effects() -> None:
     entries = (
-        Entry(RUNNER, 5000, {"seconds_per_spot": 2, "direction": "backward", "intensity": 90}),
+        Entry(RUNNER_WAVE, 5000, {"seconds_per_spot": 2, "direction": "backward", "intensity": 90}),
         Entry(SOLID, 3000),
         Entry(AURORA, 6000, {"color1": RED}),
     )
@@ -323,13 +323,13 @@ def test_a_playlist_has_solid_and_native_effects() -> None:
 
 
 def test_an_entry_has_all_controls() -> None:
-    entry = Entry(RUNNER, 5000, {"direction": "edges_in", "palette": 6})
+    entry = Entry(RUNNER_WAVE, 5000, {"direction": "edges_in", "palette": 6})
 
     assert entry.motion == Motion(1, "edges_in")
     assert entry.settings == Settings(palette=6)
     saved = Playlist((entry,)).saved
     assert saved["entries"] == [
-        {"effect": RUNNER, "ms": 5000, "direction": "edges_in", "palette": 6}
+        {"effect": RUNNER_WAVE, "ms": 5000, "direction": "edges_in", "palette": 6}
     ]
     assert Playlist.load(saved).entries == (entry,)
     controls = {"softness": 50, "depth": 60, "width": 3, "intensity": 255, "color2": BLUE}
@@ -337,7 +337,7 @@ def test_an_entry_has_all_controls() -> None:
     assert aurora.motion == Motion(softness=50, depth=60, width=3, intensity=255)
     assert aurora.settings == Settings(color2=BLUE)
     with pytest.raises(ValueError, match="direction"):
-        Entry(RUNNER, 5000, {"direction": "up"})
+        Entry(RUNNER_WAVE, 5000, {"direction": "up"})
 
 
 # --- saved state ----------------------------------------------------------------------------------
@@ -375,8 +375,8 @@ def test_a_state_from_before_there_were_native_effects_is_fine() -> None:
     on.restore(state)
 
     assert (on.effect, on.native, on.motion) == (SOLID, False, Motion())
-    on.restore({"effect": RUNNER})
-    assert (on.effect, on.native) == (RUNNER, True)
+    on.restore({"effect": RUNNER_WAVE})
+    assert (on.effect, on.native) == (RUNNER_WAVE, True)
 
 
 @pytest.mark.parametrize("least", [0.7, 2.1, 5000, "long", None])
@@ -384,7 +384,9 @@ def test_a_strip_from_before_does_not_keep_the_pace_of_its_slow_lights(least: ob
     # In 0.7.0, the answers of the lights made the ticks longer, and a strip saved by how much.
     on = strip(SOLID)
 
-    on.restore({"effect": RUNNER, "seconds_per_spot": 0.5, "native": {"phase": 7, "least": least}})
+    on.restore(
+        {"effect": RUNNER_WAVE, "seconds_per_spot": 0.5, "native": {"phase": 7, "least": least}}
+    )
 
     assert on.snapshot()["native"] == {"phase": 7}
     assert over(on).planner.course.tick == 0.5
@@ -393,9 +395,15 @@ def test_a_strip_from_before_does_not_keep_the_pace_of_its_slow_lights(least: ob
 def test_the_state_of_an_older_release_is_fine() -> None:
     # The intensity was one of WLED's there, and 128 as long as nobody touched it. It would make a
     # snap of half of the glide. And how short a fade could be is not what a tick is about.
-    entry = {"effect": RUNNER, "ms": 5000, "speed": 128, "intensity": 128, "direction": "backward"}
+    entry = {
+        "effect": RUNNER_WAVE,
+        "ms": 5000,
+        "speed": 128,
+        "intensity": 128,
+        "direction": "backward",
+    }
     state = {
-        "effect": RUNNER,
+        "effect": RUNNER_WAVE,
         "speed": 128,
         "intensity": 128,
         "seconds_per_spot": 4.0,

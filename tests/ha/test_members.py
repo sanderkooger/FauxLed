@@ -170,7 +170,7 @@ async def test_a_lamp_can_be_on_while_its_strip_is_off(
     assert strip.state == "off"
 
 
-@pytest.mark.parametrize("effect", ["Aurora (native)", "Candle", "Dark Runner"])
+@pytest.mark.parametrize("effect", ["Aurora (native)", "Candle", "Runner Dark", "Runner Random"])
 async def test_an_effect_that_dims_the_lamps_takes_a_lamp_back(
     hass: HomeAssistant, clock: FakeTime, effect: str
 ) -> None:
@@ -188,7 +188,7 @@ async def test_an_effect_that_dims_the_lamps_takes_a_lamp_back(
     await stop(hass, clock)
 
 
-@pytest.mark.parametrize("effect", ["Solid", "Runner"])
+@pytest.mark.parametrize("effect", ["Solid", "Runner Wave"])
 async def test_colours_alone_leave_the_brightness_and_switch_the_lamp_on(
     hass: HomeAssistant, clock: FakeTime, effect: str
 ) -> None:
@@ -196,7 +196,7 @@ async def test_colours_alone_leave_the_brightness_and_switch_the_lamp_on(
     await add_strip(hass, light)
     await call(hass, "light.turn_on", brightness=255)
     await keep_fading(hass)
-    if effect == "Runner":
+    if effect == "Runner Wave":
         await call(hass, "light.turn_on", effect=effect)
     await clock.passes(3)
 

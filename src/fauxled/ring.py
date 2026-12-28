@@ -71,6 +71,20 @@ def ring(stops: Stops, size: int, *, closed: bool) -> tuple[RGB, ...]:
     return tuple(found)
 
 
+@lru_cache(maxsize=256)
+def different(colors: tuple[RGB, ...]) -> tuple[RGB, ...]:
+    """Return each of these colours at full value once.
+
+    Two of them are the same if they are less than a degree apart, because nobody can see that. A
+    ring has such a pair where its palette goes back the way it came.
+    """
+    found: list[RGB] = []
+    for color in colors:
+        if all(apart(color, other) >= 1 for other in found):
+            found.append(color)
+    return tuple(found)
+
+
 def along(stops: Stops, position: float) -> Stop:
     """Return what a palette has at a place, 0-1: the colour, and how much light."""
     after = bisect_right([stop.position for stop in stops], position)

@@ -5,7 +5,7 @@
 **A row of ordinary smart bulbs, turned into one programmable light strip, with effects that are
 made for bulbs — inside Home Assistant.**
 
-![Solid and the five effects on a strip of eight bulbs, a minute from top to bottom](docs/images/gallery.png)
+![Solid and the six effects on a strip of eight bulbs, a minute from top to bottom](docs/images/gallery.png)
 
 ## The problem
 
@@ -36,11 +36,12 @@ whiten, that works in scenes, scripts, automations and voice, like any other lig
 - **Colours and white that suit the fixtures.** Brightness and colour always; colour temperature
   too where the bulbs have a white channel, as IKEA's colour bulbs do. **Solid** is the first
   effect in the list, as plain light should be.
-- **Five effects for bulbs that answer slowly**: **Runner**, a wave of colours, **Dark Runner**, a
-  single spot of light that runs along a dark strip, **Candle**, which flickers, and the two auroras
-  **Aurora (native)** and **Aurora 2 (native)**. A bulb gets one command a second instead of ten,
-  and fades until the next one. On five real bulbs, a wave that was sent like that by hand was
-  completely smooth, and version 0.7.0 has run on them too. What is newer has only been tried on
+- **Six effects for bulbs that answer slowly**: **Runner Wave**, a wave of colours, **Runner Dark**,
+  a single spot of light that runs along a dark strip, **Runner Random**, where every spot draws its
+  colour by chance, **Candle**, which flickers, and two auroras, **Aurora (native)** and
+  **Aurora 2 (native)**. A bulb gets one command a second instead of ten, and fades until the next
+  one. On five real bulbs, a wave that was sent like that by hand was completely smooth, and since
+  then, 0.7.0 and 0.8.0 have run on them. Runner Random is newer, and has only been tried on
   simulated lights. [Native effects](docs/guide.md#native-effects)
 - **The pace that you set is the pace that you get**, down to half a second from bulb to bulb.
   FauxLed does not wait until a slow bulb has answered.
@@ -84,7 +85,7 @@ of the working tree, `uv run --no-dev python tools/build_bundle.py` writes the z
 1. **Settings → Devices & services → Add integration**, and choose FauxLed.
 2. Name the strip, pick its lights, and drag them into the order in which they hang.
 3. Switch on the new light and choose an effect. After **Solid**, which is plain light, the list has
-   the two auroras, **Candle**, **Dark Runner** and **Runner**.
+   the two auroras, **Candle**, **Runner Dark**, **Runner Random** and **Runner Wave**.
    [More about them](docs/guide.md#native-effects)
 
 A strip called Shelf is `light.shelf`. It works in scenes, scripts and automations like any other
@@ -99,7 +100,7 @@ The core also draws pictures. You need [uv](https://docs.astral.sh/uv/).
 git clone https://github.com/sanderkooger/FauxLed && cd FauxLed
 uv sync --no-dev --extra cli
 uv run --no-dev fauxled list  # effects and palettes
-uv run --no-dev fauxled preview --effect Runner --seconds-per-spot 0.5 --out runner.gif
+uv run --no-dev fauxled preview --effect "Runner Wave" --seconds-per-spot 0.5 --out wave.gif
 uv run --no-dev fauxled preview --effect "Aurora (native)" --seconds 60 --out aurora.png
 ```
 

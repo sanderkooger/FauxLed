@@ -7,7 +7,8 @@ family that this record puts native effects next to. Frames are for the fades of
 nothing else. And native effects do have ticks now, one of which can last a second or a minute
 ([ADR 0025](0025-the-tick-model.md)). They do not wait for the answers of their lights any more
 ([ADR 0027](0027-the-pace-you-set.md)). The loop still sleeps until a light needs something. "Tick
-rate" is about frames, so it stays unavailable for them.
+rate" is about frames, so it stays unavailable for them. Runner is called Runner Wave now
+([ADR 0024](0024-the-legacy-family-is-removed.md#effects-with-another-name)).
 
 ## Decision
 

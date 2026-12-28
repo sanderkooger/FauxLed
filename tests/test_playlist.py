@@ -48,7 +48,7 @@ def shown(frame: Frame) -> RGB:
 
 
 def test_an_entry_is_a_complete_look() -> None:
-    runner = entry("Runner", palette=11, color2=BLUE, depth=20)
+    runner = entry("Runner Wave", palette=11, color2=BLUE, depth=20)
 
     # What it does not mention is as on a new strip.
     assert runner.settings == Settings(palette=11, color2=BLUE)
@@ -73,7 +73,7 @@ def test_an_entry_stays_ten_seconds_unless_it_says_more() -> None:
 )
 def test_an_impossible_entry_is_refused(values: dict[str, Any], says: str) -> None:
     with pytest.raises(ValueError, match=says):
-        Entry(**{"effect": "Runner", "ms": 1000, "changes": {}} | values)
+        Entry(**{"effect": "Runner Wave", "ms": 1000, "changes": {}} | values)
 
 
 @pytest.mark.parametrize(
@@ -143,12 +143,12 @@ def test_the_times_of_a_playlist_are_real_ones_at_any_speed() -> None:
 
 
 def test_an_entry_begins_at_its_own_moment_and_not_at_the_next_frame() -> None:
-    looks = [entry("Aurora (native)", 1000), entry("Runner", 9000, palette=11)]
+    looks = [entry("Aurora (native)", 1000), entry("Runner Wave", 9000, palette=11)]
     late = playing(Playlist(looks, crossfade_ms=0))
     late.advance(970)
 
     runner = strip()
-    runner.select(CODES["Runner"])
+    runner.select(CODES["Runner Wave"])
     runner.settings = replace(looks[1].settings)
 
     late.advance(400)
@@ -158,7 +158,7 @@ def test_an_entry_begins_at_its_own_moment_and_not_at_the_next_frame() -> None:
 
 
 def test_an_entry_looks_the_same_in_every_round() -> None:
-    show = playing(Playlist([entry("Runner", palette=11), entry(color1=RED)]))
+    show = playing(Playlist([entry("Runner Wave", palette=11), entry(color1=RED)]))
     show.settings = replace(show.settings, color2=BLUE)  # by hand, until the next entry
     show.motion = Motion(9)
     assert show.settings == Settings(palette=11, color2=BLUE)
@@ -169,7 +169,7 @@ def test_an_entry_looks_the_same_in_every_round() -> None:
 
 
 def test_an_effect_goes_on_from_one_entry_to_the_next() -> None:
-    show = playing(Playlist([entry("Runner", 3000), entry("Runner", 3000, color3=RED)]))
+    show = playing(Playlist([entry("Runner Wave", 3000), entry("Runner Wave", 3000, color3=RED)]))
     show.advance(2500)
     before = show.snapshot()["native"]["phase"]
 
@@ -181,10 +181,10 @@ def test_an_effect_goes_on_from_one_entry_to_the_next() -> None:
 
 def test_a_playlist_starts_with_the_beginning_of_its_first_entry() -> None:
     show = strip()
-    show.select(CODES["Runner"])
+    show.select(CODES["Runner Wave"])
     show.advance(5000)
 
-    show.play(Playlist([entry("Runner", 3000)]))
+    show.play(Playlist([entry("Runner Wave", 3000)]))
 
     assert show.snapshot()["native"]["phase"] == 0
 
@@ -293,12 +293,12 @@ def test_a_restored_strip_goes_on_with_its_playlist(elapsed: int, rounds: int) -
 
 
 def test_the_saved_playlist_tells_what_was_asked_for_and_where_it_is() -> None:
-    show = playing(Playlist([entry("Runner", 2000, color2=RED, depth=30), entry()], repeat=9))
+    show = playing(Playlist([entry("Runner Wave", 2000, color2=RED, depth=30), entry()], repeat=9))
     show.advance(5500)
 
     assert show.snapshot()["playlist"] == {
         "entries": [
-            {"effect": "FAUXLED_RUNNER", "ms": 2000, "color2": [255, 0, 0], "depth": 30},
+            {"effect": "FAUXLED_RUNNER_WAVE", "ms": 2000, "color2": [255, 0, 0], "depth": 30},
             {"effect": "FX_MODE_STATIC", "ms": 1000},
         ],
         "repeat": 9,
@@ -318,7 +318,7 @@ def test_a_state_from_before_there_were_playlists_can_be_restored() -> None:
     assert signal.playlist is None
 
 
-SAVED: dict[str, Any] = {"entries": [{"effect": "FAUXLED_RUNNER", "ms": 2000}], "repeat": 2}
+SAVED: dict[str, Any] = {"entries": [{"effect": "FAUXLED_RUNNER_WAVE", "ms": 2000}], "repeat": 2}
 
 
 @pytest.mark.parametrize(
@@ -329,13 +329,13 @@ SAVED: dict[str, Any] = {"entries": [{"effect": "FAUXLED_RUNNER", "ms": 2000}], 
         {},
         {**SAVED, "entries": []},
         {**SAVED, "entries": 5},
-        {**SAVED, "entries": ["FAUXLED_RUNNER"]},
+        {**SAVED, "entries": ["FAUXLED_RUNNER_WAVE"]},
         {**SAVED, "entries": [{"ms": 2000}]},
         {**SAVED, "entries": [{"effect": "Disco", "ms": 2000}]},
-        {**SAVED, "entries": [{"effect": "FAUXLED_RUNNER", "ms": 2}]},
-        {**SAVED, "entries": [{"effect": "FAUXLED_RUNNER", "ms": 2000, "depth": "low"}]},
-        {**SAVED, "entries": [{"effect": "FAUXLED_RUNNER", "ms": 2000, "color1": [1, 2]}]},
-        {**SAVED, "entries": [{"effect": "FAUXLED_RUNNER", "ms": 2000, "from": "elsewhere"}]},
+        {**SAVED, "entries": [{"effect": "FAUXLED_RUNNER_WAVE", "ms": 2}]},
+        {**SAVED, "entries": [{"effect": "FAUXLED_RUNNER_WAVE", "ms": 2000, "depth": "low"}]},
+        {**SAVED, "entries": [{"effect": "FAUXLED_RUNNER_WAVE", "ms": 2000, "color1": [1, 2]}]},
+        {**SAVED, "entries": [{"effect": "FAUXLED_RUNNER_WAVE", "ms": 2000, "from": "elsewhere"}]},
         {**SAVED, "repeat": "often"},
         {**SAVED, "crossfade_ms": None},
         {**SAVED, "entry": -1},

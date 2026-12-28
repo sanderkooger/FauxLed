@@ -4,9 +4,9 @@ Date: 26 December 2026 · Status: accepted · Scope: `src/fauxled/compiler.py`, 
 that take their colours from a palette
 
 *Amended on 28 December 2026:* **[ADR 0025](0025-the-tick-model.md) has removed the compiler.**
-Runner has a ring of six colours that are equally far apart, at any pace. The auroras go through
-their palette as it is. What this record says about black still holds for them. Everything below is
-about versions up to 0.6.0.
+Runner, which is called Runner Wave now, has a ring of six colours that are equally far apart, at
+any pace. The auroras go through their palette as it is. What this record says about black still
+holds for them. Everything below is about versions up to 0.6.0.
 
 ## Decision
 

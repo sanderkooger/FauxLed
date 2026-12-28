@@ -1,4 +1,4 @@
-"""Dark Runner: a spot of light runs from lamp to lamp, and all the others are off.
+"""Runner Dark: a spot of light runs from lamp to lamp, and all the others are off.
 
 In every tick, the spot is one lamp further, and the lamp that it has left goes dark. It keeps its
 colour on the way. When it has been everywhere, the next one sets off in the next colour of the
@@ -12,7 +12,7 @@ from fauxled.native import BACK_AND_FORTH, DARK, Course, Look, native
 
 
 @native(
-    "Dark Runner",
+    "Runner Dark",
     controls={
         "palette": "The colors of the spots, one after another",
         "seconds_per_spot": "How long a spot of light takes to the next lamp",
@@ -22,12 +22,18 @@ from fauxled.native import BACK_AND_FORTH, DARK, Course, Look, native
     default_palette="Rainbow",
     ring=6,
 )
-def dark_runner(course: Course, lamp: int, tick: int) -> Look:
+def runner_dark(course: Course, lamp: int, tick: int) -> Look:
     """Light the lamp that the spot has come to, and no other."""
+    spot = spot_at(course, lamp, tick)
+    return DARK if spot is None else Look(course.color(spot))
+
+
+def spot_at(course: Course, lamp: int, tick: int) -> int | None:
+    """Return the number of the spot that is at a lamp, counted from 0; None if there is no spot."""
     last = course.places - 1
     if course.direction == BACK_AND_FORTH:
-        run, place = divmod(tick, max(last, 1))  # so the lamps at the ends are lit once
-        place = last - place if run % 2 else place
+        spot, place = divmod(tick, max(last, 1))  # so the lamps at the ends are lit once
+        place = last - place if spot % 2 else place
     else:
-        run, place = divmod(tick, last + 1)
-    return Look(course.color(run)) if course.place(lamp) == place else DARK
+        spot, place = divmod(tick, last + 1)
+    return spot if course.place(lamp) == place else None

@@ -4,6 +4,7 @@ That is the controls that only some of them have, how a light comes from a white
 what they cost.
 """
 
+from itertools import pairwise
 from typing import Any
 
 import pytest
@@ -33,7 +34,9 @@ WHITE = ("color_temp", "xy")
 # --- colours and whites ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("effect", ["Aurora (native)", "Candle", "Dark Runner", "Runner"])
+@pytest.mark.parametrize(
+    "effect", ["Aurora (native)", "Candle", "Runner Dark", "Runner Random", "Runner Wave"]
+)
 async def test_between_a_colour_and_a_white_a_light_jumps(
     hass: HomeAssistant, clock: FakeTime, effect: str
 ) -> None:
@@ -67,7 +70,7 @@ async def test_one_spot_runs_and_all_other_lights_are_off(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     lights = lights_of(clock, latency=0.2)
-    await start(hass, lights, "Dark Runner")
+    await start(hass, lights, "Runner Dark")
     strip = []
     hass.bus.async_listen(
         "state_changed",
@@ -101,11 +104,78 @@ async def test_one_spot_runs_and_all_other_lights_are_off(
     assert shown(hass, lights) == [0] * 5
 
 
+async def spots(
+    hass: HomeAssistant, clock: FakeTime, lights: list[FakeLight], count: int, first: int = 0
+) -> list[tuple[int, int, int]]:
+    """Return the colours of so many spots, which have five ticks each and light one light."""
+    drawn = []
+    for tick in range(5 * first, 5 * (first + count)):
+        await clock.passes(0.9)
+        levels = {tick % 5: 255, **({(tick - 1) % 5: 1} if tick else {})}
+        assert shown(hass, lights) == [levels.get(number, 0) for number in range(5)]
+        drawn.append(lights[tick % 5].last["rgb_color"])
+        await clock.passes(0.1)
+    runs = [drawn[begin : begin + 5] for begin in range(0, len(drawn), 5)]
+    assert all(run == run[:1] * 5 for run in runs)  # a spot takes its colour along
+    return [run[0] for run in runs]
+
+
+async def test_every_spot_draws_a_colour_of_the_palette(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    lights = lights_of(clock, latency=0.2)
+    await start(hass, lights, "Runner Random", palette="Rainbow")
+
+    drawn = await spots(hass, clock, lights, 30)
+
+    assert {*drawn} == {*RAINBOW}
+    assert all(one != other for one, other in pairwise(drawn))
+    # It is chance that decides, and not the order of the palette.
+    steps = [(RAINBOW.index(b) - RAINBOW.index(a)) % 6 for a, b in pairwise(drawn)]
+    assert len({*steps}) == 5
+    # Another palette counts from the next tick on, also for the spot that is on its way.
+    await call(hass, "fauxled.set_palette", palette="Christmas")
+    await clock.passes(5)
+    red, green = (255, 0, 0), (0, 255, 0)
+    drawn = await spots(hass, clock, lights, 6, first=31)
+    assert drawn in ([red, green] * 3, [green, red] * 3)
+    await stop(hass, clock)
+
+
+async def test_with_the_palette_default_the_spots_have_the_colours_of_the_strip(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    lights = lights_of(clock, latency=0.2)
+    await start(hass, lights, "Runner Random")
+
+    # Nobody has chosen any on a new strip, so it begins with a rainbow.
+    assert attribute(hass, "palette") == "Default"
+    assert len({*await spots(hass, clock, lights, 10)}) > 3
+
+    red, blue = (255, 0, 0), (0, 0, 255)
+    await call(hass, "light.turn_on", rgb_color=red)  # with the colour picker of the strip
+    await clock.passes(5)  # the spot that is on its way changes its colour
+    assert await spots(hass, clock, lights, 4, first=11) == [red] * 4
+    await call(hass, "fauxled.set_colors", color2=[*blue])
+    await clock.passes(5)
+    drawn = await spots(hass, clock, lights, 16, first=16)
+    assert {*drawn} == {red, blue}
+    assert drawn not in ([red, blue] * 8, [blue, red] * 8)
+
+    # A palette that is chosen takes the place of these colours, and the picker goes away.
+    assert attribute(hass, "color_mode") == "rgb"
+    await call(hass, "fauxled.set_palette", palette="Rainbow")
+    assert attribute(hass, "color_mode") == "brightness"
+    await clock.passes(5)
+    assert len({*await spots(hass, clock, lights, 10, first=33)}) > 3
+    await stop(hass, clock)
+
+
 async def test_a_spot_is_as_bright_as_the_strip_and_follows_its_direction(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     lights = lights_of(clock)
-    await start(hass, lights, "Dark Runner")
+    await start(hass, lights, "Runner Dark")
     await call(hass, "light.turn_on", brightness=100)
     await control(hass, "select.shelf_direction", "backward")
     await clock.passes(20)
@@ -126,7 +196,7 @@ async def test_the_lights_ahead_of_the_first_spot_stay_as_they_are(
     await clock.passes(5)
     assert shown(hass, lights) == [255] * 5
 
-    await call(hass, "light.turn_on", effect="Dark Runner")
+    await call(hass, "light.turn_on", effect="Runner Dark")
 
     # This is how every native effect begins. The spot leaves the dark behind it.
     for tick, levels in enumerate(([255] * 5, [1, 255, 255, 255, 255], [0, 1, 255, 255, 255])):
@@ -142,7 +212,7 @@ async def test_a_light_that_is_back_is_dark_until_the_spot_comes(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     lights = lights_of(clock)
-    await start(hass, lights, "Dark Runner")
+    await start(hass, lights, "Runner Dark")
     await clock.passes(10.5)  # the spot is on the first light again
     lights[3].goes(available=False)
     await clock.passes(0.2)
@@ -184,7 +254,7 @@ async def test_switching_off_never_overtakes_what_switches_a_light_on(
     hass: HomeAssistant, clock: FakeTime, latency: float
 ) -> None:
     lights: list[FakeLight] = [Stepwise(f"l{i}", clock, latency=latency) for i in range(10)]
-    await start(hass, lights, "Dark Runner")
+    await start(hass, lights, "Runner Dark")
     await control(hass, PACE, 0.5)
     await clock.passes(12)
 
@@ -216,7 +286,7 @@ async def test_switching_on_never_overtakes_what_switches_a_light_off(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     lights: list[FakeLight] = [SlowToGoOff(f"l{i}", clock) for i in range(3)]
-    await start(hass, lights, "Dark Runner")
+    await start(hass, lights, "Runner Dark")
     await control(hass, PACE, 0.5)
     await clock.passes(0.45)
 
@@ -257,9 +327,10 @@ async def test_a_control_that_the_effect_ignores_is_not_available(
     for effect, wanted in (
         ("Solid", []),
         ("Aurora (native)", [*entities]),
-        ("Runner", [INTENSITY]),
+        ("Runner Wave", [INTENSITY]),
         ("Candle", [INTENSITY, WIDTH]),
-        ("Dark Runner", [INTENSITY]),
+        ("Runner Dark", [INTENSITY]),
+        ("Runner Random", [INTENSITY]),
         ("Aurora 2 (native)", [*entities]),
     ):
         await call(hass, "fauxled.set_effect", effect=effect)
@@ -268,7 +339,7 @@ async def test_a_control_that_the_effect_ignores_is_not_available(
         assert described & {*entities} == {*wanted}
     # They keep their values, and so do the attributes of the strip.
     await control(hass, DEPTH, 35)
-    await call(hass, "fauxled.set_effect", effect="Runner")
+    await call(hass, "fauxled.set_effect", effect="Runner Wave")
     assert attribute(hass, "depth") == 35
 
 
@@ -279,7 +350,7 @@ async def test_an_entry_of_a_playlist_can_have_these_controls(
     controls = {"intensity": 200, "softness": 50, "depth": 30, "width": 2.5}
     entries = [
         {"effect": "Aurora (native)", "duration": 6, **controls},
-        {"effect": "Runner", "duration": 6},
+        {"effect": "Runner Wave", "duration": 6},
     ]
 
     await call(hass, "fauxled.start_playlist", entries=entries)

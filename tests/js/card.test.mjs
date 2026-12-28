@@ -1041,7 +1041,7 @@ test("the list of effects is there when one asks for it", () => {
   assert.equal(button.getAttribute("aria-controls"), effects.getAttribute("id"));
   assert.deepEqual(
     options(effects).map((one) => read(one).split("\n")[0]),
-    ["Solid", "Aurora (native)", "Aurora 2 (native)", "Candle", "Dark Runner", "Runner"],
+    ["Solid", "Aurora (native)", "Aurora 2 (native)", "Candle", "Runner Dark", "Runner Random", "Runner Wave"],
   );
   assert.deepEqual(chosen(effects), ["Aurora (native)"]);
   assert.equal(document.focused, option(effects, "Aurora (native)")); // so it is in view
@@ -1065,7 +1065,7 @@ test("an open list stays open while the strip changes, and the popup begins with
   const popup = opened(card);
   const effects = list(popup, "Effect");
 
-  change(card, LIGHT, "on", { effect: "Runner", brightness: 20 });
+  change(card, LIGHT, "on", { effect: "Runner Wave", brightness: 20 });
   change(card, PALETTE, "Party");
   assert.equal(get(popup, "listbox", "Effect"), effects);
 
@@ -1078,11 +1078,11 @@ test("a tap on an effect starts it", () => {
   const card = add();
   const effects = list(opened(card), "Effect");
 
-  click(option(effects, "Runner"));
-  assert.deepEqual(home.calls, [["light.turn_on", { entity_id: LIGHT, effect: "Runner" }]]);
+  click(option(effects, "Runner Wave"));
+  assert.deepEqual(home.calls, [["light.turn_on", { entity_id: LIGHT, effect: "Runner Wave" }]]);
 
-  change(card, LIGHT, "on", { effect: "Runner" });
-  assert.deepEqual(chosen(effects), ["Runner"]); // the list stays open, to try another one
+  change(card, LIGHT, "on", { effect: "Runner Wave" });
+  assert.deepEqual(chosen(effects), ["Runner Wave"]); // the list stays open, to try another one
   change(card, LIGHT, "off", { effect: null });
   assert.deepEqual(chosen(effects), []);
 });
@@ -1091,9 +1091,9 @@ test("the list follows the strip", () => {
   const card = add();
   const effects = list(opened(card), "Effect");
 
-  change(card, LIGHT, "on", { effect_list: ["Solid", "Runner", "Nova"] });
+  change(card, LIGHT, "on", { effect_list: ["Solid", "Runner Wave", "Nova"] });
 
-  assert.deepEqual(options(effects).map(read), ["Solid", "Runner", "Nova"]);
+  assert.deepEqual(options(effects).map(read), ["Solid", "Runner Wave", "Nova"]);
 });
 
 test("a list works with the keyboard", () => {
@@ -1105,8 +1105,8 @@ test("a list works with the keyboard", () => {
   assert.equal(key("ArrowDown"), "Aurora 2 (native)");
   assert.equal(key("ArrowDown"), "Candle");
   assert.equal(key("ArrowUp"), "Aurora 2 (native)");
-  assert.equal(key("End"), "Runner");
-  assert.equal(key("ArrowDown"), "Runner");
+  assert.equal(key("End"), "Runner Wave");
+  assert.equal(key("ArrowDown"), "Runner Wave");
   assert.equal(key("Home"), "Solid");
   assert.equal(key("ArrowUp"), "Solid");
   assert.equal(document.focused.getAttribute("tabindex"), "0"); // the only one that Tab goes to
@@ -1117,7 +1117,7 @@ test("a list works with the keyboard", () => {
   key("Enter");
   key("End");
   key(" ");
-  assert.deepEqual(home.calls.map(([, data]) => data.effect), ["Aurora (native)", "Runner"]);
+  assert.deepEqual(home.calls.map(([, data]) => data.effect), ["Aurora (native)", "Runner Wave"]);
 });
 
 test("letters go to the name that begins with them", () => {
@@ -1130,9 +1130,10 @@ test("letters go to the name that begins with them", () => {
   assert.equal(type("a"), "Aurora (native)");
   assert.equal(type("urora 2"), "Aurora 2 (native)"); // "aurora 2", since it all came at once
   mock.timers.tick(1000);
-  assert.equal(type("r"), "Runner");
+  assert.equal(type("r"), "Runner Dark"); // the first one of three
+  assert.equal(type("unner w"), "Runner Wave");
   mock.timers.tick(1000);
-  assert.equal(type("xyz"), "Runner");
+  assert.equal(type("xyz"), "Runner Wave");
   assert.deepEqual(home.calls, []); // a space chooses nothing in the middle of a name
 
   mock.timers.tick(1000);
@@ -1168,7 +1169,7 @@ test("lights without effects have no list of them", () => {
 // --- the pace ------------------------------------------------------------------------------------
 
 // What a strip says of these effects. Its number for the pace is there all the time.
-const RUNNER = { effect: "Runner", controls: { palette: "Colors", seconds_per_spot: "How long", direction: "Where" } };
+const RUNNER_WAVE = { effect: "Runner Wave", controls: { palette: "Colors", seconds_per_spot: "How long", direction: "Where" } };
 const SOLID = { effect: "Solid", controls: { color1: "Color 1" } };
 
 /** Returns what the slider for the pace says, or undefined if the popup has none. */
@@ -1194,12 +1195,12 @@ test("the row for the pace comes and goes with the effect, while the popup is op
   home.change(SECONDS, "7.5");
   const shows = (light, state = "on") => (change(card, LIGHT, state, light), pace(popup));
 
-  assert.equal(shows(RUNNER), "7.5 s");
+  assert.equal(shows(RUNNER_WAVE), "7.5 s");
   assert.equal(shows(SOLID), undefined);
-  assert.equal(shows({ ...RUNNER, controls: undefined }), "7.5 s"); // then the name decides
+  assert.equal(shows({ ...RUNNER_WAVE, controls: undefined }), "7.5 s"); // then the name decides
   assert.equal(shows({ ...SOLID, controls: undefined }), undefined);
   // A strip that is off goes on with the same look, and its pace can be changed before that.
-  assert.equal(shows({ ...RUNNER, effect: null }, "off"), "7.5 s");
+  assert.equal(shows({ ...RUNNER_WAVE, effect: null }, "off"), "7.5 s");
   assert.equal(shows({ ...SOLID, effect: null }, "off"), undefined);
   assert.deepEqual(home.calls, []);
 });
@@ -1337,7 +1338,7 @@ test("a finger on a row that goes away changes nothing", () => {
   change(card, LIGHT, "on", SOLID); // the next entry of a playlist, for example
   lift(slider, [150]);
   assert.equal(pace(popup), undefined);
-  change(card, LIGHT, "on", RUNNER);
+  change(card, LIGHT, "on", RUNNER_WAVE);
   assert.equal(pace(popup), "4 s");
 
   drag(slider, [100], [150]);

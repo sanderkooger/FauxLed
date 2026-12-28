@@ -55,7 +55,7 @@ async def test_the_strip_says_what_plays(hass: HomeAssistant, clock: FakeTime) -
     assert (attribute(hass, "playlist"), attribute(hass, "playlist_entry")) == (None, None)
     entries = [
         {
-            "effect": "runner",
+            "effect": "runner wave",
             "palette": "lava",
             "seconds_per_spot": 3,
             "color2": [1, 2, 3],
@@ -69,7 +69,7 @@ async def test_the_strip_says_what_plays(hass: HomeAssistant, clock: FakeTime) -
 
     assert attribute(hass, "playlist") == [
         {
-            "effect": "Runner",
+            "effect": "Runner Wave",
             "duration": 10,  # like WLED, if nothing else is said
             "palette": "Lava",
             "seconds_per_spot": 3,
@@ -80,12 +80,12 @@ async def test_the_strip_says_what_plays(hass: HomeAssistant, clock: FakeTime) -
     ]
     names = ("effect", "palette", "seconds_per_spot", "direction")
     look = [attribute(hass, name) for name in names]
-    assert (look, attribute(hass, "playlist_entry")) == (["Runner", "Lava", 3, "backward"], 1)
+    assert (look, attribute(hass, "playlist_entry")) == (["Runner Wave", "Lava", 3, "backward"], 1)
     await clock.passes(10.5)
     look = [attribute(hass, name) for name in names]
     assert (look, attribute(hass, "playlist_entry")) == (["Solid", "Default", 1, "forward"], 2)
     await clock.passes(2.5)
-    assert (attribute(hass, "effect"), attribute(hass, "playlist_entry")) == ("Runner", 1)
+    assert (attribute(hass, "effect"), attribute(hass, "playlist_entry")) == ("Runner Wave", 1)
 
 
 async def test_only_another_entry_changes_the_state_of_the_strip(
@@ -158,7 +158,7 @@ async def test_a_playlist_can_be_stopped(hass: HomeAssistant, clock: FakeTime) -
 @pytest.mark.parametrize(
     ("service", "data"),
     [
-        ("light.turn_on", {"effect": "Runner"}),
+        ("light.turn_on", {"effect": "Runner Wave"}),
         ("light.turn_on", {"effect": "Solid"}),  # which is on already
         ("fauxled.set_effect", {"effect": "solid"}),
     ],
@@ -253,7 +253,7 @@ async def test_an_entry_that_does_not_exist_is_refused_in_words(
         {"entries": [{"duration": 3}]},
         {"entries": [{"effect": "Solid", "duration": 0.9}]},
         {"entries": [{"effect": "Solid", "duration": "25:00:00"}]},
-        {"entries": [{"effect": "Runner", "seconds_per_spot": 61}]},
+        {"entries": [{"effect": "Runner Wave", "seconds_per_spot": 61}]},
         {"entries": [{"effect": "Aurora (native)", "depth": 101}]},
         {"entries": [{"effect": "Solid", "color1": [1, 2]}]},
         {"entries": [{"effect": "Solid", "brightness": 5}]},

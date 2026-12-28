@@ -29,7 +29,7 @@ def film(strip: Strip, count: int, step_ms: float) -> list[Pixels]:
 
 def runner(length: int = 5, **options: int) -> Strip:
     strip = Strip([str(i) for i in range(length)], **options)
-    strip.select("FAUXLED_RUNNER")
+    strip.select("FAUXLED_RUNNER_WAVE")
     return strip
 
 
@@ -37,7 +37,7 @@ def flat(frames: list[Pixels]) -> Pixels:
     return [color for frame in frames for color in frame]
 
 
-def preview(out: Path, *options: str, effect: str = "Runner") -> Path:
+def preview(out: Path, *options: str, effect: str = "Runner Wave") -> Path:
     assert main(["preview", "--effect", effect, "--out", str(out), *options]) == 0
     return out
 
@@ -70,8 +70,8 @@ def test_the_list_has_every_effect_with_its_controls_and_every_palette(
     lines = effects.splitlines()
     assert [line[2:22].strip() for line in lines] == NAMES
     assert lines[0].split() == ["Solid", "color1"]
-    runner = ["Runner", "palette,", "seconds_per_spot,", "direction,", "intensity"]
-    assert lines[-1].split() == runner
+    wave = ["Runner", "Wave", "palette,", "seconds_per_spot,", "direction,", "intensity"]
+    assert lines[-1].split() == wave
     assert title == "Palettes"
     assert len(palettes.splitlines()) == 74
     assert any(line.split() == ["11", "Rainbow"] for line in palettes.splitlines())
@@ -200,18 +200,18 @@ def test_only_the_seed_changes_a_picture(tmp_path: Path, suffix: str) -> None:
 @pytest.mark.parametrize(
     ("options", "message"),
     [
-        ("--effect Runer --out a.png", "there is no effect 'Runer'; did you mean \"Runner\"?"),
+        ("--effect Runer --out a.png", "there is no effect 'Runer'; did you mean \"Runner Wave\"?"),
         ("--effect aurora --out a.png", 'did you mean "Aurora (native)"'),
         ("--effect L-Rainbow --out a.png", "there is no effect 'L-Rainbow'\n"),  # not any more
-        ("--effect Runner --out a.jpg", ".png or .gif"),
-        ("--effect Runner --out nowhere/a.png", "nowhere"),
-        ("--effect Runner --out a.png --fixtures 0", "from 1 to 256"),
-        ("--effect Runner --out a.png --fps 51", "from 1 to 50"),
-        ("--effect Runner --out a.png --palette 74", "from 0 to 73"),
-        ("--effect Runner --out a.png --speed 9", "from 0.1 to 5"),
-        ("--effect Runner --out a.png --seconds-per-spot 0", "from 0.1 to 60"),
-        ("--effect Runner --out a.png --direction up", "back_and_forth"),
-        ("--effect Runner --out a.png --seconds nan", "from 0.1 to 600"),
+        ("--effect Candle --out a.jpg", ".png or .gif"),
+        ("--effect Candle --out nowhere/a.png", "nowhere"),
+        ("--effect Candle --out a.png --fixtures 0", "from 1 to 256"),
+        ("--effect Candle --out a.png --fps 51", "from 1 to 50"),
+        ("--effect Candle --out a.png --palette 74", "from 0 to 73"),
+        ("--effect Candle --out a.png --speed 9", "from 0.1 to 5"),
+        ("--effect Candle --out a.png --seconds-per-spot 0", "from 0.1 to 60"),
+        ("--effect Candle --out a.png --direction up", "back_and_forth"),
+        ("--effect Candle --out a.png --seconds nan", "from 0.1 to 600"),
     ],
 )
 def test_a_mistake_is_explained(

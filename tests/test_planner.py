@@ -40,7 +40,7 @@ def off(one: float, other: float) -> float:
 
 
 def right(show: House, lamp: int, at: float) -> bool:
-    """Whether a lamp shows at a moment of Runner what it would show if it never was late."""
+    """Whether a lamp shows at a moment of Runner Wave what it would show if it never was late."""
     return off(hue(show, lamp, at), 60 * (at - lamp - 1)) < 1.5
 
 
@@ -58,7 +58,7 @@ def on_the_path(show: House, lamp: int) -> bool:
 @pytest.mark.parametrize("lamp", [0, 4])
 def test_the_hue_of_a_lamp_turns_evenly(lamp: int) -> None:
     # Sixty degrees a second, without a rest or a jump: that is what was seen on real bulbs.
-    show = house("Runner", busy=0.6)
+    show = house("Runner Wave", busy=0.6)
     show.run(30)
 
     moments = [lamp + 1 + step / 20 for step in range(500)]
@@ -67,7 +67,7 @@ def test_the_hue_of_a_lamp_turns_evenly(lamp: int) -> None:
 
 
 def test_at_the_highest_intensity_a_lamp_mostly_rests() -> None:
-    show = house("Runner", intensity=255)
+    show = house("Runner Wave", intensity=255)
     show.run(20)
 
     shown = [hue(show, 0, 1 + step / 100) for step in range(1801)]
@@ -97,7 +97,7 @@ def test_the_planner_knows_what_the_lamps_show(effect: str) -> None:
 def test_a_lamp_that_answers_after_the_tick_still_hears_every_tick() -> None:
     # "When set .5 i expect each light to switch color every half a second." These lamps take 0.8
     # seconds to answer, so one or two commands are always under way.
-    show = house("Runner", seconds_per_spot=0.5, busy=0.8)
+    show = house("Runner Wave", seconds_per_spot=0.5, busy=0.8)
     show.run(30)
 
     for lamp in range(5):
@@ -108,7 +108,7 @@ def test_a_lamp_that_answers_after_the_tick_still_hears_every_tick() -> None:
 
 @pytest.mark.parametrize("busy", [0.0, 0.3, 0.8, 1.4])
 @pytest.mark.parametrize("pace", [0.5, 0.6, 0.7, 1.0, 1.3, 2.0, 4.0])
-@pytest.mark.parametrize("effect", ["Runner", "Aurora (native)"])
+@pytest.mark.parametrize("effect", ["Runner Wave", "Aurora (native)"])
 def test_the_pace_that_is_set_is_the_pace_that_the_lamps_get(
     effect: str, pace: float, busy: float
 ) -> None:
@@ -127,7 +127,7 @@ def test_the_pace_that_is_set_is_the_pace_that_the_lamps_get(
 
 @pytest.mark.parametrize("length", [1, 5, 20, 50])
 def test_the_pace_does_not_depend_on_how_many_lamps_there_are(length: int) -> None:
-    show = house("Runner", length=length, seconds_per_spot=0.5, busy=0.8)
+    show = house("Runner Wave", length=length, seconds_per_spot=0.5, busy=0.8)
     show.strip.fill()
     show.run(9.99)
 
@@ -140,7 +140,7 @@ def test_the_pace_does_not_depend_on_how_many_lamps_there_are(length: int) -> No
 
 def stalled(seconds: float) -> House:
     """Return a strip on which the lamp 2 answered nothing for so long, from the tick 10 on."""
-    show = house("Runner", busy=0.6)
+    show = house("Runner Wave", busy=0.6)
     show.run(9.9)
     show.drivers[2].mute = 10 + seconds
     show.run(14.1)
@@ -212,7 +212,7 @@ def test_an_answer_is_no_reason_to_look_after_the_lamps() -> None:
 
 def test_a_tick_that_is_about_to_begin_is_no_reason_to_hurry() -> None:
     # Nobody can sleep for a ten millionth of a second, so that would be a loop without a pause.
-    show = house("Runner")
+    show = house("Runner Wave")
     show.run(5.5)
 
     show.planner.let_pass(0.5 - 1e-7)
@@ -253,7 +253,7 @@ def another(show: House, stop: float = SOFT, **settings: RGB | int) -> None:
 
 
 def test_a_change_shows_with_the_next_tick() -> None:
-    show = house("Runner", busy=0.2)
+    show = house("Runner Wave", busy=0.2)
     show.run(10.5)
 
     another(show, palette=Meta.COLOR_1, color1=ORANGE)
@@ -267,7 +267,7 @@ def test_a_change_shows_with_the_next_tick() -> None:
 
 def test_who_was_not_told_anything_in_a_tick_does_not_wait_for_the_next_one() -> None:
     # All lamps have the only colour of this palette already, so they are left alone.
-    show = house("Runner", palette=Meta.COLOR_1, color1=GREEN)
+    show = house("Runner Wave", palette=Meta.COLOR_1, color1=GREEN)
     show.run(10.5)
     assert all(times(show, lamp, 5) == [] for lamp in range(5))
 
@@ -282,7 +282,7 @@ def test_who_was_not_told_anything_in_a_tick_does_not_wait_for_the_next_one() ->
 def test_a_change_waits_for_a_second_and_a_half_at_most(
     left: float, then: tuple[float, float]
 ) -> None:
-    show = house("Runner", seconds_per_spot=4.0)
+    show = house("Runner Wave", seconds_per_spot=4.0)
     show.strip.fill()
     show.run(16 - left)
 
@@ -293,7 +293,7 @@ def test_a_change_waits_for_a_second_and_a_half_at_most(
 
 
 def test_nobody_waits_long_for_a_change() -> None:
-    show = house("Runner", seconds_per_spot=30.0)
+    show = house("Runner Wave", seconds_per_spot=30.0)
     show.strip.fill()
     show.run(62)
 
@@ -309,7 +309,7 @@ def test_nobody_waits_long_for_a_change() -> None:
 @pytest.mark.parametrize("moment", [62, 69.5, 78.4])
 def test_who_changes_something_again_and_again_does_not_wait_either(moment: float) -> None:
     # A tick of 30 seconds is told in parts of 10. When the next part begins is of no interest.
-    show = house("Runner", seconds_per_spot=30.0, busy=0.4)
+    show = house("Runner Wave", seconds_per_spot=30.0, busy=0.4)
     show.strip.fill()
     show.run(moment)
 
@@ -324,7 +324,7 @@ def test_who_changes_something_again_and_again_does_not_wait_either(moment: floa
 
 
 def test_a_change_can_take_as_long_as_somebody_wants() -> None:
-    show = house("Runner", seconds_per_spot=30.0)
+    show = house("Runner Wave", seconds_per_spot=30.0)
     show.strip.fill()
     show.run(62)
 
@@ -344,7 +344,7 @@ def test_a_change_can_take_as_long_as_somebody_wants() -> None:
 
 
 def test_a_change_takes_no_longer_than_a_lamp_can_fade() -> None:
-    show = house("Runner", seconds_per_spot=60.0)
+    show = house("Runner Wave", seconds_per_spot=60.0)
     show.strip.fill()
     show.run(62)
 
@@ -357,7 +357,7 @@ def test_a_change_takes_no_longer_than_a_lamp_can_fade() -> None:
 
 
 def test_another_pace_moves_no_colour_from_its_place() -> None:
-    show = house("Runner")
+    show = house("Runner Wave")
     show.run(10.5)
     planner = show.planner
 
@@ -379,7 +379,7 @@ def test_another_pace_moves_no_colour_from_its_place() -> None:
 
 
 def test_what_nobody_can_fade_over_is_a_jump() -> None:
-    show = house("Runner")
+    show = house("Runner Wave")
     show.run(10.5)
 
     show.planner.disturb(cut=True)  # it was plain white, which is another mode (S4)
@@ -389,7 +389,7 @@ def test_what_nobody_can_fade_over_is_a_jump() -> None:
 
 
 def test_into_the_dark_such_a_jump_leaves_no_faint_light() -> None:
-    show = house("Dark Runner")
+    show = house("Runner Dark")
     show.run(0.5)
 
     show.planner.disturb(cut=True)
@@ -401,7 +401,7 @@ def test_into_the_dark_such_a_jump_leaves_no_faint_light() -> None:
 
 
 def test_the_level_of_the_strip_is_that_of_the_moment_when_a_fade_ends() -> None:
-    show = house("Runner")
+    show = house("Runner Wave")
     show.run(10)
 
     # From the tick 11 on, somebody dims the strip to a half, in two seconds.
@@ -420,7 +420,7 @@ def test_the_level_of_the_strip_is_that_of_the_moment_when_a_fade_ends() -> None
 
 
 def test_a_lamp_that_is_back_goes_on_with_the_others() -> None:
-    show = house("Runner", busy=0.1)
+    show = house("Runner Wave", busy=0.1)
     show.run(5.5)
     lamp = show.drivers[1]
     lamp.there = False
@@ -436,7 +436,7 @@ def test_a_lamp_that_is_back_goes_on_with_the_others() -> None:
 
 
 def test_a_lamp_that_is_back_in_a_long_tick_soon_shows_something() -> None:
-    show = house("Runner", seconds_per_spot=20.0)
+    show = house("Runner Wave", seconds_per_spot=20.0)
     show.strip.fill()
     show.run(45)
     lamp = show.drivers[1]
@@ -457,7 +457,7 @@ def test_a_lamp_that_is_back_in_a_long_tick_soon_shows_something() -> None:
 
 
 def test_a_lamp_that_is_not_there_costs_nothing() -> None:
-    show = house("Runner")
+    show = house("Runner Wave")
     show.drivers[3].there = False
 
     show.run(20)
@@ -469,7 +469,7 @@ def test_a_lamp_that_is_not_there_costs_nothing() -> None:
 
 
 def test_a_lamp_that_refused_a_command_is_told_again() -> None:
-    show = house("Runner", busy=0.1)
+    show = house("Runner Wave", busy=0.1)
     show.run(5.5)
     lamp = show.drivers[1]
     lamp.refuses = True
@@ -489,7 +489,7 @@ def test_a_lamp_that_refused_a_command_is_told_again() -> None:
 
 
 def test_nobody_is_told_a_longer_fade_than_was_ever_measured() -> None:
-    show = house("Runner", seconds_per_spot=25.0)
+    show = house("Runner Wave", seconds_per_spot=25.0)
     show.run(60)
 
     assert times(show, 0, 25) == [(25, 8.3), (33.33, 8.3), (41.67, 8.3), (50, 8.3), (58.33, 8.3)]
@@ -511,7 +511,7 @@ def test_nobody_is_told_a_longer_fade_than_was_ever_measured() -> None:
 def test_a_lamp_that_only_jumps_goes_in_as_many_steps_as_it_can_follow(
     busy: float, airtime: float, steps: int
 ) -> None:
-    show = house("Runner", replace(STEPPER, airtime=airtime), busy=busy)
+    show = house("Runner Wave", replace(STEPPER, airtime=airtime), busy=busy)
     show.run(20)
 
     assert [len(commands[0]) for commands in show.ticks()[5:20]] == [steps] * 15
@@ -531,7 +531,7 @@ def test_an_effect_can_go_on_as_if_all_lamps_had_come_in(effect: str) -> None:
 
 
 def test_a_lamp_that_nothing_has_come_to_shows_what_it_did_before() -> None:
-    show = house("Runner")
+    show = house("Runner Wave")
     planner = type(show.planner)(show.planner.course, before=[YELLOW] * 5)
 
     assert planner.colors == (YELLOW,) * 5

@@ -7,6 +7,8 @@ Date: 26 December 2026 · Status: accepted · Scope: `src/fauxled/native.py` and
 record.** There are no knots and no load budget any more: a light gets one command in every tick,
 and a tick lasts as long as a spot did. The seconds per spot and the directions are still the
 controls, but the pace starts at 1 instead of 4. Everything below is about versions up to 0.6.0.
+Runner is called Runner Wave since then
+([ADR 0024](0024-the-legacy-family-is-removed.md#effects-with-another-name)).
 
 ## Decision
 

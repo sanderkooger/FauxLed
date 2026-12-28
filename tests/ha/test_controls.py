@@ -156,7 +156,7 @@ async def test_the_gradients_are_small_and_stay_out_of_the_history(hass: HomeAss
 async def test_a_control_changes_the_strip(hass: HomeAssistant, clock: FakeTime) -> None:
     light = FakeLight("a", clock)
     await add_strip(hass, light)
-    await call(hass, "light.turn_on", effect="Runner")
+    await call(hass, "light.turn_on", effect="Runner Wave")
     await clock.passes(1)
 
     await control(hass, MASTER_SPEED, 2.5)
@@ -166,7 +166,7 @@ async def test_a_control_changes_the_strip(hass: HomeAssistant, clock: FakeTime)
 
     names = ("effect", "master_speed", "palette", "seconds_per_spot", "direction")
     look = [attribute(hass, name) for name in names]
-    assert look == ["Runner", 2.5, "Lava", 0.7, "backward"]
+    assert look == ["Runner Wave", 2.5, "Lava", 0.7, "backward"]
     assert values(hass) == ["2.5", "Lava", "0.7", "backward"]
 
 
@@ -197,7 +197,7 @@ async def test_the_controls_can_be_set_while_the_strip_is_off(
 async def test_the_controls_come_back_after_a_restart_without_a_detour(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
-    strip = {"effect": "FAUXLED_RUNNER", "master_speed": 0.3}
+    strip = {"effect": "FAUXLED_RUNNER_WAVE", "master_speed": 0.3}
     motion = {"seconds_per_spot": 1.5, "direction": "edges_in", "width": 7}
     saved = {"on": True, "brightness": 9, "strip": {**strip, **motion, "palette": 11}}
     mock_restore_cache_with_extra_data(hass, [(State("light.shelf", "on"), saved)])
@@ -221,7 +221,7 @@ async def test_a_scene_brings_back_the_controls_that_are_in_it(
     await add_strip(hass, FakeLight("a", clock))
     assert await async_setup_component(hass, "scene", {})
     await hass.async_block_till_done()
-    await call(hass, "light.turn_on", effect="Runner", brightness=77)
+    await call(hass, "light.turn_on", effect="Runner Wave", brightness=77)
     await call(hass, "fauxled.set_speed", master_speed=0.7)
     await call(hass, "fauxled.set_palette", palette="Lava")
     await control(hass, SECONDS_PER_SPOT, 20)

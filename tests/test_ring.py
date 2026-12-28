@@ -7,20 +7,20 @@ from courses import PALETTES, course, named
 
 from fauxled.color import BLACK, RGB, WHITE, apart, rgb_to_hsv
 from fauxled.palette import Meta, stops_of
-from fauxled.ring import Stop, along, lighted, ring
+from fauxled.ring import Stop, along, different, lighted, ring
 from fauxled.rng import Random
 
 RED, YELLOW, GREEN = RGB(255, 0, 0), RGB(255, 255, 0), RGB(0, 255, 0)
 CYAN, BLUE, MAGENTA = RGB(0, 255, 255), RGB(0, 0, 255), RGB(255, 0, 255)
 RAINBOW = [RED, YELLOW, GREEN, CYAN, BLUE, MAGENTA]
-RUNNER = named("RUNNER")
+RUNNER_WAVE = named("RUNNER_WAVE")
 THREE = {"color1": RED, "color2": GREEN, "color3": BLUE}
 
 
 def colors(palette: int, **look: RGB | int) -> list[RGB]:
-    """Return the ring that Runner makes of a palette."""
-    on = course(RUNNER, palette=palette, **look)
-    return [on.color(number) for number in range(RUNNER.ring)]
+    """Return the ring that Runner Wave makes of a palette."""
+    on = course(RUNNER_WAVE, palette=palette, **look)
+    return [on.color(number) for number in range(RUNNER_WAVE.ring)]
 
 
 # --- the ring of an effect ------------------------------------------------------------------------
@@ -45,7 +45,7 @@ def test_a_rainbow_is_six_colours_sixty_degrees_apart(palette: str) -> None:
 
 @pytest.mark.parametrize("palette", PALETTES)
 def test_the_ring_of_any_palette_is_at_full_value_and_has_no_end(palette: str) -> None:
-    on = course(RUNNER, palette=PALETTES[palette], seed=2, **THREE)
+    on = course(RUNNER_WAVE, palette=PALETTES[palette], seed=2, **THREE)
     first, second = ([on.color(number + begin) for number in range(6)] for begin in (0, 6))
 
     # What a palette says about brightness is left out, because a wave of colours has none.
@@ -99,6 +99,14 @@ def test_white_is_in_the_middle_of_all_colours() -> None:
 def test_a_palette_of_one_colour_makes_a_ring_that_never_changes() -> None:
     assert colors(Meta.COLOR_1, color1=RGB(40, 80, 0)) == [RGB(128, 255, 0)] * 6
     assert colors(Meta.COLOR_1, color1=BLACK) == [WHITE] * 6
+
+
+def test_colours_that_nobody_can_tell_apart_count_as_one() -> None:
+    red, pale = RGB(255, 3, 0), RGB(255, 253, 253)  # less than a degree from red and from white
+
+    assert different((RED, GREEN, red, RED, WHITE, pale, GREEN)) == (RED, GREEN, WHITE)
+    assert different((RED, RGB(255, 6, 0))) == (RED, RGB(255, 6, 0))
+    assert different(()) == ()
 
 
 # --- colours and their light ----------------------------------------------------------------------

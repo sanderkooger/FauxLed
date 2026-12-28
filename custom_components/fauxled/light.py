@@ -117,7 +117,9 @@ class StripLight(LightEntity, RestoreEntity):
         else:
             color, kelvin = first, rgb_to_temperature(first).color.kelvin
         plain = plain_white(look["effect"], first) is not None
-        if "color1" not in shown and not ("palette" in shown and palette.startswith("* Color")):
+        # A palette that was chosen has the colours. "Default" is 0, and leaves them to the effect.
+        chosen = "palette" in shown and look["palette"] != 0
+        if not (palette.startswith("* Color") if chosen else "color1" in shown):
             mode = ColorMode.BRIGHTNESS
         elif whites and (plain or ColorMode.RGB not in modes):
             mode = ColorMode.COLOR_TEMP

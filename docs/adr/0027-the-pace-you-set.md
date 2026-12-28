@@ -1,10 +1,16 @@
 # ADR 0027: the pace that you set is the pace that you get
 
 Date: 28 December 2026 · Status: accepted · Scope: `native.py`, `planner.py`, `engine.py` and
-`driver.py` in `src/fauxled/`, `fixture.py` in the integration, and the effect Dark Runner
+`driver.py` in `src/fauxled/`, `fixture.py` in the integration, and the effects Runner Dark and
+Runner Random
 
 This amends [ADR 0025](0025-the-tick-model.md), which says what a tick is, and the contract in
 [ADR 0026](0026-the-engine-and-its-backends.md).
+
+*Amended later on 28 December 2026:* This record has the names that the effects have now. In 0.8.0,
+Runner Dark was called Dark Runner, and Runner Wave was called Runner
+([ADR 0024](0024-the-legacy-family-is-removed.md#effects-with-another-name)).
+[Runner Random](#runner-random) is new since then.
 
 ## Decision
 
@@ -20,8 +26,9 @@ This amends [ADR 0025](0025-the-tick-model.md), which says what a tick is, and t
 4. **An effect can want a light to be dark.** Then the light is really off. If it can fade, it goes
    down to its faintest light first, and is switched off when the next tick begins. The strip itself
    stays on.
-5. **Dark Runner is the first effect that does.** One spot of light runs from light to light, and
-   all the others are off.
+5. **Runner Dark is the first effect that does.** One spot of light runs from light to light, and
+   all the others are off. Runner Random is the second one: it runs in the same way, and every spot
+   draws its colour by chance.
 
 Codes such as S6 refer to [requirements.md](../requirements.md).
 
@@ -63,7 +70,8 @@ the lights and the pace:
 | 50 | 100 | 50 | 25 |
 
 - **This is the most that there can be.** A light that shows what it has to show already gets none.
-  Dark Runner needs three in a tick for the whole strip, and six at most if it has two spots.
+  Runner Dark and Runner Random need three in a tick for the whole strip, and six at most if they
+  have two spots.
 - **Half a second stays the shortest tick**, because of
   [flashes](0025-the-tick-model.md#why-half-a-second) and not because of the lights.
 - **Every tick is a whole number of tenths.** Bulbs that count the seconds of a fade in tenths would
@@ -79,7 +87,8 @@ command in every tick, no more than 6 milliseconds after it had begun.
 ## When the lights cannot keep up
 
 Without any limit, a network that is too slow would get further and further behind. So there is one,
-and to find it, five simulated lights had to play Runner for 50 seconds, at half a second per spot:
+and to find it, five simulated lights had to play Runner Wave for 50 seconds, at half a second per
+spot:
 
 | How the lights answer | Unanswered commands, at most | Colours a second for each light | Ticks skipped | Behind by |
 |---|---|---|---|---|
@@ -137,7 +146,7 @@ valleys of an aurora, lights still glow.
 - **The strip stays on.** Its state, its brightness and its colours are what they were. Whoever
   switches it off switches off all of its lights, as always.
 
-## Dark Runner
+## Runner Dark
 
 These are its first ticks. An empty place is a light that has not been told anything yet:
 
@@ -151,7 +160,7 @@ These are its first ticks. An empty place is a light that has not been told anyt
 | 6 | yellow | dark | dark | dark | dark |
 
 - **A spot keeps its colour on its way.** The next one has the next colour of the ring, the same six
-  as in Runner. So on five lights, a rainbow takes 30 ticks.
+  as in Runner Wave. So on five lights, a rainbow takes 30 ticks.
 - **Back and forth, it turns round** at the ends, and has the next colour on its way back. The
   lights at the ends are lit once each time, and not twice.
 - **From the middle or from the ends, there are two spots**, one for each half of the strip.
@@ -159,16 +168,62 @@ These are its first ticks. An empty place is a light that has not been told anyt
   stays as it was.
 
 A light that goes on and off is the strongest flash that there is. So we have counted once more, as
-in [ADR 0025](0025-the-tick-model.md#why-half-a-second), and now in all five native effects. These
-are the most flashes that there were in any second:
+in [ADR 0025](0025-the-tick-model.md#why-half-a-second), and now in all five native effects that
+there were. These are the most flashes that there were in any second:
 
 | 4,400 settings each | None or one | Two | Three | More |
 |---|---|---|---|---|
 | Ticks of half a second | 3,483 | 758 | 159 | 0 |
 | Ticks of a second | 4,074 | 326 | 0 | 0 |
 
+## Runner Random
+
+Whoever has seen Runner Dark may like its spot, and wish that it did not have the colours of a
+rainbow one after another. So there is an effect in which every spot draws its colour by chance. All
+else is as in Runner Dark, and only the palette decides what a spot can draw:
+
+| Palette | What there is to draw | How |
+|---|---|---|
+| Any one that is stored, such as Rainbow | The six colours of its ring | Never the one that the last spot had |
+| `* Random Cycle` | The six of its ring, and six others after every six spots | The same |
+| `* Color 1`, `* Colors 1&2`, `* Color Gradient`, `* Colors Only` | The strip's own colours that it is made of, but not black, and nothing between them | The same |
+| Any of these with only two colours, such as Christmas | These two | They take turns, and chance decides which one begins |
+| `Default`, once somebody has chosen the first or the second colour of the strip | These two, or only one if the other is black | Chance alone, so the same one can come again at once |
+| `Default` on a strip where nobody has | The same as with Rainbow | The same as with Rainbow |
+
+- **A spot draws its colour when it sets off, and keeps it.** The colour follows from the number of
+  the spot and from the seed of the strip, and from nothing else. So the effect still is a pure
+  function, and neither a restart nor another pace changes what is drawn. Both halves of a strip
+  have the same colour, and back and forth, every way is a new spot.
+- **It never repeats a colour, and yet remembers nothing.** To work out what the last spot had, one
+  would have to go back to the first one, and that takes longer the longer the effect runs. So every
+  other spot draws from all colours, and those between them from what the two spots beside them have
+  left. All colours come equally often, and so does every step from one to another.
+- **Two colours can only take turns then.** That is different with `Default`, where chance alone
+  decides. If the two colours of a strip took turns there as well, nothing would be random.
+- **`Default` is a rainbow until somebody has chosen a colour.** A new strip is orange, and its
+  second colour is black. So all spots would be orange, and nobody would see what the effect does.
+  Whoever wants that orange and nothing else can have it with `* Color 1`. The rule is in
+  `Course.palette`, and holds for every effect that declares a palette and both of these colours.
+- **Colours count as one if they are less than a degree apart** on the colour circle. The ring of
+  WLED's palette Aurora has two of these, `#01FF8C` and `#02FF8C`. A spot could draw one after the
+  other, and everybody would see the same colour twice.
+- **The colour picker of the strip is there while it matters**, which is with `Default` and with the
+  palettes that are made of the strip's own colours.
+
+Its lights go on and off like those of Runner Dark. We have counted its flashes all the same, in
+4,400 settings of this effect alone for each of the two paces:
+
+| 4,400 settings each | None or one | Two | Three | More |
+|---|---|---|---|---|
+| Ticks of half a second | 2,724 | 1,310 | 366 | 0 |
+| Ticks of a second | 3,708 | 692 | 0 | 0 |
+
 ## What else we thought of
 
+- **Colours by chance in Runner Dark itself**, with a control for them. After a look at it, Sander
+  wants to keep its colours in their order. Two effects need no control, and their names say which
+  is which.
 - **Making the ticks longer once some are skipped.** Then the pace would be another one than
   somebody has set, again. The sensor says that something is skipped, and everybody can choose a
   slower pace.
@@ -179,15 +234,16 @@ are the most flashes that there were in any second:
 
 ## Left open
 
-- **FauxLed has not played any of this on real bulbs.** What was tried on them is what stands
-  [above](#why). Everything else comes from simulated lights.
+- **How well the pace is kept on real bulbs.** Version 0.8.0 has run on them, with Runner Dark, and
+  what came of it is not written down yet. All numbers in this record come from simulated lights,
+  except for those [above](#why). Runner Random has not been on real bulbs at all.
 - **What the 0.6 seconds are made of.** In [the benchmark](../../Benchmarks.md), that is how long
   Home Assistant's call took to return, with five bulbs that were told something all the time. A
   single call takes 0.12. This would fit if the calls were carried out one after another. Then the
   five bulbs can take 7.5 commands a second and not ten, and at half a second per spot, they skip
   about one tick in four or five and are two seconds behind. In the benchmark, every command had a
-  colour and a brightness, though, and those of Runner have nothing but a colour. A look at "Fades
-  on time" and `ticks_skipped` will tell.
+  colour and a brightness, though, and those of Runner Wave have nothing but a colour. A look at
+  "Fades on time" and `ticks_skipped` will tell.
 - **What a bulb does with its brightness while it is off.** It is told a colour and a brightness
   when it gets light again. Where it begins its fade is up to its maker.
 - **Whether one can see the two steps into the dark**, the fade and the switching off.

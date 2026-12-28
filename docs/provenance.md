@@ -258,7 +258,7 @@ palettes, and changes nothing about these. Its `note` in `palettes.json` says th
 
 ## FauxLed's own effects
 
-Runner, Dark Runner and the two auroras do not come from WLED: neither their controls nor what they
+The three runners and the two auroras do not come from WLED: neither their controls nor what they
 look like or how they work. The same goes for [ten more](removed-effects.md) that earlier versions
 had. For all of them, nothing of WLED was read. They use WLED's palettes, which are listed
 [above](#what-was-taken). The auroras are named after the palettes that they show, Aurora and

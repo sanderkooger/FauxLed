@@ -90,7 +90,7 @@ def test_the_tick_rate_does_not_change_what_is_shown(name: str) -> None:
 
 def test_ticks_follow_a_monotonic_clock() -> None:
     times = iter([1000.0, 1000.1, 1000.35])
-    ticking, advancing = strip("Runner", clock=lambda: next(times)), strip("Runner")
+    ticking, advancing = strip("Runner Wave", clock=lambda: next(times)), strip("Runner Wave")
 
     assert [ticking.tick() for _ in range(3)] == [advancing.advance(ms) for ms in (0, 100, 250)]
     assert signature(Strip).parameters["clock"].default is time.monotonic
@@ -130,7 +130,7 @@ def test_the_master_speed_has_limits(speed: float) -> None:
 
 
 def test_an_effect_can_begin_again_with_its_settings() -> None:
-    runner = strip("Runner", crossfade_ms=0)
+    runner = strip("Runner Wave", crossfade_ms=0)
     runner.settings = replace(runner.settings, palette=PARTY)
     runner.advance(0)
     first, later = runner.advance(20_000).colors, runner.advance(8000).colors
@@ -145,7 +145,7 @@ def test_an_effect_can_begin_again_with_its_settings() -> None:
 
 @pytest.mark.parametrize("name", CODES)
 def test_an_effect_keeps_what_was_set(name: str) -> None:
-    changed = strip("Runner")
+    changed = strip("Runner Wave")
     changed.settings = settings = Settings(palette=PARTY, color1=RED)
     changed.motion = motion = Motion(9, softness=20)
     changed.select(name)
@@ -157,15 +157,15 @@ def test_an_effect_keeps_what_was_set(name: str) -> None:
 def test_an_effect_starts_at_its_beginning() -> None:
     runner = strip("Aurora (native)", crossfade_ms=0)
     runner.advance(5000)
-    runner.select(CODES["Runner"])
+    runner.select(CODES["Runner Wave"])
 
-    assert runner.advance(6000).colors == strip("Runner").advance(6000).colors
+    assert runner.advance(6000).colors == strip("Runner Wave").advance(6000).colors
 
 
 @pytest.mark.parametrize("effect", ["Disco", "", "L-Rainbow", "FX_MODE_RAINBOW_CYCLE", "Swell"])
 def test_an_effect_that_is_not_there_is_refused_and_changes_nothing(effect: str) -> None:
     # Also one that was there once. Only what a strip has saved may still have it.
-    unchanged = strip("Runner")
+    unchanged = strip("Runner Wave")
     before = unchanged.snapshot()
 
     with pytest.raises(ValueError, match=f"there is no effect {effect!r}"):
@@ -174,7 +174,7 @@ def test_an_effect_that_is_not_there_is_refused_and_changes_nothing(effect: str)
 
 
 @pytest.mark.parametrize(
-    ("name", "change"), [("Solid", {"color1": BLUE}), ("Runner", {"palette": PARTY})]
+    ("name", "change"), [("Solid", {"color1": BLUE}), ("Runner Wave", {"palette": PARTY})]
 )
 def test_a_visible_change_fades_over(name: str, change: dict[str, Any]) -> None:
     fading = strip(name, length=3)
@@ -228,7 +228,7 @@ def test_nothing_fades_before_the_first_frame() -> None:
 
 
 def test_a_change_that_does_not_show_needs_no_crossfade() -> None:
-    changed, other = strip("Runner"), strip("Runner")
+    changed, other = strip("Runner Wave"), strip("Runner Wave")
     for running in (changed, other):
         running.advance(1000)
     changed.settings = replace(changed.settings, color2=BLUE)  # its palette is made of others
@@ -315,7 +315,7 @@ def test_no_other_effect_is_plain_white(name: str) -> None:
     assert {moving.advance(250).white for _ in range(8)} == {None}
 
 
-@pytest.mark.parametrize("name", ["Solid", "Runner"])
+@pytest.mark.parametrize("name", ["Solid", "Runner Wave"])
 def test_lights_with_a_mode_for_white_change_to_it_and_back_at_once(name: str) -> None:
     cut = strip(name, crossfade_ms=5000, white_apart=True)
     cut.advance(0)
@@ -330,7 +330,7 @@ def test_lights_with_a_mode_for_white_change_to_it_and_back_at_once(name: str) -
     cut.settings = replace(cut.settings, color1=BLUE)
     twin = strip(name)
     twin.settings = cut.settings
-    # Runner comes to the lights one by one. Those that wait for it stay as they are.
+    # Runner Wave comes to the lights one by one. Those that wait for it stay as they are.
     seconds = 9 if cut.native else 0
     assert cut.advance(100).white is None
     frame = cut.advance(1000 * seconds)
@@ -342,8 +342,8 @@ def test_lights_with_a_mode_for_white_change_to_it_and_back_at_once(name: str) -
 
 
 def test_white_comes_at_once_whatever_was_set_on_the_way_to_it() -> None:
-    cut = strip("Runner", white_apart=True)
-    turn_white(cut, WARM)  # Runner does not show it
+    cut = strip("Runner Wave", white_apart=True)
+    turn_white(cut, WARM)  # Runner Wave does not show it
     cut.advance(0)
 
     cut.select(CODES["Solid"])
@@ -351,7 +351,7 @@ def test_white_comes_at_once_whatever_was_set_on_the_way_to_it() -> None:
     assert cut.advance(100).white == COLD
 
     # And white stays white, although there was an effect in between that nobody has seen.
-    cut.select(CODES["Runner"])
+    cut.select(CODES["Runner Wave"])
     cut.select(CODES["Solid"])
     turn_white(cut, WARM)
     whites = [cut.advance(100).white for _ in range(8)]
@@ -458,7 +458,7 @@ def test_a_white_and_a_colour_that_look_the_same_are_not_the_same() -> None:
 
 
 def test_a_white_first_colour_waits_for_solid() -> None:
-    white = strip("Runner")
+    white = strip("Runner Wave")
     turn_white(white, WARM)
     assert white.advance(0).white is None
 
@@ -552,9 +552,9 @@ def test_every_fixture_is_sent_its_target_after_a_restore() -> None:
 
 def test_what_a_saved_state_does_not_mention_starts_afresh() -> None:
     restored = strip("Solid")
-    restored.restore({"effect": "FAUXLED_RUNNER", "palette": 9, "from_the_future": 1})
+    restored.restore({"effect": "FAUXLED_RUNNER_WAVE", "palette": 9, "from_the_future": 1})
 
-    assert restored.effect == "FAUXLED_RUNNER"
+    assert restored.effect == "FAUXLED_RUNNER_WAVE"
     assert (restored.settings, restored.motion) == (Settings(palette=9), Motion())
     assert restored.master_speed == 1
 
@@ -579,7 +579,7 @@ def test_what_a_saved_state_does_not_mention_starts_afresh() -> None:
     ],
 )
 def test_a_damaged_state_is_refused_and_changes_nothing(state: dict[str, Any]) -> None:
-    unchanged = strip("Runner", seed=3)
+    unchanged = strip("Runner Wave", seed=3)
     before = unchanged.snapshot()
 
     with pytest.raises(ValueError, match=next(iter(state))):
@@ -631,7 +631,7 @@ def test_a_saved_playlist_goes_on_with_solid_for_what_is_gone() -> None:
     entries = [
         {"effect": "FX_MODE_RAINBOW_CYCLE", "ms": 5000, "speed": 9, "color1": [255, 0, 0]},
         {"effect": "FAUXLED_SWELL", "ms": 6000, "depth": 20, "color1": [0, 0, 255]},
-        {"effect": "FAUXLED_RUNNER", "ms": 7000, "direction": "backward"},
+        {"effect": "FAUXLED_RUNNER_WAVE", "ms": 7000, "direction": "backward"},
     ]
     playlist = {"entries": entries, "repeat": 3, "crossfade_ms": 0, "entry": 1, "entry_ms": 1000.0}
     restored = Strip(["light.a", "light.b"])
@@ -643,7 +643,7 @@ def test_a_saved_playlist_goes_on_with_solid_for_what_is_gone() -> None:
     restored.advance(4900)
     assert restored.effect == "FX_MODE_STATIC"
     restored.advance(200)
-    assert (restored.effect, restored.motion.direction) == ("FAUXLED_RUNNER", "backward")
+    assert (restored.effect, restored.motion.direction) == ("FAUXLED_RUNNER_WAVE", "backward")
     # In the next round, the entries that had other effects are in the colours that were set there.
     restored.advance(7000)
     assert restored.advance(100).colors == (RED,) * 2

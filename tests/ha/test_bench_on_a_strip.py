@@ -149,9 +149,9 @@ async def test_a_strip_that_is_on_goes_on(
     await call(hass, "light.turn_on", brightness=77)
     await call(hass, "fauxled.start_playlist", entries=entries, transition=3)
 
-    assert await run("--effects", "runner", "SOLID", "--seconds", "5") == 0
+    assert await run("--effects", "runner wave", "SOLID", "--seconds", "5") == 0
 
-    assert "passed: Runner, Solid\n" in capsys.readouterr().out
+    assert "passed: Runner Wave, Solid\n" in capsys.readouterr().out
     strip = hass.states.get("light.shelf")
     assert (strip.state, strip.attributes["effect"]) == ("on", "Solid")
     assert (strip.attributes["brightness"], strip.attributes["playlist"]) == (77, entries)
@@ -167,7 +167,7 @@ async def test_a_strip_with_a_native_effect_is_measured_and_goes_on_too(
     entry = await add_bulbs(hass, FakeLight("a", clock, latency=0.05))
     await control(hass, RATE, 4)
     await control(hass, MODE, SEND_ONLY)
-    await call(hass, "light.turn_on", effect="Runner", brightness=77)
+    await call(hass, "light.turn_on", effect="Runner Wave", brightness=77)
     await clock.passes(2)
     # Nobody can change these two now, and an action for them would do nothing and not say so.
     assert [hass.states.get(name).state for name in (RATE, MODE)] == ["unavailable"] * 2
@@ -178,7 +178,7 @@ async def test_a_strip_with_a_native_effect_is_measured_and_goes_on_too(
     assert float(row["Tick rate"].removesuffix(" fps")) == pytest.approx(60, abs=0.5)
     assert (row["Delivery mode"], row["Latency"]) == ("Readback", "50 ms")
     strip = hass.states.get("light.shelf")
-    assert (strip.state, strip.attributes["effect"]) == ("on", "Runner")
+    assert (strip.state, strip.attributes["effect"]) == ("on", "Runner Wave")
     assert strip.attributes["brightness"] == 77
     runtime = entry.runtime_data
     assert (runtime.frame_rate, runtime.delivery_mode) == (4, SEND_ONLY)
@@ -222,7 +222,7 @@ async def test_readback_is_measured_unless_something_else_is_asked_for(
     assert hass.states.get(MODE).state == SEND_ONLY
 
 
-@pytest.mark.parametrize("effect", ["Solid", "Runner", None])
+@pytest.mark.parametrize("effect", ["Solid", "Runner Wave", None])
 async def test_the_mode_is_as_it_was_after_an_error_too(
     hass: HomeAssistant,
     clock: FakeTime,
@@ -264,13 +264,13 @@ async def test_an_effect_that_fails_ends_the_run(
     before = looks(hass, good)
     bad.error = HomeAssistantError("no route")
 
-    assert await run("--effects", "Solid", "Runner") == 1
+    assert await run("--effects", "Solid", "Runner Wave") == 1
 
     printed = capsys.readouterr()
     assert "FAILED: Solid on light.bad (HomeAssistantError: no route)" in printed.out
     assert "light.good passed every effect" in printed.out
     assert "light.bad FAILED 2 effects" in printed.out
-    assert "error: 2 of 2 effects FAILED: Solid, Runner" in printed.err
+    assert "error: 2 of 2 effects FAILED: Solid, Runner Wave" in printed.err
     assert "Benchmark" not in printed.out
     assert table() == []
     assert looks(hass, good) == before

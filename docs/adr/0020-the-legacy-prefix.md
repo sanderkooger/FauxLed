@@ -6,7 +6,8 @@ integration, in `fauxled` and in the tools, and `parity.json`
 *Amended on 28 December 2026:* **This is superseded by
 [ADR 0024](0024-the-legacy-family-is-removed.md).** WLED's effects are removed. No effect has the
 prefix any more, and a name from before it finds nothing. The two auroras keep " (native)" in their
-names.
+names. Runner is called Runner Wave now, and as the third decision says, its old name
+[stays valid for ever](0024-the-legacy-family-is-removed.md#effects-with-another-name).
 
 ## Decision
 

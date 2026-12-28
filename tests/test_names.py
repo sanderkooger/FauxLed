@@ -1,17 +1,21 @@
-"""The names of the effects: which ones there are, and what becomes of those that are gone.
+"""The names of the effects: which ones there are, which ones there were, and which are gone.
 
-FauxLed once had 134 more effects of WLED and ten more native ones. docs/adr/0024 says why they are
-gone, and how a strip that has saved one of them goes on. How it does that is in test_engine.py.
+An effect that was renamed still answers to its old name and its old code, which are all in
+``old_names.py``. But FauxLed once had 134 more effects of WLED and ten more native ones.
+docs/adr/0024 says why they are gone, and how a strip that has saved one of them goes on. How it
+does that is in test_engine.py.
 """
 
 from pathlib import Path
 
 import pytest
+from old_names import RENAMED
 
-from fauxled.catalogue import CATALOGUE, NAMES, find, find_saved, is_gone, named
+from fauxled.catalogue import ALIASES, CATALOGUE, NAMES, find, find_saved, is_gone, named
 from fauxled.cli import main
 from fauxled.color import RGB
 from fauxled.effect import SOLID
+from fauxled.engine import Strip
 from fauxled.playlist import Entry, Playlist
 
 EFFECTS = {
@@ -19,8 +23,9 @@ EFFECTS = {
     "FAUXLED_AURORA": "Aurora (native)",
     "FAUXLED_AURORA_2": "Aurora 2 (native)",
     "FAUXLED_CANDLE": "Candle",
-    "FAUXLED_DARK_RUNNER": "Dark Runner",
-    "FAUXLED_RUNNER": "Runner",
+    "FAUXLED_RUNNER_DARK": "Runner Dark",
+    "FAUXLED_RUNNER_RANDOM": "Runner Random",
+    "FAUXLED_RUNNER_WAVE": "Runner Wave",
 }
 # How strips have saved an effect that is gone: always with its code, but any name was fine too.
 GONE = ["FAUXLED_CURTAIN", "FAUXLED_DUET", "FAUXLED_EMBERS", "FAUXLED_HANDOVER", "FAUXLED_HORIZON"]
@@ -46,8 +51,14 @@ def test_a_name_leads_to_its_effect_in_any_case(code: str, name: str) -> None:
     assert not is_gone(code)
 
 
-def test_there_is_one_name_for_each_effect_and_no_other() -> None:
-    assert dict(NAMES) == {name.casefold(): code for code, name in EFFECTS.items()}
+def test_there_is_one_name_for_each_effect_besides_its_old_ones() -> None:
+    old = {text: code for was, name, code, _ in RENAMED for text in (was, name)}
+
+    assert dict(ALIASES) == old
+    assert dict(NAMES) == {
+        **{name.casefold(): code for code, name in EFFECTS.items()},
+        **{text.casefold(): code for text, code in old.items()},
+    }
 
 
 @pytest.mark.parametrize("effect", [*GONE, *NO_NAMES])
@@ -62,17 +73,58 @@ def test_no_other_name_leads_anywhere(effect: str) -> None:
 
 
 def test_a_code_is_no_name() -> None:
-    with pytest.raises(ValueError, match="there is no effect 'FAUXLED_RUNNER'"):
-        named("FAUXLED_RUNNER")
+    with pytest.raises(ValueError, match="there is no effect 'FAUXLED_RUNNER_WAVE'"):
+        named("FAUXLED_RUNNER_WAVE")
 
 
-@pytest.mark.parametrize("name", EFFECTS.values())
+@pytest.mark.parametrize("name", [*EFFECTS.values(), *(old for _, old, _, _ in RENAMED)])
 def test_a_preview_can_be_asked_for_by_every_name(name: str, tmp_path: Path) -> None:
     out = tmp_path / "preview.png"
     options = ("--fixtures", "2", "--seconds", "0.2", "--out", str(out))
 
     assert main(["preview", "--effect", name.upper(), *options]) == 0
     assert out.exists()
+
+
+# --- effects that were renamed --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("was", "old", "code", "name"), RENAMED)
+def test_an_old_name_and_an_old_code_lead_to_the_effect_of_today(
+    was: str, old: str, code: str, name: str
+) -> None:
+    for text in (old, old.lower(), old.upper(), was, was.lower()):
+        assert named(text) is find(text) is find_saved(text) is CATALOGUE[code]
+        assert not is_gone(text)
+    assert CATALOGUE[code].name == name
+
+
+def test_no_effect_has_what_was_the_name_or_the_code_of_another_one() -> None:
+    # Whoever still means the old one would silently get this one.
+    today = {text.casefold() for code, spec in CATALOGUE.items() for text in (code, spec.name)}
+
+    assert not today & {text.casefold() for text in ALIASES}
+
+
+@pytest.mark.parametrize(("was", "old", "code"), [effect[:3] for effect in RENAMED])
+def test_a_strip_goes_on_with_an_effect_that_was_renamed(was: str, old: str, code: str) -> None:
+    look = {"palette": 6, "direction": "backward", "seconds_per_spot": 2, "seed": 3}
+    entry = {"effect": was, "ms": 60_000, **look}
+    del entry["seed"]
+    playlist = {"entries": [entry], "repeat": 0, "crossfade_ms": 750.0}
+    saved = {**look, "native": {"phase": 7.5}, "playlist": {**playlist, "entry_ms": 15_000.0}}
+    same, renamed, by_name = (Strip(["a", "b", "c"]) for _ in range(3))
+
+    same.restore({"effect": code, **saved})
+    renamed.restore({"effect": was, **saved})
+    by_name.restore({"effect": old, **saved})  # which nobody ever saved, but it would do
+
+    # It is in the same place, looks the same from there on, and is saved with the code of today.
+    for _ in range(100):
+        assert same.advance(300) == renamed.advance(300) == by_name.advance(300)
+    assert same.snapshot() == renamed.snapshot() == by_name.snapshot()
+    assert renamed.snapshot()["effect"] == code
+    assert renamed.snapshot()["playlist"]["entries"][0]["effect"] == code
 
 
 # --- what was saved -------------------------------------------------------------------------------
@@ -115,4 +167,4 @@ def test_an_entry_of_a_saved_playlist_keeps_its_time_and_colours_without_its_eff
 @pytest.mark.parametrize("name", ["speed", "custom3", "check1"])
 def test_a_new_entry_cannot_have_a_control_that_is_gone(name: str) -> None:
     with pytest.raises(ValueError, match=f"no control called {name}"):
-        Entry("Runner", 1000, {name: 1})
+        Entry("Runner Wave", 1000, {name: 1})

@@ -9,8 +9,8 @@ They still are a slow sky with two swells that drift against each other, in the 
 and still leave nothing to chance. But a light looks at the sky once in every tick, together with
 all others. The sky repeats itself after 240 ticks, in which its swells come by 5 and 7 times, or 7
 and 11 times in Aurora 2. The colours no longer have a swell of their own: they pass from light to
-light like those of Runner, and go to and fro through the palette 4 times, or 6 times. The numbers
-in the tables are about versions up to 0.6.0, and nothing checks them any more.
+light like those of Runner Wave, and go to and fro through the palette 4 times, or 6 times. The
+numbers in the tables are about versions up to 0.6.0, and nothing checks them any more.
 
 ## Decision
 

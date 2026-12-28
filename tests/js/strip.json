@@ -12,7 +12,7 @@
       "min_color_temp_kelvin": 1801,
       "max_color_temp_kelvin": 6535,
       "effect": "Aurora (native)",
-      "effect_list": ["Solid", "Aurora (native)", "Aurora 2 (native)", "Candle", "Dark Runner", "Runner"],
+      "effect_list": ["Solid", "Aurora (native)", "Aurora 2 (native)", "Candle", "Runner Dark", "Runner Random", "Runner Wave"],
       "controls": {
         "palette": "The colors of the sky",
         "seconds_per_spot": "How long a lamp takes for a step",

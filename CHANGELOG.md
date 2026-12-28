@@ -10,6 +10,8 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+## 0.8.0 — 28 December 2026
+
 ### Added
 
 - **Dark Runner**, a new effect: one spot of light runs along the strip, and all other lights are

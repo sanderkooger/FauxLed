@@ -1,12 +1,12 @@
-"""Runner Random: a spot of light runs from lamp to lamp, and every spot draws its own colour.
+"""Runner Random: a spot of light runs from lamp to lamp, and every lamp it comes to draws a colour.
 
-It runs like the one of Runner Dark: all other lamps are off, and a spot takes its colour along. But
-the next one does not get the next colour of the palette. It draws one by chance, which never is the
-one that the last spot had. So the colours of a palette that has only two take turns.
+It runs like the one of Runner Dark: all other lamps are off, and one spot lights the lamps one
+after another. But a spot does not take its colour along: every lamp that lights up draws its
+colour by chance. A palette that has only two colours takes turns, so that a lamp never has the
+colour of the one before it; chance only decides which one begins.
 
-With the palette Default, a spot draws the first or the second colour of the strip, unless that is
-black. Here it can have the same one as the last spot. As long as nobody has chosen any colours for
-the strip, Default is a rainbow.
+With the palette Default, a lamp draws the first or the second colour of the strip, unless that is
+black. As long as nobody has chosen any colours for the strip, Default is a rainbow.
 
 Source: FauxLed's own
 """
@@ -32,19 +32,18 @@ from fauxled.natives.runner_dark import spot_at
 def runner_random(course: Course, lamp: int, tick: int) -> Look:
     """Light the lamp that the spot has come to, in the colour that the spot has drawn."""
     spot = spot_at(course, lamp, tick)
-    return DARK if spot is None else Look(_drawn(course, spot))
+    return DARK if spot is None else Look(_drawn(course, tick))
 
 
-def _drawn(course: Course, spot: int) -> RGB:
-    """Return the colour that a spot has drawn.
+def _drawn(course: Course, tick: int) -> RGB:
+    """Return the colour that the lamp of this tick has drawn.
 
-    Nothing is remembered from one spot to the next. So every other spot draws from all colours, and
-    those between them from what the spots before and after them have left.
+    Every tick draws anew, so the colour changes at every lamp that the spot comes to. With two
+    colours they take turns, so a lamp never has the colour of the one before it.
     """
-    colors = course.pool(spot)
+    colors = course.pool(tick)
+    if len(colors) == 1:
+        return colors[0]
     if len(colors) == 2 and course.settings.palette:
-        return colors[(spot + int(2 * course.random())) % 2]
-    if len(colors) > 2 and spot % 2:
-        beside = _drawn(course, spot - 1), _drawn(course, spot + 1)
-        colors = tuple(color for color in colors if color not in beside)
-    return colors[int(course.random(spot) * len(colors))]
+        return colors[(tick + int(2 * course.random())) % 2]
+    return colors[min(int(course.random(tick) * len(colors)), len(colors) - 1)]

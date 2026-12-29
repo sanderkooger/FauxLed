@@ -104,40 +104,37 @@ async def test_one_spot_runs_and_all_other_lights_are_off(
     assert shown(hass, lights) == [0] * 5
 
 
-async def spots(
-    hass: HomeAssistant, clock: FakeTime, lights: list[FakeLight], count: int, first: int = 0
+async def colours(
+    hass: HomeAssistant, clock: FakeTime, lights: list[FakeLight], ticks: int, first: int = 0
 ) -> list[tuple[int, int, int]]:
-    """Return the colours of so many spots, which have five ticks each and light one light."""
+    """Return the colour of the spot in so many ticks, each of which lights one of the five."""
     drawn = []
-    for tick in range(5 * first, 5 * (first + count)):
+    for tick in range(first, first + ticks):
         await clock.passes(0.9)
         levels = {tick % 5: 255, **({(tick - 1) % 5: 1} if tick else {})}
         assert shown(hass, lights) == [levels.get(number, 0) for number in range(5)]
         drawn.append(lights[tick % 5].last["rgb_color"])
         await clock.passes(0.1)
-    runs = [drawn[begin : begin + 5] for begin in range(0, len(drawn), 5)]
-    assert all(run == run[:1] * 5 for run in runs)  # a spot takes its colour along
-    return [run[0] for run in runs]
+    return drawn
 
 
-async def test_every_spot_draws_a_colour_of_the_palette(
+async def test_every_lamp_that_lights_up_draws_a_colour_of_the_palette(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
     lights = lights_of(clock, latency=0.2)
     await start(hass, lights, "Runner Random", palette="Rainbow")
 
-    drawn = await spots(hass, clock, lights, 30)
+    drawn = await colours(hass, clock, lights, 30)
 
     assert {*drawn} == {*RAINBOW}
-    assert all(one != other for one, other in pairwise(drawn))
     # It is chance that decides, and not the order of the palette.
     steps = [(RAINBOW.index(b) - RAINBOW.index(a)) % 6 for a, b in pairwise(drawn)]
-    assert len({*steps}) == 5
-    # Another palette counts from the next tick on, also for the spot that is on its way.
+    assert len({*steps}) >= 4
+    # Another palette counts from the next tick on.
     await call(hass, "fauxled.set_palette", palette="Christmas")
     await clock.passes(5)
     red, green = (255, 0, 0), (0, 255, 0)
-    drawn = await spots(hass, clock, lights, 6, first=31)
+    drawn = await colours(hass, clock, lights, 6, first=35)
     assert drawn in ([red, green] * 3, [green, red] * 3)
     await stop(hass, clock)
 
@@ -150,15 +147,15 @@ async def test_with_the_palette_default_the_spots_have_the_colours_of_the_strip(
 
     # Nobody has chosen any on a new strip, so it begins with a rainbow.
     assert attribute(hass, "palette") == "Default"
-    assert len({*await spots(hass, clock, lights, 10)}) > 3
+    assert len({*await colours(hass, clock, lights, 10)}) > 3
 
     red, blue = (255, 0, 0), (0, 0, 255)
     await call(hass, "light.turn_on", rgb_color=red)  # with the colour picker of the strip
-    await clock.passes(5)  # the spot that is on its way changes its colour
-    assert await spots(hass, clock, lights, 4, first=11) == [red] * 4
+    await clock.passes(5)
+    assert await colours(hass, clock, lights, 4, first=15) == [red] * 4
     await call(hass, "fauxled.set_colors", color2=[*blue])
     await clock.passes(5)
-    drawn = await spots(hass, clock, lights, 16, first=16)
+    drawn = await colours(hass, clock, lights, 16, first=24)
     assert {*drawn} == {red, blue}
     assert drawn not in ([red, blue] * 8, [blue, red] * 8)
 
@@ -167,7 +164,7 @@ async def test_with_the_palette_default_the_spots_have_the_colours_of_the_strip(
     await call(hass, "fauxled.set_palette", palette="Rainbow")
     assert attribute(hass, "color_mode") == "brightness"
     await clock.passes(5)
-    assert len({*await spots(hass, clock, lights, 10, first=33)}) > 3
+    assert len({*await colours(hass, clock, lights, 10, first=45)}) > 3
     await stop(hass, clock)
 
 

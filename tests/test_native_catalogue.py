@@ -368,15 +368,21 @@ def never_twice_in_a_row(drawn: list[RGB]) -> bool:
 
 
 @pytest.mark.parametrize("direction", DIRECTIONS)
-def test_a_spot_keeps_the_colour_that_it_has_drawn(direction: str) -> None:
+def test_every_lamp_that_lights_up_draws_the_colour_of_its_tick(direction: str) -> None:
     on = course(RUNNER_RANDOM, direction=direction, seed=3)
-    # Back and forth, the way back is another spot, which begins next to the end.
-    way = 4 if direction == "back_and_forth" else on.places
 
-    seen = [{*lit.values()} for lit in spots(on, 40 * way)]
+    seen = [{*lit.values()} for lit in spots(on, 40)]
 
-    # So have both halves of the strip. A strip of any length draws the same, in every direction.
-    assert seen == [{color} for color in draws(on, 40) for _ in range(way)]
+    # A strip of any length draws the same, in every direction; both halves share a tick's colour.
+    assert seen == [{color} for color in draws(on, 40)]
+
+
+def test_the_lamps_of_a_pass_do_not_all_have_the_same_colour() -> None:
+    on = course(RUNNER_RANDOM, seed=3)
+
+    pass_colours = [next(iter(lit.values())) for lit in spots(on, 5)]
+
+    assert len({*pass_colours}) > 1
 
 
 def test_a_spot_draws_by_chance_and_not_in_the_order_of_the_palette() -> None:
@@ -387,8 +393,8 @@ def test_a_spot_draws_by_chance_and_not_in_the_order_of_the_palette() -> None:
     assert colors.keys() == {*RAINBOW}
     assert [*colors.values()] == pytest.approx([500] * 6, rel=0.1)
     steps = Counter((RAINBOW.index(b) - RAINBOW.index(a)) % 6 for a, b in pairwise(drawn))
-    assert steps.keys() == {1, 2, 3, 4, 5}
-    assert [*steps.values()] == pytest.approx([600] * 5, rel=0.1)
+    assert steps.keys() == {0, 1, 2, 3, 4, 5}
+    assert [*steps.values()] == pytest.approx([500] * 6, rel=0.15)
 
 
 def test_a_palette_has_all_the_colours_that_there_are() -> None:
@@ -401,8 +407,7 @@ def test_a_palette_has_all_the_colours_that_there_are() -> None:
         drawn = draws(on)
 
         assert {*drawn} <= ring, name
-        assert never_twice_in_a_row(drawn), name
-        # Two that nobody can tell apart are one. Else a spot could seem to have the same again.
+        # Two that nobody can tell apart are one. Else a lamp could seem to have the same again.
         same = [color for color in ring if color not in drawn]
         assert len(same) == {"Aurora": 1, "Breeze": 1}.get(name, 0), name
         assert all(min(apart(one, other) for other in drawn) < 0.004 for one in same), name
@@ -467,7 +472,8 @@ def test_a_palette_of_the_strips_own_colours_has_nothing_between_them(
     # wants to see these two.
     drawn = draws(course(RUNNER_RANDOM, palette=palette, color1=RED, color2=BLUE, color3=GREEN))
     assert {*drawn} == shown
-    assert never_twice_in_a_row(drawn) == (len(shown) > 1)
+    # Two colours take turns; with more of them, chance can give the same one twice.
+    assert never_twice_in_a_row(drawn) == (len(shown) == 2)
 
     drawn = draws(course(RUNNER_RANDOM, palette=palette, color1=RED, color3=GREEN))
     assert {*drawn} == without_black
@@ -475,15 +481,14 @@ def test_a_palette_of_the_strips_own_colours_has_nothing_between_them(
     assert {*draws(course(RUNNER_RANDOM, palette=palette, color1=BLACK))} == {WHITE}
 
 
-def test_a_random_palette_has_other_colours_after_every_six_spots() -> None:
+def test_a_random_palette_has_other_colours_after_every_six_ticks() -> None:
     on = course(RUNNER_RANDOM, palette=Meta.RANDOM_CYCLE, seed=7)
 
     drawn = draws(on)
 
-    for spot, color in enumerate(drawn):
-        begin = spot // 6 * 6
+    for tick, color in enumerate(drawn):
+        begin = tick // 6 * 6
         assert color in [on.color(number) for number in range(begin, begin + 6)]
-    assert never_twice_in_a_row(drawn)  # and not where one palette ends and the next one begins
 
 
 def test_a_strip_draws_the_same_again_and_another_strip_does_not() -> None:

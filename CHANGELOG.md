@@ -10,6 +10,14 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+### Fixed
+
+- **Runner Random now gives every lamp that lights up a colour of its own, drawn at random from the
+  palette.** It used to draw once per pass, so a spot kept its colour along the strip and only the
+  next spot had another one. With a palette of more than two colours, chance can now give two lamps
+  in a row the same colour; a palette of two colours still takes turns.
+  [What it draws](docs/guide.md#colours-by-chance)
+
 ## 0.9.0 — 29 December 2026
 
 ### Breaking change

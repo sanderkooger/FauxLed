@@ -321,7 +321,7 @@ six:
 | **Aurora 2 (native)** | The same, but livelier and in other colours | the same |
 | **Candle** | The whole strip flickers like the light of a flame, or every light like a candle of its own. | the first two colours, seconds per spot, intensity, width |
 | **Runner Dark** | One spot of light runs along the strip, and all other lights are off. Every spot has the next colour of the palette. | palette, seconds per spot, direction, intensity |
-| **Runner Random** | The same, but every spot [draws its colour by chance](#colours-by-chance). | the first two colours, palette, seconds per spot, direction, intensity |
+| **Runner Random** | The same, but every lamp that lights up [draws its colour by chance](#colours-by-chance). | the first two colours, palette, seconds per spot, direction, intensity |
 | **Runner Wave** | A wave of colours runs along the strip. Every light does what the one before it did, and none changes its brightness. | palette, seconds per spot, direction, intensity |
 
 - **With the palette `Default`**, each has colours that suit it: the three runners a rainbow, and
@@ -330,9 +330,10 @@ six:
 - **The runners take six colours from their palette**, which are equally far apart. In a rainbow,
   these are red, yellow, green, cyan, blue and magenta. All of them are shown as bright as the strip
   is, also where the palette is dark, and black gaps are left out.
-- **In Runner Dark and Runner Random, a spot keeps its colour on its way.** From the center outward
-  or from the ends inward, each half of the strip has a spot of its own, and both have the same
-  colour. The lights that the spot has left are really off, but the strip itself stays on.
+- **In Runner Dark, a spot keeps its colour on its way; in Runner Random, every lamp that lights up
+  draws a colour of its own.** From the center outward or from the ends inward, each half of the
+  strip has a spot of its own, and both are lit with the colour of that tick. The lights that the
+  spot has left are really off, but the strip itself stays on.
 - **Candle has no palette.** The flame has the first colour of the strip. When it ducks, it goes
   towards the second one, unless that is black.
 - **An effect comes to the lights one by one.** In its first tick there is only one light that takes
@@ -374,14 +375,17 @@ A calm wave from the middle to both ends, for a script or an automation:
 
 ### Colours by chance
 
-In **Runner Random**, a spot draws its colour when it sets off. What it can draw is up to the
-palette:
+In **Runner Random**, every lamp that lights up draws its colour by chance. What it can draw is up
+to the palette:
 
-| Palette | What a spot draws |
+| Palette | What a lamp that lights up draws |
 |---|---|
-| Any one that you choose, such as Rainbow | One of its six colours, but never the one that the last spot had |
-| One that has only two colours, such as Christmas or `* Colors 1&2` | The one that the last spot did not have, so they take turns |
-| `Default` | The first or the second colour of the strip. Here, two spots in a row can have the same one. |
+| Any one that you choose, such as Rainbow | One of its six colours, at random |
+| One that has only two colours, such as Christmas or `* Colors 1&2` | The one that the lamp before it did not have, so they take turns |
+| `Default` | The first or the second colour of the strip, at random. Here, two lamps in a row can have the same one. |
+
+- **With a palette of more than two colours, chance can give two lamps in a row the same colour.**
+  That is what chance does. A palette of two colours takes turns.
 
 - **The first colour is the one that you pick for the strip**, also if that is a white, and
   `fauxled.set_colors` sets the second one too. Black is never drawn. So as long as the second
@@ -499,7 +503,7 @@ way to the second colour.
 
 The auroras do not go back and forth, and run forward then. Candle has no direction. In Runner Dark,
 the spot turns round at the ends of the strip, and has the next colour on its way back. In Runner
-Random, it draws a new one there.
+Random, every lamp it comes to draws its own colour, on the way back too.
 
 ### Softness, depth and width
 

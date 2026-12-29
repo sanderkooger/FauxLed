@@ -10,6 +10,8 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+## 0.9.1 — 29 December 2026
+
 ### Fixed
 
 - **Runner Random now gives every lamp that lights up a colour of its own, drawn at random from the

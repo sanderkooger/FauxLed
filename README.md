@@ -5,7 +5,15 @@
 **A row of ordinary smart bulbs, turned into one programmable light strip, with effects that are
 made for bulbs — inside Home Assistant.**
 
-![Solid and the six effects on a strip of eight bulbs, a minute from top to bottom](docs/images/gallery.png)
+The six effects on a strip of eight bulbs (animated, drawn with `fauxled preview`):
+
+| **Aurora (native)** | **Aurora 2 (native)** |
+|:---:|:---:|
+| ![Aurora (native): northern lights drifting over the strip](docs/images/effects/aurora.gif) | ![Aurora 2 (native): a second aurora drifting over the strip](docs/images/effects/aurora-2.gif) |
+| **Candle** | **Runner Dark** |
+| ![Candle: the bulbs flicker like the light of a flame](docs/images/effects/candle.gif) | ![Runner Dark: one spot of light runs from bulb to bulb, the rest off](docs/images/effects/runner-dark.gif) |
+| **Runner Random** | **Runner Wave** |
+| ![Runner Random: one spot of light runs along the strip, its colour drawn at random from the palette](docs/images/effects/runner-random.gif) | ![Runner Wave: a wave of colours runs from bulb to bulb](docs/images/effects/runner-wave.gif) |
 
 ## The problem
 

@@ -219,7 +219,7 @@ This is in the popup, and all of it works with the keyboard too:
 | Effect | All effects, in the order of the list | Up and down, Home, End, the first letters of a name, and then Enter |
 | Seconds per spot | How fast a [native effect](#native-effects) is, in [seconds per spot](#seconds-per-spot). A higher number is slower. One command when you let go. It is not there in Solid. | Arrows for 0.1 seconds, Page Up and Page Down for 1 second, Home, End |
 | Palette | All palettes. The colours of the one that is on are larger, and also there while the list is closed. The four that are made of the strip's own colours, such as `* Color 1`, show those that it has now. | The same |
-| Bulbs | A row for each light of the strip, with its name and a slider for [its own brightness](#a-single-bulb). One command when you let go. At the very left, the bulb switches off. | The same as for the brightness |
+| Bulbs | A row for each light of the strip, with its name and a slider for [its own brightness](#a-single-bulb). One command when you let go. At the very left, the bulb switches off. As long as no effect is playing, a tap on the name opens [everything else that this bulb can do](#a-single-bulb); a long press opens that same dialog at any time. | On the slider, the same as for the brightness. On the name, Space or Enter. With an effect: Shift+Enter for its own card |
 | Direction | Where a [native effect](#native-effects) runs. It is only there if the effect has a direction. | The same as for the palette |
 
 A tap on Effect, Palette or Direction opens its list, and another one closes it. What your lights
@@ -245,18 +245,35 @@ Safari.
 
 ### A single bulb
 
-A slider below **Bulbs** does the same as the bulb's own dialog in Home Assistant: it calls
-`light.turn_on` for that bulb, and the strip is told nothing. How long that lasts depends on what
-the strip is doing:
+As long as no effect is playing, every bulb can have a look of its own. **Tap its name** below
+**Bulbs**. That opens Home Assistant's own dialog for this light, with its brightness, its colour
+and its colour temperature. When you close it, the popup is there again, for the next bulb. No
+effect is playing while the strip shows Solid, and while it is off.
+
+While an effect is playing, the names are grey, and a tap on one does nothing: the effect would soon
+paint over what you choose. A long press on the name (hold it for half a second, or Shift+Enter)
+still opens Home Assistant's own dialog for that bulb, also while an effect plays, to look at it or
+to set what outlasts the effect. In plain light, a long press opens the same dialog as a tap. The
+slider next to the name is always there. It does the same as the brightness in that dialog.
+
+Both tell only this one light something, with `light.turn_on`, and the strip is told nothing. How
+long that lasts depends on what the strip is doing:
 
 | The strip | The bulb |
 |---|---|
-| is off, or shows Solid | stays as you have set it |
+| is off, or shows Solid | keeps the brightness, the colour and the white that you have set |
+| starts an effect | becomes a part of it, whatever you have set |
 | runs an effect that is made of light, which are Candle and the auroras | goes back to the effect with one of its next commands |
 | runs Runner Wave, in which only colours change | keeps its brightness, and goes on in the colours of the effect. If you have switched it off, it comes on again. |
 | runs Runner Dark or Runner Random, in which most lights are off | stays as you have set it until the spot has come by. If you switch on a dark one, it is dark again after that. |
 
-The brightness of the strip is for all of its bulbs, so moving that slider makes them equal again.
+In Solid, the strip tells its bulbs only what you change there. Another brightness of the strip is
+for all bulbs, but each keeps its own colour. Another colour is for all of them too, but each keeps
+its own brightness. If you choose what the strip has already, nothing changes. **To make all bulbs
+the same again, switch the strip off and on.** They are also the same again after an effect, after a
+restart of Home Assistant and after a change of the [delivery mode](#delivery-mode), because nothing
+remembers what you have set by hand.
+
 If a bulb should always be darker than the others, use its [calibration](#options) instead.
 [Why it works like this](adr/0023-per-bulb-control.md#who-has-the-last-word)
 
@@ -321,7 +338,7 @@ six:
 | **Aurora 2 (native)** | The same, but livelier and in other colours | the same |
 | **Candle** | The whole strip flickers like the light of a flame, or every light like a candle of its own. | the first two colours, seconds per spot, intensity, width |
 | **Runner Dark** | One spot of light runs along the strip, and all other lights are off. Every spot has the next colour of the palette. | palette, seconds per spot, direction, intensity |
-| **Runner Random** | The same, but every lamp that lights up [draws its colour by chance](#colours-by-chance). | the first two colours, palette, seconds per spot, direction, intensity |
+| **Runner Random** | The same, but every light that the spot comes to [draws its colour by chance](#colours-by-chance). | the first two colours, palette, seconds per spot, direction, intensity |
 | **Runner Wave** | A wave of colours runs along the strip. Every light does what the one before it did, and none changes its brightness. | palette, seconds per spot, direction, intensity |
 
 - **With the palette `Default`**, each has colours that suit it: the three runners a rainbow, and
@@ -330,10 +347,10 @@ six:
 - **The runners take six colours from their palette**, which are equally far apart. In a rainbow,
   these are red, yellow, green, cyan, blue and magenta. All of them are shown as bright as the strip
   is, also where the palette is dark, and black gaps are left out.
-- **In Runner Dark, a spot keeps its colour on its way; in Runner Random, every lamp that lights up
-  draws a colour of its own.** From the center outward or from the ends inward, each half of the
-  strip has a spot of its own, and both are lit with the colour of that tick. The lights that the
-  spot has left are really off, but the strip itself stays on.
+- **In Runner Dark, a spot keeps its colour on its way. In Runner Random, it draws one at every
+  light.** From the center outward or from the ends inward, each half of the strip has a spot of its
+  own, and both have the same colour at any time. The lights that the spot has left are really off,
+  but the strip itself stays on.
 - **Candle has no palette.** The flame has the first colour of the strip. When it ducks, it goes
   towards the second one, unless that is black.
 - **An effect comes to the lights one by one.** In its first tick there is only one light that takes
@@ -375,26 +392,27 @@ A calm wave from the middle to both ends, for a script or an automation:
 
 ### Colours by chance
 
-In **Runner Random**, every lamp that lights up draws its colour by chance. What it can draw is up
-to the palette:
+In **Runner Random**, every light that the spot comes to draws its colour by chance. What it can
+draw is up to the palette:
 
-| Palette | What a lamp that lights up draws |
+| Palette | What a light draws |
 |---|---|
-| Any one that you choose, such as Rainbow | One of its six colours, at random |
-| One that has only two colours, such as Christmas or `* Colors 1&2` | The one that the lamp before it did not have, so they take turns |
-| `Default` | The first or the second colour of the strip, at random. Here, two lamps in a row can have the same one. |
+| Any one that you choose, such as Rainbow | One of its six colours |
+| One that has only two colours, such as Christmas or `* Colors 1&2` | The one that the light before it did not have, so they take turns |
+| `Default` | The first or the second colour of the strip. These do not take turns. |
 
-- **With a palette of more than two colours, chance can give two lamps in a row the same colour.**
-  That is what chance does. A palette of two colours takes turns.
-
+- **Two lights in a row can have the same colour**, unless there are only two colours that take
+  turns. Chance does not look at what the last light had.
+- **Where two colours take turns, a light can have the same one every time.** That is so if the
+  strip has an even number of lights, for example, or if the spot runs back and forth.
 - **The first colour is the one that you pick for the strip**, also if that is a white, and
   `fauxled.set_colors` sets the second one too. Black is never drawn. So as long as the second
-  colour is black, which it is on a new strip, all spots have the first one.
+  colour is black, which it is on a new strip, all lights have the first one.
 - **As long as you have not chosen any colour at all, `Default` is a rainbow**, as in the other
   runners.
 - **Each time that the effect begins, it draws the same colours again.** Another strip draws others.
 
-Red and blue spots by chance:
+Red and blue by chance:
 
 ```yaml
 - action: light.turn_on
@@ -419,7 +437,8 @@ Red and blue spots by chance:
 
 Next to WLED's 73 palettes, there is one of FauxLed's own: **Christmas**, in green and red. It is
 the last one in the list. In Runner Wave, the lights are red and green in turns, and all of them
-change in every tick. In Runner Dark and Runner Random, a red spot and a green one take turns:
+change in every tick. In Runner Random, a spot is red at one light and green at the next. In Runner
+Dark, a red spot and a green one take turns:
 
 ```yaml
 - action: light.turn_on
@@ -503,7 +522,7 @@ way to the second colour.
 
 The auroras do not go back and forth, and run forward then. Candle has no direction. In Runner Dark,
 the spot turns round at the ends of the strip, and has the next colour on its way back. In Runner
-Random, every lamp it comes to draws its own colour, on the way back too.
+Random, every light draws its colour on the way back too.
 
 ### Softness, depth and width
 
@@ -557,7 +576,7 @@ tick at the latest. What it has missed is not made up for, and the others do not
   just one for each tick if it answers slowly. So does a light for which you have turned off
   [**Fade between frames**](#options). To go dark, both just switch off.
 - **With the palette `* Random Cycle`**, the runners have six new colours in every round. In Runner
-  Random, that is after every six spots. The auroras keep those that they began with.
+  Random, that is after every six ticks. The auroras keep those that they began with.
 
 ## Services
 
@@ -944,7 +963,7 @@ within a second. FauxLed does not stop it.
 | "… cannot show all colours …" in the log | It is a white light, and shows what it can. Or you chose a [temperature](#white-light) that only other lights of the strip can show. |
 | "… does not take commands …" in the log | Home Assistant reports errors for this light. FauxLed keeps trying, at most 30 seconds apart. |
 | The colour of the strip changes nothing | Runner Wave, Runner Dark and the auroras take their colours from the palette, and so does Runner Random if you have chosen one. Choose Solid or Candle, or the palette `* Color 1`. |
-| In Runner Random, all spots have the same colour | With the palette `Default`, it only draws the colours of the strip, and there is [only one](#colours-by-chance). Choose a palette, or a second colour with `fauxled.set_colors`. |
+| In Runner Random, all lights have the same colour | With the palette `Default`, it only draws the colours of the strip, and there is [only one](#colours-by-chance). Choose a palette, or a second colour with `fauxled.set_colors`. |
 | The palette changes nothing | Solid and Candle have the colours of the strip. |
 | An effect is slower than "Seconds per spot" says | No tick is shorter than [half a second](#seconds-per-spot), and the master speed counts too. The sensor "Fades on time" says how long a tick is. |
 | In an effect, a light misses a colour now and then, or everything comes too late | Your lights or their network cannot carry so many commands. Choose [more seconds per spot](#seconds-per-spot). |

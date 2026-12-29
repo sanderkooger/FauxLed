@@ -201,7 +201,7 @@ No other light waits for it, and nothing is made up for.
 |---|---|
 | Runner Wave | The next one of six colours. The light after it gets the same one a tick later. |
 | Runner Dark | One of six colours if the spot has come to it, and otherwise nothing: it is dark ([ADR 0027](0027-the-pace-you-set.md#runner-dark)). |
-| Runner Random | The same, in a colour that the spot has drawn by chance ([ADR 0027](0027-the-pace-you-set.md#runner-random)) |
+| Runner Random | The same, but in a colour that this light has drawn by chance ([ADR 0027](0027-the-pace-you-set.md#runner-random)) |
 | Candle | The first colour, as bright as chance decides. The lower the flame ducks, the closer it comes to the second colour. All lights share a flame, or every few of them have one of their own. |
 | Aurora (native), Aurora 2 (native) | The colour that the light before it had, as bright as two swells make it that drift against each other. Both repeat themselves after 240 ticks. |
 

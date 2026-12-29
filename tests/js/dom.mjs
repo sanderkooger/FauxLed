@@ -14,7 +14,9 @@ class Style {
 export class FakeElement {
   constructor(tag = "") {
     this.localName = tag;
-    this.parentNode = null;
+    // Hidden from whoever prints an element. Otherwise a test that compares two of them would print
+    // the whole page when it fails, many times over, and seem to hang.
+    Object.defineProperty(this, "parentNode", { value: null, writable: true });
     this.childNodes = [];
     this.attributes = new Map();
     this.listeners = new Map();
@@ -76,18 +78,27 @@ export class FakeElement {
 
   // --- events ---
 
-  addEventListener(type, listener) {
-    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+  addEventListener(type, listener, { once, signal } = {}) {
+    const stop = () => this.listeners.set(type, this.listeners.get(type).filter((one) => one !== heard));
+    const heard = (event) => {
+      if (once) stop();
+      listener(event);
+    };
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), heard]);
+    signal?.addEventListener("abort", stop);
   }
 
+  /** What `fire()` makes goes up to the window, and an event of the card as far as in a browser. */
   dispatchEvent(event) {
-    event.target = this;
+    const { bubbles = true, composed = true } = event;
+    const set = (name, value) => Object.defineProperty(event, name, { value, configurable: true });
     let stopped = false;
-    event.stopPropagation = () => {
+    set("target", this);
+    set("stopPropagation", () => {
       stopped = true;
-    };
-    for (let node = this; node && !stopped; node = node.parentNode) {
-      event.currentTarget = node;
+    });
+    for (let node = this; node && !stopped; node = bubbles && above(node, composed)) {
+      set("currentTarget", node);
       for (const listener of node.listeners.get(event.type) ?? []) listener(event);
     }
     return !stopped;
@@ -119,7 +130,9 @@ export class FakeElement {
   }
 
   close() {
+    if (!this.open) return;
     this.open = false;
+    this.dispatchEvent({ type: "close", bubbles: false });
   }
 
   getContext() {
@@ -130,6 +143,12 @@ export class FakeElement {
       },
     };
   }
+}
+
+/** Returns what an event comes to next. Only one that is `composed` leaves a shadow root. */
+function above(node, composed) {
+  if (node.localName === "body") return globalThis.window;
+  return node.localName === "#shadow-root" && !composed ? null : node.parentNode;
 }
 
 /** What a browser knows about custom elements. */
@@ -155,6 +174,7 @@ export class Registry {
 
 globalThis.customElements = new Registry();
 globalThis.HTMLElement = FakeElement;
+globalThis.window = new FakeElement("window");
 globalThis.document = {
   focused: null,
   createElement: (tag) => new FakeElement(tag),
@@ -181,6 +201,13 @@ export function press(element, ...keys) {
     fire(element, "keydown", { key });
     fire(element, "keyup", { key });
   }
+}
+
+/** Presses Enter or the space bar. A browser makes a click of it, on a button that can be seen. */
+export function enter(element, key = "Enter") {
+  const { prevented } = fire(element, "keydown", { key });
+  fire(element, "keyup", { key });
+  if (element.localName === "button" && shown(element) && !prevented) fire(element, "click", { detail: 0 });
 }
 
 /** Puts a finger on an element and moves it to other places, without lifting it. */

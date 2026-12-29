@@ -22,7 +22,7 @@ effects, [ADR 0011](adr/0011-readback-or-send-only.md) about waiting for the lig
 [ADR 0020](adr/0020-the-legacy-prefix.md) about the names of effects, and old ones that stay valid,
 [ADR 0021](adr/0021-a-card-without-dependencies.md) about the card for dashboards,
 [ADR 0022](adr/0022-a-card-like-home-assistants-own.md) about how it looks and works,
-[ADR 0023](adr/0023-per-bulb-control.md) about the brightness of each bulb,
+[ADR 0023](adr/0023-per-bulb-control.md) about each bulb by itself,
 [ADR 0024](adr/0024-the-legacy-family-is-removed.md) about the removal of WLED's effects,
 [ADR 0025](adr/0025-the-tick-model.md) about the ticks that native effects are made of now,
 [ADR 0026](adr/0026-the-engine-and-its-backends.md) about the engine and its backends, and
@@ -215,7 +215,9 @@ it holds no state, and nothing in the integration knows whether there is a card.
 there for it: `gradients` of the list of palettes says where each palette has which colour, and
 `members` of the light which lights the strip has. The first comes from `gradient()` in the core's
 `palette.py`. With the second, the card changes the brightness of a single light, and tells that
-light itself and not the strip ([ADR 0023](adr/0023-per-bulb-control.md)). The attribute `controls`,
+light itself and not the strip. As long as no effect is playing, a tap on it also has Home Assistant
+open its own dialog for that light; a long press does that at any time
+([ADR 0023](adr/0023-per-bulb-control.md)). The attribute `controls`,
 which is there for everybody, decides whether the popup has a direction and the seconds per spot.
 The card finds the entities for these by the device of the strip
 ([ADR 0021](adr/0021-a-card-without-dependencies.md#which-entities-belong-to-a-strip)).

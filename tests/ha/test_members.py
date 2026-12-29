@@ -5,8 +5,10 @@ from typing import Any
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.entity_component import async_update_entity
 
-from fakes import FakeLight, FakeTime, add_lights, add_strip, call, keep_fading
+from fakes import FakeLight, FakeTime, add_lights, add_strip, call, control, keep_fading
+from fauxled.catalogue import CATALOGUE
 
 
 def members(hass: HomeAssistant) -> Any:
@@ -22,9 +24,18 @@ def level(hass: HomeAssistant, light: FakeLight) -> tuple[str, int | None]:
 
 
 async def by_hand(hass: HomeAssistant, light: FakeLight, **data: Any) -> None:
-    """Do what the card does for one lamp."""
+    """Do what the card does for one lamp, or Home Assistant's own dialog for it."""
     data = {"entity_id": light.entity_id, **data}
     await hass.services.async_call("light", "turn_on", data, blocking=True)
+
+
+def shows(hass: HomeAssistant, light: FakeLight) -> dict[str, Any]:
+    """Return what the light reports of itself: its brightness, and its colour or its white."""
+    state = hass.states.get(light.entity_id)
+    assert state is not None
+    mode = state.attributes.get("color_mode")
+    look = {"color_temp": "color_temp_kelvin", "xy": "xy_color"}.get(mode, "rgb_color")
+    return {name: state.attributes.get(name) for name in ("brightness", look)}
 
 
 async def stop(hass: HomeAssistant, clock: FakeTime) -> None:
@@ -154,6 +165,146 @@ async def test_plain_light_leaves_a_lamp_as_it_was_set(
     await stop(hass, clock)
 
 
+# What the dialog of a light can set, and what the light shows then. The strip has 200 and 3000 K.
+BY_HAND: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
+    "colour": ({"xy_color": (0.15, 0.06)}, {"brightness": 200, "xy_color": (0.15, 0.06)}),
+    "white": ({"color_temp_kelvin": 5000}, {"brightness": 200, "color_temp_kelvin": 5000}),
+    "brightness": ({"brightness": 51}, {"brightness": 51, "color_temp_kelvin": 3000}),
+    "colour_and_brightness": (
+        {"xy_color": (0.6, 0.3), "brightness": 20},
+        {"brightness": 20, "xy_color": (0.6, 0.3)},
+    ),
+}
+
+
+@pytest.mark.parametrize("mode", ["readback", "send_only"])
+@pytest.mark.parametrize(("data", "look"), BY_HAND.values(), ids=BY_HAND)
+async def test_plain_light_leaves_everything_that_a_lamp_was_set_to(
+    hass: HomeAssistant, clock: FakeTime, data: dict[str, Any], look: dict[str, Any], mode: str
+) -> None:
+    lights = [FakeLight(name, clock, modes=("color_temp", "xy"), latency=0.3) for name in "ab"]
+    entry = await add_strip(hass, *lights, delivery_mode=mode)
+    plain = {"effect": "Solid", "brightness": 200, "color_temp_kelvin": 3000}
+    switching = hass.async_create_task(call(hass, "light.turn_on", **plain))
+    await clock.passes(5)
+    await switching
+
+    setting = hass.async_create_task(by_hand(hass, lights[0], **data))
+    await clock.passes(1)
+    await setting
+    told = [len(light.calls) for light in lights]
+
+    async def is_left_alone(why: str) -> None:
+        await clock.passes(5)
+        assert [len(light.calls) for light in lights] == told, why
+        assert shows(hass, lights[0]) == look, why
+        assert shows(hass, lights[1]) == {"brightness": 200, "color_temp_kelvin": 3000}, why
+
+    await clock.passes(600)
+    await is_left_alone("10 minutes of frames")
+
+    lights[0].async_write_ha_state()  # as after a poll: once the same,
+    lights[0]._attr_extra_state_attributes = {"rssi": -60}
+    lights[0].async_write_ha_state()  # and once with something else
+    await is_left_alone("the lamp has reported its state")
+
+    await async_update_entity(hass, "light.shelf")
+    await async_update_entity(hass, lights[0].entity_id)
+    entry.runtime_data.async_tell()
+    await is_left_alone("the state of the strip was refreshed")
+
+    await call(hass, "light.turn_on")
+    await is_left_alone("the strip was switched on, which it is already")
+    await call(hass, "light.turn_on", **plain)
+    await is_left_alone("the strip was told what it shows already")
+    await control(hass, "select.shelf_palette", "Party")
+    await control(hass, "number.shelf_intensity", 7)
+    await is_left_alone("something was changed that plain light does not use")
+    await stop(hass, clock)
+
+
+async def test_the_strip_takes_back_what_it_changes_and_nothing_else(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    # The lamp is slow, so it cannot take every frame of a fade.
+    light = FakeLight("a", clock, modes=("color_temp", "xy"), latency=0.3)
+    entry = await add_strip(hass, light)
+    await call(hass, "light.turn_on", effect="Solid", brightness=200, color_temp_kelvin=3000)
+    await clock.passes(5)
+
+    async def dialog(**data: Any) -> None:
+        setting = hass.async_create_task(by_hand(hass, light, **data))
+        await clock.passes(1)
+        await setting
+
+    blue = {"xy_color": (0.15, 0.06)}
+    await dialog(**blue, brightness=51)
+    await call(hass, "light.turn_on", brightness=100, transition=3)
+    await clock.passes(5)
+    assert shows(hass, light) == {"brightness": 100, **blue}
+
+    await dialog(brightness=51)
+    await call(hass, "light.turn_on", color_temp_kelvin=4000, transition=3)
+    await clock.passes(5)
+    assert shows(hass, light) == {"brightness": 51, "color_temp_kelvin": 4000}
+    [fixture] = entry.runtime_data.fixtures
+    assert fixture.dropped  # so some of the frames had to be sent again
+
+    await stop(hass, clock)
+
+
+@pytest.mark.parametrize("what", ["off and on", "an effect", "a restart", "another delivery mode"])
+async def test_nothing_remembers_what_a_lamp_was_set_to(
+    hass: HomeAssistant, clock: FakeTime, what: str
+) -> None:
+    lights = [FakeLight(name, clock, modes=("color_temp", "xy")) for name in "ab"]
+    entry = await add_strip(hass, *lights)
+    await call(hass, "light.turn_on", effect="Solid", brightness=200, color_temp_kelvin=3000)
+    await clock.passes(5)
+    await by_hand(hass, lights[0], xy_color=(0.15, 0.06), brightness=51)
+
+    if what == "off and on":
+        await stop(hass, clock)
+        await call(hass, "light.turn_on")
+    elif what == "an effect":
+        await call(hass, "light.turn_on", effect="Runner Wave")
+        await clock.passes(10)
+        await call(hass, "light.turn_on", effect="Solid")
+    elif what == "a restart":  # which sets up all entries anew, and so does another list of lights
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+    else:
+        await control(hass, "select.shelf_delivery_mode", "send_only")
+    await clock.passes(5)
+
+    # So this is how all lamps get the same look again.
+    plain = {"brightness": 200, "color_temp_kelvin": 3000}
+    assert [shows(hass, light) for light in lights] == [plain, plain]
+    await stop(hass, clock)
+
+
+async def test_a_lamp_can_have_its_own_colour_while_its_strip_is_off(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    lights = [FakeLight(name, clock, modes=("color_temp", "xy")) for name in "ab"]
+    await add_strip(hass, *lights)
+    await call(hass, "light.turn_on", effect="Solid", brightness=200, color_temp_kelvin=3000)
+    await clock.passes(5)
+    await stop(hass, clock)
+    told = [len(light.calls) for light in lights]
+
+    await by_hand(hass, lights[0], xy_color=(0.15, 0.06), brightness=51)
+    await clock.passes(600)
+
+    assert shows(hass, lights[0]) == {"brightness": 51, "xy_color": (0.15, 0.06)}
+    assert [len(light.calls) for light in lights] == [told[0] + 1, told[1]]
+
+    await call(hass, "light.turn_on")  # and then it is a part of the strip again
+    await clock.passes(5)
+    assert shows(hass, lights[0]) == {"brightness": 200, "color_temp_kelvin": 3000}
+    await stop(hass, clock)
+
+
 async def test_a_lamp_can_be_on_while_its_strip_is_off(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
@@ -185,6 +336,38 @@ async def test_an_effect_that_dims_the_lamps_takes_a_lamp_back(
 
     assert any("brightness" in one.data for one in lights[0].calls[told:])
     assert level(hass, lights[0]) != ("on", 3)
+    await stop(hass, clock)
+
+
+@pytest.mark.parametrize("mode", ["readback", "send_only"])
+@pytest.mark.parametrize("effect", [one.name for one in CATALOGUE.values() if one.name != "Solid"])
+async def test_every_effect_takes_the_lamps_whatever_they_were_set_to(
+    hass: HomeAssistant, clock: FakeTime, effect: str, mode: str
+) -> None:
+    lights = [FakeLight(name, clock, modes=("color_temp", "xy")) for name in "abcde"]
+    await add_strip(hass, *lights, delivery_mode=mode)
+    await call(hass, "light.turn_on", effect="Solid", brightness=255, color_temp_kelvin=3000)
+    await clock.passes(5)
+    green = {"xy_color": (0.17, 0.7)}  # which is in none of them
+    for light in lights:
+        await by_hand(hass, light, **green, brightness=2)
+        assert shows(hass, light) == {"brightness": 2, **green}
+
+    await call(hass, "light.turn_on", effect=effect)
+    await clock.passes(20)
+    for light in lights:
+        look = shows(hass, light)
+        assert look["brightness"] != 2
+        assert look.get("xy_color") != green["xy_color"]
+
+    told = len(lights[0].calls)
+    await by_hand(hass, lights[0], **green)
+    await clock.passes(60)
+    assert len(lights[0].calls) > told + 1
+    # An effect sends only what it changes (S5), and a flame has one colour as long as nobody
+    # chooses a second one. So this is the only one that leaves the colour as it is.
+    is_green = shows(hass, lights[0]).get("xy_color") == green["xy_color"]
+    assert is_green == (effect == "Candle")
     await stop(hass, clock)
 
 

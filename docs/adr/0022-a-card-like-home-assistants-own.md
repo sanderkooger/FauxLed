@@ -17,9 +17,11 @@ one for WLED's speed is gone with these effects ([ADR 0024](0024-the-legacy-fami
    control at a time: the brightness, the colour or the colour temperature. The dots below it choose
    which. Then come eight preset colours and the effect.
 4. **Palette, direction, the pace of the effect and the bulbs are all that we add.** The first two
-   are lists like the one of the effects. The pace is [a thin slider](#the-pace-of-the-effect), right
-   below the effect. Each bulb has [one too](0023-per-bulb-control.md), below the palette.
-   *(Amended on 27 December 2026: up to 0.5.1, the popup had no pace and no bulbs.)*
+   are lists like the one of the effects. The pace is [a thin slider](#the-pace-of-the-effect),
+   right below the effect. Each bulb has [one too](0023-per-bulb-control.md), below the palette.
+   *(Amended on 27 December 2026: up to 0.5.1, the popup had no pace and no bulbs. Amended on 29
+   December 2026: as long as no effect is playing, the name of a bulb opens
+   [its own dialog](0023-per-bulb-control.md#the-dialog-of-a-bulb).)*
 5. **Nothing was copied.** We measured in a browser what Home Assistant shows, looked at the actions
    that it sends, and drew and wrote all of it ourselves.
 
@@ -96,7 +98,9 @@ The first dot calls `light.toggle`. The other three choose the control:
 | The lights cannot do what was chosen | the brightness, until they can again |
 
 Home Assistant's dialog always begins with the brightness. A control has its value above it, as in
-"Brightness · 44 %", and there is no dot for what the lights cannot do.
+"Brightness · 44 %", and there is no dot for what the lights cannot do. So that one sees all this,
+the popup always opens at its top. *(Amended on 29 December 2026: browsers remember how far it was
+scrolled, and it began there before.)*
 
 ### Their measures, and those of the rest
 

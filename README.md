@@ -45,7 +45,7 @@ whiten, that works in scenes, scripts, automations and voice, like any other lig
   too where the bulbs have a white channel, as IKEA's colour bulbs do. **Solid** is the first
   effect in the list, as plain light should be.
 - **Six effects for bulbs that answer slowly**: **Runner Wave**, a wave of colours, **Runner Dark**,
-  a single spot of light that runs along a dark strip, **Runner Random**, where every spot draws its
+  a single spot of light that runs along a dark strip, **Runner Random**, where each bulb draws its
   colour by chance, **Candle**, which flickers, and two auroras, **Aurora (native)** and
   **Aurora 2 (native)**. A bulb gets one command a second instead of ten, and fades until the next
   one. On five real bulbs, a wave that was sent like that by hand was completely smooth, and since
@@ -167,8 +167,7 @@ The decisions behind it, each with its reasons and measurements:
   dependencies
 - [ADR 0022](docs/adr/0022-a-card-like-home-assistants-own.md): why it looks and works like Home
   Assistant's own
-- [ADR 0023](docs/adr/0023-per-bulb-control.md): the brightness of each bulb, without a service of our
-  own
+- [ADR 0023](docs/adr/0023-per-bulb-control.md): each bulb by itself, without a service of our own
 - [ADR 0024](docs/adr/0024-the-legacy-family-is-removed.md): why WLED's effects are gone, and what a
   strip shows that had one
 - [ADR 0025](docs/adr/0025-the-tick-model.md): one command for each light in each tick

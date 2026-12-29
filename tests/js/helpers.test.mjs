@@ -16,6 +16,7 @@ import {
   hasPace,
   hsAt,
   hsToRgb,
+  isPlaying,
   kelvinToRgb,
   membersOf,
   numberAt,
@@ -191,6 +192,17 @@ test("the state is in the language and the numbers of the user", () => {
   };
 
   assert.deepEqual(statusOf(hass, light({ seconds_per_spot: 0.7 })), ["Aan", "Aurora (native)", "0,7 s/spot"]);
+});
+
+test("plain light is no effect, and neither is a strip that is off", () => {
+  const { effect_list: effects } = LIGHT.attributes;
+
+  assert.deepEqual(effects.filter((effect) => !isPlaying(light({ effect }))), ["Solid"]);
+  assert.equal(isPlaying(light({ effect: null }, "off")), false);
+  assert.equal(isPlaying(light({}, "off")), false); // whatever such a light says about an effect
+  assert.equal(isPlaying({ state: "on", attributes: {} }), false); // a light without effects
+  assert.equal(isPlaying({ state: "unavailable", attributes: {} }), false);
+  assert.equal(isPlaying(undefined), false);
 });
 
 // --- what its lights can show --------------------------------------------------------------------

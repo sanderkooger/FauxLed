@@ -12,6 +12,10 @@ Runner Dark was called Dark Runner, and Runner Wave was called Runner
 ([ADR 0024](0024-the-legacy-family-is-removed.md#effects-with-another-name)).
 [Runner Random](#runner-random) is new since then.
 
+*Amended on 29 December 2026:* In Runner Random, every light that the spot comes to draws a colour.
+In 0.9.0, a spot drew one for its whole way. Decision 5, [that section](#runner-random) with its
+numbers, and [what else we thought of](#what-else-we-thought-of) are as they are since 0.9.1.
+
 ## Decision
 
 1. **A tick is as long as somebody wants**: the seconds per spot, divided by the master speed and
@@ -27,8 +31,8 @@ Runner Dark was called Dark Runner, and Runner Wave was called Runner
    down to its faintest light first, and is switched off when the next tick begins. The strip itself
    stays on.
 5. **Runner Dark is the first effect that does.** One spot of light runs from light to light, and
-   all the others are off. Runner Random is the second one: it runs in the same way, and every spot
-   draws its colour by chance.
+   all the others are off. Runner Random is the second one: it runs in the same way, and every light
+   that the spot comes to draws its colour by chance.
 
 Codes such as S6 refer to [requirements.md](../requirements.md).
 
@@ -179,35 +183,36 @@ there were. These are the most flashes that there were in any second:
 ## Runner Random
 
 Whoever has seen Runner Dark may like its spot, and wish that it did not have the colours of a
-rainbow one after another. So there is an effect in which every spot draws its colour by chance. All
-else is as in Runner Dark, and only the palette decides what a spot can draw:
+rainbow one after another. So there is an effect in which every light that the spot comes to draws
+its colour by chance. All else is as in Runner Dark, and only the palette decides what a light can
+draw:
 
 | Palette | What there is to draw | How |
 |---|---|---|
-| Any one that is stored, such as Rainbow | The six colours of its ring | Never the one that the last spot had |
-| `* Random Cycle` | The six of its ring, and six others after every six spots | The same |
+| Any one that is stored, such as Rainbow | The six colours of its ring | Chance alone, so the same one can come again at once |
+| `* Random Cycle` | The six of its ring, and six others after every six ticks | The same |
 | `* Color 1`, `* Colors 1&2`, `* Color Gradient`, `* Colors Only` | The strip's own colours that it is made of, but not black, and nothing between them | The same |
 | Any of these with only two colours, such as Christmas | These two | They take turns, and chance decides which one begins |
-| `Default`, once somebody has chosen the first or the second colour of the strip | These two, or only one if the other is black | Chance alone, so the same one can come again at once |
+| `Default`, once somebody has chosen the first or the second colour of the strip | These two, or only one if the other is black | Chance alone |
 | `Default` on a strip where nobody has | The same as with Rainbow | The same as with Rainbow |
 
-- **A spot draws its colour when it sets off, and keeps it.** The colour follows from the number of
-  the spot and from the seed of the strip, and from nothing else. So the effect still is a pure
-  function, and neither a restart nor another pace changes what is drawn. Both halves of a strip
-  have the same colour, and back and forth, every way is a new spot.
-- **It never repeats a colour, and yet remembers nothing.** To work out what the last spot had, one
-  would have to go back to the first one, and that takes longer the longer the effect runs. So every
-  other spot draws from all colours, and those between them from what the two spots beside them have
-  left. All colours come equally often, and so does every step from one to another.
-- **Two colours can only take turns then.** That is different with `Default`, where chance alone
-  decides. If the two colours of a strip took turns there as well, nothing would be random.
+- **Every tick has a colour of its own.** It follows from the number of the tick and from the seed
+  of the strip, and from nothing else. So the effect still is a pure function, and neither a restart
+  nor another pace changes what is drawn. Both halves of a strip have the same colour.
+- **Two colours take turns**, from one tick to the next. So it makes no difference where the spot
+  runs, or whether somebody sends it somewhere else on its way. But if it always takes an even
+  number of ticks until it is back at a light, that light has the same one of the two every time.
+  That is so on a strip of six lights, for example, and back and forth on any that has more than
+  one.
+- **With `Default`, chance alone decides between two colours as well.** If those of a strip took
+  turns there, nothing would be random.
 - **`Default` is a rainbow until somebody has chosen a colour.** A new strip is orange, and its
-  second colour is black. So all spots would be orange, and nobody would see what the effect does.
+  second colour is black. So all lights would be orange, and nobody would see what the effect does.
   Whoever wants that orange and nothing else can have it with `* Color 1`. The rule is in
   `Course.palette`, and holds for every effect that declares a palette and both of these colours.
 - **Colours count as one if they are less than a degree apart** on the colour circle. The ring of
-  WLED's palette Aurora has two of these, `#01FF8C` and `#02FF8C`. A spot could draw one after the
-  other, and everybody would see the same colour twice.
+  WLED's palette Aurora has two of these, `#01FF8C` and `#02FF8C`. If they counted as two, this
+  green would come twice as often as any other colour.
 - **The colour picker of the strip is there while it matters**, which is with `Default` and with the
   palettes that are made of the strip's own colours.
 
@@ -216,8 +221,8 @@ Its lights go on and off like those of Runner Dark. We have counted its flashes 
 
 | 4,400 settings each | None or one | Two | Three | More |
 |---|---|---|---|---|
-| Ticks of half a second | 2,724 | 1,310 | 366 | 0 |
-| Ticks of a second | 3,708 | 692 | 0 | 0 |
+| Ticks of half a second | 2,854 | 1,285 | 261 | 0 |
+| Ticks of a second | 3,725 | 675 | 0 | 0 |
 
 ## What else we thought of
 
@@ -229,14 +234,19 @@ Its lights go on and off like those of Runner Dark. We have counted its flashes 
   slower pace.
 - **Leaving lights at their faintest instead of switching them off.** That is one command less, but
   a bulb at its faintest can be seen in a dark room.
-- **Another colour for a spot in every tick.** Then it would be a new spot each time, and nothing
-  would seem to run.
+- **A spot that keeps the colour that it has drawn.** Runner Random was like that in 0.9.0, because
+  a spot with another colour in every tick might not seem to run. But then it "does the exact same
+  thing as the dark runner", as Sander said, and only its colours came in another order. What was
+  asked for is this: "every time a spot comes on it takes a random color out of the palette".
+- **Never the same colour twice in a row, also with more than two.** The spots of 0.9.0 drew theirs
+  like that. Now chance decides alone, as it was asked for. With six colours, one light in six has
+  the colour of the one before it.
 
 ## Left open
 
 - **How well the pace is kept on real bulbs.** Version 0.8.0 has run on them, with Runner Dark, and
-  what came of it is not written down yet. All numbers in this record come from simulated lights,
-  except for those [above](#why). Runner Random has not been on real bulbs at all.
+  what came of it is not written down yet. Nor is how Runner Random looks on them. All numbers in
+  this record come from simulated lights, except for those [above](#why).
 - **What the 0.6 seconds are made of.** In [the benchmark](../../Benchmarks.md), that is how long
   Home Assistant's call took to return, with five bulbs that were told something all the time. A
   single call takes 0.12. This would fit if the calls were carried out one after another. Then the

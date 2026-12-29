@@ -8,8 +8,9 @@
 //
 // docs/guide.md#the-fauxled-card says how to use it, and docs/adr/0021 why it is made like this. It
 // knows Home Assistant only by what a card is given: setConfig(), and `hass` with the states, the list
-// of entities and callService(). Everything above the class Control is a plain function, for the tests
-// in tests/js.
+// of entities and callService(). Besides that, it knows two events: "hass-more-info" opens the dialog
+// of an entity, and "dialog-closed" says that one is closed. Everything above the class Control is a
+// plain function, for the tests in tests/js.
 
 const TYPE = "fauxled-card";
 const PAUSE = 500; // ms from one service call to the next while a finger is moving
@@ -82,12 +83,18 @@ export function percentOf(light) {
   return typeof brightness === "number" ? clamp(Math.round(brightness / 2.55), 1, 100) : 100;
 }
 
+/** Returns whether an effect is playing. Solid is plain light, and a strip that is off plays none. */
+export function isPlaying(light) {
+  const effect = light?.attributes.effect;
+  return isOn(light) && Boolean(effect) && effect !== "Solid";
+}
+
 /** Returns what goes below the name: on or off, the effect, and how fast that is. */
 export function statusOf(hass, light) {
   if (!light) return ["Not found"];
   const { state, attributes } = light;
   const parts = [hass.formatEntityState?.(light) ?? state[0].toUpperCase() + state.slice(1)];
-  if (isOn(light) && attributes.effect && attributes.effect !== "Solid") {
+  if (isPlaying(light)) {
     parts.push(attributes.effect);
     const seconds = attributes.seconds_per_spot;
     if (typeof seconds === "number" && attributes.controls?.seconds_per_spot !== undefined) {
@@ -304,6 +311,15 @@ export function kelvinToRgb(kelvin) {
     const part = Math.max(channel, 0) / Math.max(...light);
     return Math.round(255 * (part <= 0.0031308 ? part * 12.92 : 1.055 * part ** (1 / 2.4) - 0.055));
   });
+}
+
+/**
+ * Returns the CSS of the colour that a light shows, at its brightest. Nobody could see one that is
+ * as good as white. Then it is nothing, and the light has the colour of the theme.
+ */
+function tintOf(light) {
+  const [hue, saturation] = rgbToHs((isOn(light) && light.attributes.rgb_color) || [0, 0, 0]);
+  return saturation > 40 ? rgb(hsToRgb([hue, saturation])) : "";
 }
 
 /** Returns the CSS of all whites from the warmest to the coolest. */
@@ -877,19 +893,42 @@ class Pace {
   }
 }
 
-/** A row for one bulb: its name, and a slider for its own brightness. */
+/**
+ * A row for one bulb: its name, a button for its own controls, and a slider for its brightness. While
+ * no effect is playing, a tap on the button opens everything that the bulb can do. While one is
+ * playing, a tap does nothing because the effect would paint over what one has chosen, but a long
+ * press still opens the bulb's own card, for looking and for what outlasts the effect.
+ */
 class Bulb {
-  constructor(id, send) {
+  constructor(id, send, ask) {
     this.id = id;
+    this.playing = false;
+    this.button = el("button", {
+      class: "open",
+      type: "button",
+      "aria-haspopup": "dialog",
+      "aria-keyshortcuts": "Shift+Enter",
+    });
+    this.stop = pressable(
+      this.button,
+      () => {
+        if (!this.playing) ask(id);
+      },
+      () => ask(id),
+    );
     this.name = el("span", { class: "name" });
     this.slider = brightness((service, data) => send(service, data, id), "thin");
-    this.element = el("div", { class: "bulb" }, this.name, this.slider.element);
+    this.element = el("div", { class: "bulb" }, this.button, this.name, this.slider.element);
   }
 
-  show({ name, state }) {
+  show({ name, state }, playing) {
+    this.playing = playing;
+    mark(this.button, "aria-label", playing ? `${name}: hold for its own card` : `${name}: all controls`);
     write(this.name, name);
     mark(this.element, "title", name); // a long one is cut off
     mark(this.element, "data-on", isOn(state));
+    mark(this.element, "data-playing", playing);
+    this.element.style.setProperty("--own", tintOf(state));
     mark(this.slider.element, "aria-label", name);
     this.slider.disable(!isUsable(state));
     this.slider.show(percentOf(state));
@@ -900,24 +939,32 @@ class Bulb {
 class Bulbs {
   #rows = [];
 
-  constructor(send) {
+  constructor(send, ask) {
     this.send = send;
+    this.ask = ask;
     this.list = el("div");
     this.element = el("section", { class: "bulbs", role: "group", "aria-label": "Bulbs" }, el("p", {}, "Bulbs"), this.list);
   }
 
-  show(members) {
+  show(members, playing) {
     this.element.hidden = !members.length;
     if (members.map(({ id }) => id).join() !== this.#rows.map(({ id }) => id).join()) {
       this.drop(); // a finger may still be on one that goes away
-      this.#rows = members.map(({ id }) => new Bulb(id, this.send));
+      this.#rows = members.map(({ id }) => new Bulb(id, this.send, this.ask));
       this.list.replaceChildren(...this.#rows.map((row) => row.element));
     }
-    this.#rows.forEach((row, i) => row.show(members[i]));
+    this.#rows.forEach((row, i) => row.show(members[i], playing));
+  }
+
+  focus(id) {
+    this.#rows.find((row) => row.id === id)?.button.focus({ preventScroll: true });
   }
 
   drop() {
-    for (const { slider } of this.#rows) slider.drop();
+    for (const row of this.#rows) {
+      row.stop();
+      row.slider.drop();
+    }
   }
 }
 
@@ -941,7 +988,7 @@ class Preset {
 class Popup {
   #control = "level"; // the one that was chosen: a key of `panels`
 
-  constructor(send) {
+  constructor(send, ask) {
     this.name = el("h2", { id: "popup-name" });
     this.state = el("p", { class: "state" });
     const close = el("button", { class: "round", type: "button", "aria-label": "Close" }, drawing(CLOSE));
@@ -997,35 +1044,36 @@ class Popup {
     this.pace = new Pace(send);
     const select = (option, { entity }) => send("select.select_option", { option }, entity);
     this.palette = new Choice("Palette", select);
-    this.bulbs = new Bulbs(send);
+    this.bulbs = new Bulbs(send, ask);
     this.direction = new Choice("Direction", select);
     this.choices = [this.effects, this.palette, this.direction];
     for (const choice of this.choices) {
       choice.onopen = () => this.#close((other) => other !== choice);
     }
 
+    this.body = el(
+      "div",
+      { class: "body" },
+      ...Object.values(this.panels).map((one) => one.element),
+      el(
+        "div",
+        { class: "dots", role: "group", "aria-label": "What to change" },
+        this.toggle,
+        el("span", { class: "gap" }),
+        ...Object.values(this.dots),
+      ),
+      this.group,
+      this.effects.element,
+      this.pace.element,
+      this.palette.element,
+      this.bulbs.element,
+      this.direction.element,
+    );
     this.element = el(
       "dialog",
       { "aria-labelledby": "popup-name" },
       el("header", {}, close, el("div", { class: "title" }, this.name, this.state), this.power),
-      el(
-        "div",
-        { class: "body" },
-        ...Object.values(this.panels).map((one) => one.element),
-        el(
-          "div",
-          { class: "dots", role: "group", "aria-label": "What to change" },
-          this.toggle,
-          el("span", { class: "gap" }),
-          ...Object.values(this.dots),
-        ),
-        this.group,
-        this.effects.element,
-        this.pace.element,
-        this.palette.element,
-        this.bulbs.element,
-        this.direction.element,
-      ),
+      this.body,
     );
     close.addEventListener("click", () => this.close());
     this.power.addEventListener("click", () => {
@@ -1057,6 +1105,13 @@ class Popup {
     this.#turn(controlOf(this.light));
     // The browser keeps the focus in here, closes it with Escape, and then gives the focus back.
     this.element.showModal();
+    this.body.scrollTop = 0; // the browser remembers how far it was scrolled
+  }
+
+  /** Opens it as it was when it was closed, with the focus on the row of a bulb. */
+  reopen(id) {
+    this.element.showModal();
+    this.bulbs.focus(id);
   }
 
   close() {
@@ -1134,7 +1189,7 @@ class Popup {
     this.palette.entity = palette.id;
     const palettes = isUsable(palette.state) ? palettesOf(palette.state, light) : [];
     this.palette.show(palettes, matters("palette") ? "" : unused("the palette"));
-    this.bulbs.show(membersOf(light, hass.states));
+    this.bulbs.show(membersOf(light, hass.states), isPlaying(light));
     this.direction.entity = direction.id;
     const ways = isUsable(direction.state) && matters("direction") ? direction.state : undefined;
     this.direction.show(
@@ -1154,6 +1209,7 @@ export class FauxledCard extends (globalThis.HTMLElement ?? class {}) {
   #hass;
   #watched = []; // the IDs of all entities that the card shows
   #popup;
+  #away; // an AbortController while Home Assistant shows its own dialog instead of the popup
   #letGo;
   #send = (service, data = {}, entity = this.#config.entity) => {
     const [domain, name] = service.split(".");
@@ -1179,18 +1235,18 @@ export class FauxledCard extends (globalThis.HTMLElement ?? class {}) {
       () => this.#open(),
     );
     this.level = brightness(this.#send);
-    const open = el("button", {
+    this.opener = el("button", {
       class: "open",
       type: "button",
       "aria-labelledby": "name state",
       "aria-haspopup": "dialog",
     });
-    open.addEventListener("click", () => this.#open());
+    this.opener.addEventListener("click", () => this.#open());
     // The button lies under everything else, so the whole tile opens the popup, save the icon and the
     // slider.
     const state = el("span", { class: "state", id: "state" }, this.state, this.more);
     const row = el("div", { class: "row" }, this.icon, el("span", { class: "text" }, this.name, state));
-    this.tile = el("div", { class: "tile" }, open, el("div", { class: "content" }, row, this.level.element));
+    this.tile = el("div", { class: "tile" }, this.opener, el("div", { class: "content" }, row, this.level.element));
     this.attachShadow({ mode: "open" }).append(el("style", {}, STYLE), this.tile);
   }
 
@@ -1206,7 +1262,7 @@ export class FauxledCard extends (globalThis.HTMLElement ?? class {}) {
       const id = config[option];
       if (id && !`${id}`.startsWith(`${domain}.`)) throw new Error(`The ${option} has to be a ${domain} entity`);
     }
-    this.#popup?.close();
+    this.#leave();
     this.#config = config;
     this.icon.replaceChildren(drawing(ICONS[icon || "bulb"]));
     this.#show();
@@ -1259,7 +1315,7 @@ export class FauxledCard extends (globalThis.HTMLElement ?? class {}) {
   disconnectedCallback() {
     this.#letGo();
     this.level.drop();
-    this.#popup?.close();
+    this.#leave();
   }
 
   // --- what one sees ---
@@ -1270,11 +1326,41 @@ export class FauxledCard extends (globalThis.HTMLElement ?? class {}) {
 
   #open() {
     if (!this.#popup) {
-      this.#popup = new Popup(this.#send);
+      this.#popup = new Popup(this.#send, (id) => this.#ask(id));
       this.shadowRoot.append(this.#popup.element);
       this.#show();
     }
+    this.#away?.abort();
     this.#popup.open();
+  }
+
+  /** Closes the popup for good. */
+  #leave() {
+    this.#away?.abort();
+    this.#popup?.close();
+  }
+
+  /**
+   * Has Home Assistant open its own dialog for a bulb. The popup makes room, because in older
+   * versions it would cover that dialog. It comes back when that is closed, so that one can go on
+   * with the next bulb. If somebody goes on to something else, it stays closed.
+   */
+  #ask(id) {
+    this.#leave();
+    const what = { bubbles: true, composed: true, detail: { entityId: id } };
+    this.dispatchEvent(new CustomEvent("hass-more-info", what));
+    this.#away = new AbortController();
+    const { signal } = this.#away;
+    window.addEventListener("hass-more-info", () => this.#away.abort(), { signal });
+    window.addEventListener("dialog-closed", (event) => this.#return(event, id), { signal });
+  }
+
+  #return({ detail }, id) {
+    if (detail?.dialog !== "ha-more-info-dialog") return; // one that was opened from there
+    this.#away.abort();
+    this.#popup.reopen(id);
+    // The browser would give the focus back to the dialog of Home Assistant, which is gone by then.
+    this.#popup.element.addEventListener("close", () => this.opener.focus(), { once: true });
   }
 
   #show() {
@@ -1297,8 +1383,6 @@ export class FauxledCard extends (globalThis.HTMLElement ?? class {}) {
       status: statusOf(this.#hass, light),
       companions,
     };
-    const color = isOn(light) && light.attributes.rgb_color;
-    const [hue, saturation] = rgbToHs(color || [0, 0, 0]);
     write(this.name, seen.name);
     const [state, ...more] = seen.status;
     write(this.state, state);
@@ -1307,8 +1391,7 @@ export class FauxledCard extends (globalThis.HTMLElement ?? class {}) {
     mark(this.tile, "data-on", isOn(light));
     mark(this.icon, "aria-checked", String(isOn(light)));
     mark(this.icon, "aria-disabled", !isUsable(light) && "true");
-    // Nobody could see an icon that is as good as white, so then it has the colour of the theme.
-    this.style.setProperty("--tint", saturation > 40 ? rgb(hsToRgb([hue, saturation])) : "");
+    this.style.setProperty("--tint", tintOf(light));
     this.level.disable(!isUsable(light));
     this.level.show(percentOf(light));
     this.#popup?.show(seen);
@@ -1326,7 +1409,8 @@ const STYLE = `
 :host {
   display: block;
   height: 100%;
-  --on: var(--tint, var(--state-light-active-color, var(--state-light-on-color, #ffc107)));
+  --lit: var(--state-light-active-color, var(--state-light-on-color, #ffc107));
+  --on: var(--tint, var(--lit));
   --off: var(--state-inactive-color, var(--state-icon-color, #9e9e9e));
   --text: var(--primary-text-color, #212121);
   --paper: var(--primary-background-color, #fafafa);
@@ -1545,12 +1629,13 @@ canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
 .pace p { display: flex; justify-content: space-between; gap: 12px; }
 .pace .value { color: var(--faint); }
 .bulbs { padding: 10px 12px 0; }
-.bulb { --color: var(--off); display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: 4px; }
-.bulb[data-on] { --color: var(--on); }
-.bulb .name { color: var(--faint); }
+.bulb { --color: var(--off); position: relative; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: 4px; }
+.bulb[data-on] { --color: var(--own, var(--lit)); }
+.bulb .open { inset: 0 -8px; border-radius: 8px; }
+.bulb[data-playing] .name { color: var(--faint); }
 .choose svg { transition: transform 180ms ease-in-out; }
 .choose[aria-expanded="true"] svg { transform: rotate(180deg); }
-.choose:focus-visible, .option:focus-visible { outline-offset: -2px; }
+.choose:focus-visible, .option:focus-visible, .bulb .open:focus-visible { outline-offset: -2px; }
 .choice > .note { padding: 0 12px 10px; }
 .gradient { height: 14px; border-radius: 7px; }
 .list { overflow-y: auto; overscroll-behavior: contain; max-height: 320px; }

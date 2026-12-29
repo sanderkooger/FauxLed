@@ -172,12 +172,13 @@ S6, H2 and §10. WLED's effects, and everything else in this document, stay as t
   is the first of these: one spot of light runs from light to light in the six colours of N8, one
   after another, and all other lights are dark
   ([ADR 0027](adr/0027-the-pace-you-set.md#runner-dark)).
-- **N12** *(Added 28-12-2026.)* Runner Random is like Runner Dark, but every spot draws its colour
-  by chance and keeps it. With a palette that somebody has chosen, it draws from the colours of that
-  palette, and never the one that the spot before it had. With the palette "Default", it draws the
-  first or the second colour of the strip, but not black, and a colour of a rainbow while nobody has
-  chosen any. The seed of the strip decides
-  ([ADR 0027](adr/0027-the-pace-you-set.md#runner-random)).
+- **N12** *(Added 28-12-2026.)* Runner Random is like Runner Dark, but every light that the spot
+  comes to draws its colour by chance. With a palette that somebody has chosen, it draws from the
+  colours of that palette, and if there are only two of them, they take turns. With the palette
+  "Default", it draws the first or the second colour of the strip, but not black, and a colour of a
+  rainbow while nobody has chosen any. The seed of the strip decides
+  ([ADR 0027](adr/0027-the-pace-you-set.md#runner-random)). *(Amended 29-12-2026: before, a spot
+  kept the colour that it had drawn, and never drew the one of the spot before it.)*
 - **N13** *(Added 28-12-2026.)* The name of a runner says what it does, so Runner has become Runner
   Wave, and Dark Runner has become Runner Dark. An effect that gets another name stays the same. Its
   old name and its old code lead to it for ever, wherever somebody names an effect and in whatever a

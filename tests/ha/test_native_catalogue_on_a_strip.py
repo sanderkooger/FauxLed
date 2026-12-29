@@ -12,8 +12,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 
 from fakes import Call, FakeLight, FakeTime, add_strip, call, control
+from fauxled.native import DIRECTIONS
 from harness import get_diagnostics_for_config_entry
 from test_native_on_a_strip import (
+    DIRECTION,
     PACE,
     RAINBOW,
     attribute,
@@ -130,12 +132,40 @@ async def test_every_lamp_that_lights_up_draws_a_colour_of_the_palette(
     # It is chance that decides, and not the order of the palette.
     steps = [(RAINBOW.index(b) - RAINBOW.index(a)) % 6 for a, b in pairwise(drawn)]
     assert len({*steps}) >= 4
-    # Another palette counts from the next tick on.
+    await stop(hass, clock)
+
+
+async def test_another_palette_counts_from_the_next_light_on(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    lights = lights_of(clock, latency=0.2)
+    await start(hass, lights, "Runner Random", palette="Rainbow")
+    red, green = {(255, 0, 0)}, {(0, 255, 0)}
+
+    def lit() -> set[tuple[int, int, int]]:
+        """Return the colours of all lights that are as bright as the strip."""
+        levels = zip(lights, shown(hass, lights), strict=True)
+        ids = [light.entity_id for light, level in levels if level == 255]
+        return {attribute(hass, "rgb_color", entity_id) for entity_id in ids}
+
+    await clock.passes(5.4)
+    rainbow = lit()
+    assert len(rainbow) == 1
+    assert rainbow not in (red, green)
+
+    # The light that has the spot already keeps its colour.
     await call(hass, "fauxled.set_palette", palette="Christmas")
-    await clock.passes(5)
-    red, green = (255, 0, 0), (0, 255, 0)
-    drawn = await colours(hass, clock, lights, 6, first=35)
-    assert drawn in ([red, green] * 3, [green, red] * 3)
+    await clock.passes(0.5)
+    assert lit() == rainbow
+    # From the next one on, red and green take turns, also when the spot is sent somewhere else.
+    turns = []
+    for tick in range(20):
+        await clock.passes(0.5)
+        if tick % 4 == 0:  # in the middle of a tick
+            await control(hass, DIRECTION, DIRECTIONS[::-1][tick // 4])
+        await clock.passes(0.5)
+        turns.append(lit())
+    assert turns in ([red, green] * 10, [green, red] * 10)
     await stop(hass, clock)
 
 

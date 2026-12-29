@@ -358,8 +358,8 @@ def test_the_spots_of_christmas_are_red_and_green_in_turns() -> None:
 
 
 def draws(on: Course, count: int = 600) -> list[RGB]:
-    """Return the colours of so many spots, one after another."""
-    alone = replace(on, length=1)  # where every tick has a spot of its own
+    """Return the colours of so many ticks, one after another."""
+    alone = replace(on, length=1)  # where every tick lights the only lamp that there is
     return [color for lit in spots(alone, count) for color in lit.values()]
 
 
@@ -377,12 +377,12 @@ def test_every_lamp_that_lights_up_draws_the_colour_of_its_tick(direction: str) 
     assert seen == [{color} for color in draws(on, 40)]
 
 
-def test_the_lamps_of_a_pass_do_not_all_have_the_same_colour() -> None:
-    on = course(RUNNER_RANDOM, seed=3)
+def test_a_spot_does_not_take_its_colour_along() -> None:
+    seen = [color for lit in spots(course(RUNNER_RANDOM, seed=3), 1000) for color in lit.values()]
 
-    pass_colours = [next(iter(lit.values())) for lit in spots(on, 5)]
-
-    assert len({*pass_colours}) > 1
+    # Five lamps that each draw one of six colours have 3.6 different ones on average.
+    ways = [len({*seen[begin : begin + 5]}) for begin in range(0, 1000, 5)]
+    assert mean(ways) == pytest.approx(6 * (1 - (5 / 6) ** 5), rel=0.05)
 
 
 def test_a_spot_draws_by_chance_and_not_in_the_order_of_the_palette() -> None:
@@ -394,7 +394,7 @@ def test_a_spot_draws_by_chance_and_not_in_the_order_of_the_palette() -> None:
     assert [*colors.values()] == pytest.approx([500] * 6, rel=0.1)
     steps = Counter((RAINBOW.index(b) - RAINBOW.index(a)) % 6 for a, b in pairwise(drawn))
     assert steps.keys() == {0, 1, 2, 3, 4, 5}
-    assert [*steps.values()] == pytest.approx([500] * 6, rel=0.15)
+    assert [*steps.values()] == pytest.approx([500] * 6, rel=0.1)
 
 
 def test_a_palette_has_all_the_colours_that_there_are() -> None:
@@ -407,21 +407,33 @@ def test_a_palette_has_all_the_colours_that_there_are() -> None:
         drawn = draws(on)
 
         assert {*drawn} <= ring, name
-        # Two that nobody can tell apart are one. Else a lamp could seem to have the same again.
+        # Two that nobody can tell apart are one. Else that one would come more often than others.
         same = [color for color in ring if color not in drawn]
         assert len(same) == {"Aurora": 1, "Breeze": 1}.get(name, 0), name
         assert all(min(apart(one, other) for other in drawn) < 0.004 for one in same), name
 
 
 def test_the_two_colours_of_christmas_take_turns() -> None:
-    # A spot never has the colour of the one before it. So chance only decides which one begins.
+    # A lamp never has the colour of the one before it. So chance only decides which one begins.
     christmas = PALETTES["Christmas"]
     turns = [draws(course(RUNNER_RANDOM, palette=christmas, seed=seed), 20) for seed in range(8)]
 
     assert {tuple(drawn) for drawn in turns} == {(RED, GREEN) * 10, (GREEN, RED) * 10}
 
 
-def test_with_the_palette_default_a_spot_has_the_first_or_the_second_colour() -> None:
+@pytest.mark.parametrize("length", [1, 2, 5, 6])
+@pytest.mark.parametrize("direction", DIRECTIONS)
+def test_two_colours_take_turns_wherever_a_spot_runs(direction: str, length: int) -> None:
+    lit = spots(course(RUNNER_RANDOM, length, 1, direction, palette=PALETTES["Christmas"]), 40)
+
+    # From the middle and from the ends, each half of the strip has a spot of its own.
+    halves = [range((length + 1) // 2), range(length // 2, length)]
+    for way in halves if direction in {"center_out", "edges_in"} else [range(length)]:
+        drawn = [lamps[lamp] for lamps in lit for lamp in way if lamp in lamps]
+        assert (len(drawn), never_twice_in_a_row(drawn)) == (40, True)
+
+
+def test_with_the_palette_default_a_lamp_has_the_first_or_the_second_colour() -> None:
     on = course(RUNNER_RANDOM, color1=BLUE, color2=ORANGE, color3=GREEN, seed=3)
 
     drawn = draws(on, 2000)
@@ -435,7 +447,7 @@ def test_with_the_palette_default_a_spot_has_the_first_or_the_second_colour() ->
 @pytest.mark.parametrize(
     ("color1", "color2", "shown"),
     [
-        # Black is no colour that a spot could have.
+        # Black is no colour that a lamp could draw.
         (BLUE, BLACK, {BLUE}),
         (BLACK, BLUE, {BLUE}),
         (WHITE, WHITE, {WHITE}),

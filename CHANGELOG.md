@@ -10,6 +10,26 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+### Added
+
+- **Every bulb can have a colour, a colour temperature and a brightness of its own, right from the
+  card.** As long as no effect is playing, tap the name of a bulb in the popup. That opens Home
+  Assistant's own dialog for this light, and when you close it, the popup is there again for the
+  next one. The strip leaves alone what you have set. While an effect is playing, it drives all
+  bulbs, so their names are grey then and a tap does nothing; a long press on the name (or
+  Shift+Enter) still opens that bulb's dialog at any time. The slider next to each name works as
+  before.
+  [How long it lasts](docs/guide.md#a-single-bulb)
+
+### Changed
+
+- **The slider of a bulb has the colour of that bulb now.** It had that of the strip before.
+
+### Fixed
+
+- **The popup of the card always opens at its top.** It used to open as far down as you had scrolled
+  the last time.
+
 ## 0.9.1 — 29 December 2026
 
 ### Fixed

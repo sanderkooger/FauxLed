@@ -10,6 +10,8 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+## 0.9.0 — 29 December 2026
+
 ### Breaking change
 
 - **Whatever compares the attribute `effect` of a strip with "Runner" or "Dark Runner" is silently

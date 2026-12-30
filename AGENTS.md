@@ -75,6 +75,7 @@ uvx pre-commit run --all-files                        # all gates for Python at 
 uv run fauxled list                                   # effects and palettes
 uv run fauxled preview --effect Candle --out a.png    # a row for each frame; .gif for an animation
 uv run fauxled gallery --seed 4 --seconds 60 --fps 2 --out docs/images/gallery.png  # for the README
+uv run fauxled preview --effect Candle --fixtures 8 --scale 40 --seconds 6 --out candle.gif  # also
 uv run python tests/test_golden_traces.py             # store new traces of the native effects
 uv run python tools/bench_load.py                     # load of a real Home Assistant, 6 minutes
 uv run python tools/build_bundle.py                   # what a release installs: dist/fauxled.zip
@@ -255,7 +256,8 @@ async def test_a_dimmed_strip_dims_its_lights(hass: HomeAssistant, clock: FakeTi
 - `hass` comes from Home Assistant's test package, and everything else that is needed from it
   through `harness.py`: there is one package for each version of Python.
 - Time stands still until `clock.passes(seconds)`. Nothing waits for real.
-- A `FakeLight` can be slow, fail with an `error`, or go away with `goes(available=False)`.
+- A `FakeLight` can be slow, fail with an `error`, or go away with `goes(available=False)`. A
+  `MatterBulb` also knows which colour somebody would see, and that can be another one than it says.
 
 **A service:**
 

@@ -9,6 +9,7 @@ It also is what the engine knows of a light of Home Assistant: its ``abilities``
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from enum import Flag, auto
 from math import hypot
 from typing import Any, NamedTuple, Self
 
@@ -120,11 +121,49 @@ class Calibration:
     transition: bool = True  # false for a light that handles transitions badly
 
 
+class Part(Flag):
+    """The parts of what a light is told: its colour or its white, and its brightness."""
+
+    COLOR = auto()
+    BRIGHTNESS = auto()
+    ALL = COLOR | BRIGHTNESS
+
+
 class Message(NamedTuple):
     """A command in the words of Home Assistant: a service for lights, and its data."""
 
     service: str
     data: dict[str, Any]
+
+    @property
+    def parts(self) -> Part:
+        """Which parts it tells the light."""
+        parts = Part.BRIGHTNESS if ATTR_BRIGHTNESS in self.data else Part(0)
+        if self.data.keys() - {ATTR_BRIGHTNESS, ATTR_TRANSITION}:
+            parts |= Part.COLOR
+        return parts
+
+    @property
+    def fades_both(self) -> bool:
+        """Whether the light has to fade its colour and its brightness at the same time.
+
+        Not every light can. In some of them, the second fade ends the first one on its way, and
+        they keep a colour that nobody has asked for (ADR 0003).
+        """
+        return self.parts == Part.ALL and bool(self.data.get(ATTR_TRANSITION))
+
+    def in_steps(self, *, dark: bool) -> tuple[Self, Self | None]:
+        """Split a command that fades both: first the colour at once, and then a fade to its level.
+
+        A light that is ``dark`` comes on as faint as it can. So nobody sees the colour that it had.
+        """
+        if not self.fades_both:
+            return self, None
+        then = {key: self.data[key] for key in (ATTR_BRIGHTNESS, ATTR_TRANSITION)}
+        first = {**self.data, ATTR_BRIGHTNESS: 1, ATTR_TRANSITION: 0}
+        if not dark:
+            del first[ATTR_BRIGHTNESS]
+        return self._replace(data=first), self._replace(data=then)
 
 
 class _Look(NamedTuple):
@@ -156,6 +195,19 @@ class Adapter:
         self._look = _Look({}, 0, False)
         self._told: dict[str, Any] = {}
         self._off = False
+
+    def doubt(self, parts: Part) -> None:
+        """Have the light told these again, even if it was told the same before."""
+        if parts == Part.ALL:
+            self.forget()
+        elif parts:
+            brightness = parts == Part.BRIGHTNESS
+            self._told = {
+                key: setting
+                for key, setting in self._told.items()
+                if (key == ATTR_BRIGHTNESS) != brightness
+            }
+            self._off = self._off and brightness
 
     def translate(self, command: Command) -> Message | None:
         """Put a command of the engine in the words of Home Assistant.
@@ -218,8 +270,14 @@ class Adapter:
         news = {key: setting for key, setting in wanted.items() if self._told.get(key) != setting}
         if not news:
             return None
+        if self._told.keys() - wanted.keys() - {ATTR_BRIGHTNESS}:
+            transition = 0  # from a colour to a white, or back: that is always a cut (S4)
         self._told, self._off = wanted, False
         return Message(SERVICE_TURN_ON, self._timed(news, transition))
+
+    def color_again(self, transition: float) -> Message:
+        """Return the colour that the light was told last, once more and by itself."""
+        return Message(SERVICE_TURN_ON, self._timed(dict(self._look.data), transition))
 
     def _timed(self, data: dict[str, Any], transition: float | None) -> dict[str, Any]:
         if transition is None or not self.fades:

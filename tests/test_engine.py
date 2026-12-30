@@ -21,11 +21,12 @@ from fauxled.color import (
     rgb_to_oklab,
     temperature_to_rgb,
 )
-from fauxled.effect import Settings
+from fauxled.effect import WARM_WHITE, Settings
 from fauxled.engine import Frame, Strip, Target
 from fauxled.native import Motion
 
 RED, GREEN, BLUE = RGB(255, 0, 0), RGB(0, 255, 0), RGB(0, 0, 255)
+ORANGE = RGB(255, 160, 0)
 CODES = {spec.name: code for code, spec in CATALOGUE.items()}
 MOVING = sorted(CODES.keys() - {"Solid"})
 PARTY = 6
@@ -50,10 +51,10 @@ def test_a_frame_has_one_target_for_each_fixture_in_order() -> None:
     frame = Strip(["light.b", "light.a"]).advance(0)
 
     assert frame.targets == (
-        Target("light.b", RGB(255, 160, 0), changed=True),
-        Target("light.a", RGB(255, 160, 0), changed=True),
+        Target("light.b", RGB(255, 139, 22), changed=True),
+        Target("light.a", RGB(255, 139, 22), changed=True),
     )
-    assert frame.colors == (RGB(255, 160, 0),) * 2
+    assert frame.colors == (RGB(255, 139, 22),) * 2
 
 
 @pytest.mark.parametrize("fixtures", [[], ["light.a", "light.b", "light.a"]])
@@ -237,6 +238,23 @@ def test_a_change_that_does_not_show_needs_no_crossfade() -> None:
     assert changed.advance(300).colors == other.advance(300).colors
 
 
+def test_solid_says_how_long_it_is_on_its_way() -> None:
+    strip = Strip(["a"], crossfade_ms=300)
+    strip.advance(0)
+    assert not strip.fading
+
+    strip.settings = Settings(color1=RGB(255, 0, 0))
+    fading = []
+    for _ in range(4):
+        strip.advance(100)
+        fading.append(strip.fading)
+    assert fading == [True, True, False, False]
+
+    strip.crossfade_ms = 0
+    strip.settings = Settings(color1=RGB(0, 0, 255))
+    assert not strip.fading
+
+
 # --- skipped targets ------------------------------------------------------------------------------
 
 
@@ -297,11 +315,14 @@ def shown(white: ColorTemperature, length: int = 8) -> tuple[RGB, ...]:
 
 def test_a_strip_is_plain_white_with_solid_and_a_temperature() -> None:
     white = strip()
-    assert white.advance(0).white is None  # orange
+    frame = white.advance(0)
+    assert (frame.white, frame.colors) == (WARM_WHITE, shown(WARM_WHITE))  # as every new strip
+
+    white.settings = replace(white.settings, color1=ORANGE)
+    assert white.advance(750).white is None
 
     turn_white(white, WARM)
     frame = white.advance(750)
-
     assert (frame.white, frame.colors) == (WARM, shown(WARM))
 
 
@@ -318,6 +339,7 @@ def test_no_other_effect_is_plain_white(name: str) -> None:
 @pytest.mark.parametrize("name", ["Solid", "Runner Wave"])
 def test_lights_with_a_mode_for_white_change_to_it_and_back_at_once(name: str) -> None:
     cut = strip(name, crossfade_ms=5000, white_apart=True)
+    cut.settings = replace(cut.settings, color1=ORANGE)
     cut.advance(0)
 
     # There is no fade between a state of colour and one of colour temperature (S4).
@@ -362,9 +384,10 @@ def test_white_comes_at_once_whatever_was_set_on_the_way_to_it() -> None:
 
 def test_a_change_of_mode_also_ends_a_fade_that_is_under_way() -> None:
     cut = strip(crossfade_ms=5000, white_apart=True)
+    cut.settings = replace(cut.settings, color1=ORANGE)
     cut.advance(0)
     cut.settings = replace(cut.settings, color1=shown(WARM)[0])
-    cut.advance(100)
+    assert {*cut.advance(100).colors}.isdisjoint({ORANGE, shown(WARM)[0]})
 
     turn_white(cut, WARM)  # which looks like the colour that it was fading to
 
@@ -374,6 +397,7 @@ def test_a_change_of_mode_also_ends_a_fade_that_is_under_way() -> None:
 
 def test_a_fade_from_a_colour_to_white_ends_in_white() -> None:
     fading = strip()  # of lights that have no other mode for it
+    fading.settings = replace(fading.settings, color1=ORANGE)
     fading.advance(0)
     turn_white(fading, COLD)
 
@@ -504,7 +528,7 @@ def test_the_saved_state_is_plain_json(name: str) -> None:
 
     assert json.loads(json.dumps(state, allow_nan=False)) == state
     assert state["effect"] == CODES[name]
-    assert (state["palette"], state["color1"]) == (0, [255, 160, 0])
+    assert (state["palette"], state["color1"]) == (0, {"kelvin": 2000})
     names = "effect palette color1 color2 color3 native playlist master_speed seed"
     moves = "seconds_per_spot direction intensity softness depth width"
     assert state.keys() == {*names.split(), *moves.split()}

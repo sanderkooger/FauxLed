@@ -13,10 +13,15 @@ Runner Random switch bulbs on and off ([ADR 0027](0027-the-pace-you-set.md#dark)
 its own colour and colour temperature too, in [Home Assistant's own dialog](#the-dialog-of-a-bulb),
 as long as no effect is playing.
 
+*Amended on 30 December 2026:* [The row of a bulb](#the-row-of-a-bulb) begins with a lightbulb that
+shows whether the bulb is on. And whoever chooses the colour of the strip
+[once more](#the-same-once-more) makes all bulbs equal again.
+
 ## Decision
 
-1. **The popup has a row for each bulb**, right below the palette: its name, and a thin slider for
-   its brightness.
+1. **The popup has a row for each bulb**, right below the palette: a lightbulb that shows whether it
+   is on, its name, and a thin slider for its brightness. *(Amended on 30 December 2026: up to
+   0.10.0, there was no lightbulb.)*
 2. **The slider belongs to the bulb and not to the strip.** The bulbs are lights of Home Assistant
    already. So the card calls `light.turn_on` with a `brightness_pct` for the bulb itself, as Home
    Assistant's own dialog would. FauxLed has no new service.
@@ -26,6 +31,8 @@ as long as no effect is playing.
    dialog for the bulb.** It has the colour, the colour temperature and whatever else this light
    can do. *(Added on 29 December 2026. Amended on 29 December 2026: a long press opens that dialog
    at any time, also while an effect is playing.)*
+6. **What somebody chooses for the strip is told to all of its bulbs**, even if the strip has it
+   already. *(Added on 30 December 2026.)*
 
 ## Why no service of our own
 
@@ -35,26 +42,67 @@ as long as no effect is playing.
 | A level for each bulb that the strip keeps, and multiplies with its own | That is what the [calibration](../guide.md#options) is for. A second one would have to be saved, shown and reset, and nobody could tell the two apart. |
 | Stopping an effect as soon as somebody changes a bulb | FauxLed would have to tell a change by hand from a late answer to its own command. A wrong guess would end the effect. |
 
+## The row of a bulb
+
+*Added on 30 December 2026.* Sander asked for "a lightbulb icon to show if spot is on or off too",
+with "the same layout" as Home Assistant's own cards if possible, for a "long press action on bulb",
+and for a "press action on name and slider". So a row has three parts, from left to right:
+
+| Part | What it shows | A short press | A long one |
+|---|---|---|---|
+| Lightbulb | on, in the colour of the bulb; off, in grey; or pale, without a connection | opens [the dialog](#the-dialog-of-a-bulb), unless an effect is playing | opens it at any time |
+| Name, and the rest of the row | which bulb it is; grey while an effect is playing | the same | the same |
+| Slider | the brightness, in the colour of the bulb | sets the brightness | the same |
+
+These are its measures. We have compared them in the frontends of 2026.12.3 and 2026.2.3:
+
+| In pixels | Home Assistant | The row |
+|---|---|---|
+| From one row to the next | 48, in a list of entities | the same |
+| Lightbulb | a circle of 36 with a drawing of 24, on the tile of a light | the same |
+| Where a finger hits it | 48 by 48 | the same |
+| From there to the name | 10 on the tile, 16 in a list | 10 |
+| Name | one line | up to two. Bulbs of one kind have names that begin alike, and the end is what tells them apart. |
+
+- **The two buttons do not overlap.** That of the name begins where a finger does not hit the
+  lightbulb any more, and goes on to the end of the row, below the slider. So no part of the row
+  does nothing, and the slider never opens the dialog.
+- **On a keyboard**, the order is lightbulb, name, slider. A screen reader says "Spot 1, on: all
+  controls" for the first and "Spot 1: all controls" for the second, and "hold for its own card"
+  instead while an effect is playing.
+
+| Instead | Why not |
+|---|---|
+| A lightbulb that switches the bulb, as on Home Assistant's tile | A long press that ends too early would switch it off, right next to the name. While an effect is playing, the effect would undo it with its next command. And the slider switches the bulb off already, at its left end. |
+| A lightbulb that only shows something | Sander wants to press it. On the tile of the strip, it is a button as well. |
+| Home Assistant's own row or tile for each bulb | No card [is promised any of its elements](0021-a-card-without-dependencies.md#why), and they would not look the same in every version. |
+
 ## The dialog of a bulb
 
-*Added on 29 December 2026.* The row of a bulb is a button. As long as the strip shows Solid or is
-off, a tap on it closes the popup and has Home Assistant open its dialog for this light. While an
-effect plays, a tap does nothing, but a long press (500 ms, or Shift+Enter; the same hold as on the
-tile) still opens that dialog. When the dialog is closed, the popup comes back as it was, with the
-focus on the same row.
+*Added on 29 December 2026, and amended on 30 December for the lightbulb.* Two buttons of the row
+open Home Assistant's own dialog for the light, its lightbulb and its name. Both do the same:
+
+| On the lightbulb or the name | The card |
+|---|---|
+| A press of less than 500 ms, the space bar or Enter, while the strip shows Solid or is off | closes the popup, and has Home Assistant open the dialog |
+| The same while an effect is playing | does nothing |
+| A press of 500 ms, Shift+Enter or the menu key | opens the dialog at any time |
+| A finger that slips away, or scrolls the popup | does not take it for a long press any more |
+
+The long press is that of
+[the icon on the tile](0022-a-card-like-home-assistants-own.md#a-short-press-and-a-long-one). When
+the dialog is closed, the popup comes back as it was, with the focus on the button that has opened
+it.
 
 | Instead | Why not |
 |---|---|
 | A wheel and a slider for the temperature of each bulb in the popup | They would be a second copy of a dialog that everybody knows. Home Assistant's own knows what each light can do, and the favourite colours that somebody has chosen for it. |
-| The same button during an effect | A tap would set what the effect paints over, often within a second. So while an effect plays a tap does nothing, a long press opens the dialog for looking and for what outlasts the effect, and the name is grey. The slider was there before, and stays. |
+| The same short press during an effect | It would set what the effect paints over, often within a second. So while an effect plays a tap does nothing, a long press opens the dialog for looking and for what outlasts the effect, and the name is grey. The slider was there before, and stays. |
 | To leave the popup open below the dialog | It would cover it in Home Assistant 2026.2.3. A browser shows its own `<dialog>` above everything else on the page, and what is behind cannot be used. In 2026.12.3, Home Assistant's dialog is one too, and lies above. |
 | To leave the popup closed afterwards | Whoever sets one bulb mostly sets the next one too. In 2026.12.3, Home Assistant's own dialog for a group leads from there to each light, and has an arrow back. |
 
 - **"No effect" is what the light says in `effect`**: "Solid", or nothing while it is off.
-- **The button lies below the slider** and fills the rest of the row, like the one of
-  [the tile](0022-a-card-like-home-assistants-own.md#the-tile). So the slider never opens the
-  dialog.
-- **A bulb without a connection has the button too**, as on Home Assistant's own cards. Its dialog
+- **A bulb without a connection has the buttons too**, as on Home Assistant's own cards. Its dialog
   says since when it has been gone.
 - **ADR 0021 says [which events that takes](0021-a-card-without-dependencies.md#two-events)**, and
   what happens without them.
@@ -102,11 +150,29 @@ single colour. `tests/ha/test_members.py` has a test for each of these.
 
 In every row, this ends when the strip has something new for the bulb:
 
-- another brightness of the strip, which is for all of its bulbs, or another colour,
+- another brightness of the strip, which is for all of its bulbs, or another colour, *(since 30
+  December 2026)* or [the same once more](#the-same-once-more),
 - the strip being switched off, or off and on again,
 - a bulb that was unavailable and comes back, or that has refused a command. It is told everything.
 - a restart of Home Assistant, and another [delivery mode](0011-readback-or-send-only.md) or other
   options of the strip. Every bulb is told everything then, because nobody knows what it shows.
+
+### The same once more
+
+*Added on 30 December 2026.* Somebody chooses for the strip the colour, the white or the brightness
+that it has already, such as the preset with the ring. Up to version 0.10.0, nothing happened then,
+because for the strip that is nothing new. So a bulb that somebody had set by hand kept its own
+white, and so did one that had lost its power for a moment and come back in the white that it has
+for that. Now all bulbs are told again, as a light group of Home Assistant does it.
+
+- **They are told what was chosen, and nothing else.** So each bulb keeps its own brightness if
+  somebody chooses the same white, and its own colour if somebody chooses the same brightness.
+- **The colour comes at once**, because nobody knows from which one the bulb would fade.
+- **Without a colour and a brightness**, `light.turn_on` still leaves the bulbs alone. So does
+  choosing Solid once more.
+- **An effect takes no notice.** It tells its bulbs something all the time.
+- **Nobody compares.** A bulb that was set by hand stays like that until somebody chooses something
+  for the strip. The strip cannot tell that from a mistake.
 
 ## The low end
 
@@ -137,10 +203,15 @@ would switch the bulb off ([ADR 0003](0003-driving-real-lights.md#darkness)).
   they were in the frontends of 2026.12.3 and 2026.2.3 then, with a mouse and the keyboard in
   Chromium and Firefox, and with a finger in Chromium. A colour that was chosen in Home Assistant's
   dialog stayed, and the strip told that bulb nothing. Before, nobody had looked at the rows in Home
-  Assistant.)*
+  Assistant. Amended on 30 December 2026: the rows with a lightbulb were tried in the same way, with
+  every press that this record describes. Real bulbs and Safari are still missing.)*
 - **Long strips.** There is a row for every light, however many there are, and Direction comes below
   them.
 - **Groups.** If a light of the strip is a group, it has one row for all of its bulbs.
 - **The same once more.** Somebody chooses for the strip what it shows already, to make all bulbs
   equal again. Nothing happens, because for the strip that is nothing new. A light group of Home
-  Assistant would tell all of its lights again. Switching the strip off and on helps.
+  Assistant would tell all of its lights again. Switching the strip off and on helps. *Settled on 30
+  December 2026:* [all bulbs are told again](#the-same-once-more).
+- **A lightbulb that switches.** On Home Assistant's own tile, a tap on it does. Here, a tap opens
+  the dialog, [for the reasons above](#the-row-of-a-bulb). If people miss the other one, it is easy
+  to have.

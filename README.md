@@ -150,7 +150,8 @@ The decisions behind it, each with its reasons and measurements:
 - [ADR 0007](docs/adr/0007-playlists.md): playlists, and what they leave out
 - [ADR 0008](docs/adr/0008-frame-rate-and-load.md): the frame rate, and what a strip costs
 - [ADR 0009](docs/adr/0009-releases-from-commit-messages.md): how commit messages lead to a release
-- [ADR 0010](docs/adr/0010-colour-temperature.md): colour temperature, and why Solid comes first
+- [ADR 0010](docs/adr/0010-colour-temperature.md): colour temperature, why Solid comes first, and
+  what a new strip shows
 - [ADR 0011](docs/adr/0011-readback-or-send-only.md): waiting for the lights to answer, or not
 - [ADR 0012](docs/adr/0012-frame-rate-slider-up-to-sixty.md): the frame rate slider goes up to sixty
 - [ADR 0013](docs/adr/0013-fades-next-to-frames.md): native effects, which are fades and not frames

@@ -15,6 +15,7 @@ from homeassistant.setup import async_setup_component
 
 from custom_components.fauxled.adapters import COLOR_MODES
 from fauxled.catalogue import CATALOGUE
+from fauxled.color import ColorTemperature, rgb_to_xy, temperature_to_rgb
 from harness import MockConfigEntry
 
 # What a light is told, and the colour mode that it is in from then on.
@@ -54,7 +55,7 @@ class FakeTime:
             if not waking.done():
                 waking.set_result(None)
             await settle()
-        self.now = end
+        self.now = max(self.now, end)  # what was due a rounding error later has happened too
 
 
 async def settle() -> None:
@@ -174,6 +175,94 @@ class FakeLight(LightEntity):
     def colors(self) -> list[tuple[int, ...]]:
         """The colours it was told, in order."""
         return [call.data["rgb_color"] for call in self.calls if "rgb_color" in call.data]
+
+
+def point(kelvin: int) -> tuple[float, float]:
+    """Return a white as a point in xy."""
+    x, y = rgb_to_xy(temperature_to_rgb(ColorTemperature(kelvin)).color)
+    return round(x, 4), round(y, 4)
+
+
+@dataclass(frozen=True)
+class Fade:
+    """Something on its way from one value to another, which can have several numbers."""
+
+    start: tuple[float, ...]
+    end: tuple[float, ...]
+    begins: float = 0
+    seconds: float = 0
+
+    def at(self, now: float) -> tuple[float, ...]:
+        """Return the value at a moment."""
+        part = min((now - self.begins) / self.seconds, 1) if self.seconds else 1
+        between = zip(self.start, self.end, strict=True)
+        return tuple(round(start + (end - start) * part, 4) for start, end in between)
+
+
+@dataclass(eq=False)
+class MatterBulb(FakeLight):
+    """A bulb behind Home Assistant's Matter integration, and what somebody in the room sees of it.
+
+    A ``light.turn_on`` is two commands there: the colour and, once that is answered, the
+    brightness. Each of them starts a fade, and the bulb reports at once where it leads to.
+
+    With ``one_fade``, it does what the documents of Zigbee2MQTT say of IKEA's lights: it fades only
+    one thing at a time. The fade of the brightness ends that of the colour wherever it is, and the
+    bulb still reports the colour that it was asked for.
+    """
+
+    modes: tuple[str, ...] = ("color_temp", "hs", "xy")
+    latency: float = 0.08  # of each of the two commands
+    one_fade: bool = False
+    steps: int = 1  # of the temperature that it reports, in mireds
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        self._attr_min_color_temp_kelvin, self._attr_max_color_temp_kelvin = 1801, 6535
+        self.gets_power()
+        self._attr_is_on = False
+
+    def gets_power(self) -> None:
+        """Come on in the look that the bulb has for that."""
+        self._attr_is_on, self._attr_brightness = True, 254
+        self._attr_color_mode, self._attr_color_temp_kelvin = ColorMode.COLOR_TEMP, 2702
+        self._color = Fade(point(2702), point(2702))
+
+    @property
+    def seen(self) -> tuple[float, ...] | None:
+        """The colour that one sees now, as a point in xy; None while the bulb is off."""
+        return self._color.at(self._now()) if self.is_on else None
+
+    async def _carry_out(self, service: str, data: dict[str, Any]) -> None:
+        data.pop("color_temp", None)
+        self.calls.append(Call(self._now(), service, data))
+        fade = data.get("transition", 0)
+        for name in data.keys() & MODES.keys():
+            await self._answer()
+            self._begin(data[name] if name == "xy_color" else point(data[name]), fade)
+            self._attr_color_mode = MODES[name]
+            if name == "color_temp_kelvin":
+                mired = round(1e6 / data[name]) // self.steps * self.steps
+                self._attr_color_temp_kelvin = int(1e6 / mired)
+            else:
+                self._attr_xy_color = data[name]
+            self.async_write_ha_state()
+        await self._answer()
+        if "brightness" in data:
+            self._attr_brightness = data["brightness"]
+            if self.one_fade and fade:
+                self._begin(self._color.at(self._now()), 0)
+        self._attr_is_on = service == "turn_on"
+        self.async_write_ha_state()
+
+    async def _answer(self) -> None:
+        assert self.time is not None
+        await self.time.sleep(self.latency)
+        if self.error is not None:
+            raise self.error
+
+    def _begin(self, color: tuple[float, ...], seconds: float) -> None:
+        self._color = Fade(self._color.at(self._now()), color, self._now(), seconds)
 
 
 async def add_lights(hass: HomeAssistant, *lights: FakeLight) -> None:

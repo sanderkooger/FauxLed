@@ -9,6 +9,10 @@ was. The adapters are a part of the first backend now, behind the boundary of
 several commands under way, and gets the next one without having answered the last
 ([ADR 0027](0027-the-pace-you-set.md)).
 
+*Amended on 30 December 2026:* A light that joins in gets its colour first, and then fades to its
+brightness. The reason is that not every light can fade
+[both at once](#a-colour-and-a-brightness-at-once).
+
 ## Decision
 
 1. **Colour and darkness are sent separately.** A light is told its colour at full strength, and how
@@ -78,11 +82,61 @@ it can show, so FauxLed cannot tell either.
   the next frame, then after pauses that grow from 1 to 30 seconds. A command may take 10 seconds. A
   light that is unavailable gets no commands.
 - **Joining in** takes 0.75 seconds, WLED's default for a transition. The light is told everything,
-  since nobody knows what it shows (S1).
+  since nobody knows what it shows (S1). *Amended on 30 December 2026:* it is told that
+  [in two steps](#a-colour-and-a-brightness-at-once).
 
 *Added on 26 December 2026:* all this is about frames.
 [Native effects](0013-fades-next-to-frames.md) give a light fades that last for seconds, and
 [ADR 0015](0015-when-a-light-gets-its-next-fade.md) says when.
+
+## A colour and a brightness at once
+
+*Added on 30 December 2026.* Sometimes, "Warm white lights do not come up all the same colour",
+Sander wrote of a strip of five KAJPLATS bulbs, which are two models. Up to version 0.10.0, plain
+light was switched on with one command: `color_temp_kelvin: 2000`, `brightness: 38` and
+`transition: 0.75`. For a bulb with Matter, Home Assistant makes two commands of it, and so there
+are two fades at the same time.
+
+We simulated five such bulbs, which went off in the middle of Runner Wave and then came on in white:
+
+| Bulbs that… | came on | and after the 0.75 seconds |
+|---|---|---|
+| carry out both fades | in the five colours that the effect had left | were white |
+| can only fade one thing at a time | in the same five colours | **still had these five colours** |
+
+All of them reported 2000 K, because a bulb reports what it was told. Both delivery modes gave the
+same. The second kind also went wrong while the strip was on. A change from Runner Wave to 2000 K
+left five whites that were nearly the same, and a transition of 0.1 seconds was enough for that.
+
+**There are such bulbs.** Of IKEA's Zigbee lights,
+[Zigbee2MQTT says](https://www.zigbee2mqtt.io/devices/KAJPLATS_CWS.html) that they "only support
+transitions on 1 attribute at a time". If a temperature and a brightness come in one command, the
+transition of the temperature "is ignored". ZHA has
+[a setting](https://github.com/zigpy/zha/blob/dev/zha/application/platforms/light/__init__.py) that
+switches a light on at a low brightness and gives it its colour first. Whether the five bulbs with
+Matter are of this kind too has not been measured.
+
+So plain light asks for both at once only where nothing can remain of it:
+
+- **A light that joins in gets its colour first**, without a transition. As soon as that is done, it
+  fades to its brightness in 0.75 seconds. If it is off, it comes on at a brightness of 1 for that,
+  so that nobody sees the colour that it had. If it is on, it is not dimmed.
+- **Between two frames, both can change together.** When nothing changes any more, the light gets
+  its colour once more, by itself.
+- **From a colour to a white, or back, there is no transition** (S4), and nor is there one in the
+  first frame after an effect. Before, that took as long as a frame.
+- **A light that cannot fade, or has no colour**, gets one command, as before.
+
+| Instead | Why not |
+|---|---|
+| The colour and the brightness in turns, from frame to frame | Every fade from one colour to another would have half as many steps. |
+| The second step with the next frame | An effect can begin in between, and would find its lights at their faintest. At one frame a second, they would also be faint for that long. |
+| A ramp of frames for everything that joins in | That is up to eight commands instead of two, and a dip for every light that is on. |
+| Looking at what the lights report, and telling them again | They report the right colour while they show the wrong one. And it would undo [what somebody has set by hand](0023-per-bulb-control.md#who-has-the-last-word). |
+
+`tests/ha/test_warm_white.py` has these bulbs, and asks which colours somebody would see in the
+room. The self-test and [the benchmark](../../Benchmarks.md) change nothing but the colour, so their
+numbers are what they were.
 
 ## Threads and time
 
@@ -226,4 +280,9 @@ A strip can still pass the limit in six ways, and the guide warns of each:
   flash too often on more than ten lights. With fewer sparks, balls and spotlights there, they would
   stay below the limit.
 - **Lights that several hands control.** FauxLed does not notice if somebody else changes a light
-  while the strip is on.
+  while the strip is on. *Since 30 December 2026*, whoever chooses the colour of the strip
+  [once more](0023-per-bulb-control.md#the-same-once-more) reaches such a light as well.
+- **Both at once in an effect.** *Added on 30 December 2026.* The effects that are made of light
+  tell a light its colour and its brightness in one command, with one transition for the whole tick.
+  A bulb that can only fade one of the two will show other colours there. That needs a look at real
+  bulbs first, and then [an ability](0026-the-engine-and-its-backends.md#adding-a-backend) for it.

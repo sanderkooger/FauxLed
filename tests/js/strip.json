@@ -33,7 +33,7 @@
         { "entity_id": "light.l7", "name": "l7" },
         { "entity_id": "light.l8", "name": "l8" }
       ],
-      "colors": [[255, 160, 0], [0, 0, 0], [0, 0, 0]],
+      "colors": [[255, 139, 22], [0, 0, 0], [0, 0, 0]],
       "seconds_per_spot": 4.0,
       "master_speed": 1.0
     }

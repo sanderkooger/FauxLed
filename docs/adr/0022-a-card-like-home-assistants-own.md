@@ -7,6 +7,9 @@ what the card is made of and how a browser gets it.
 *Amended on 28 December 2026:* The slider for the pace is there for the seconds per spot only. The
 one for WLED's speed is gone with these effects ([ADR 0024](0024-the-legacy-family-is-removed.md)).
 
+*Amended on 30 December 2026:* [Warm white](#the-preset-colours) is 2000 K, and the row of a bulb
+begins with [a lightbulb](0023-per-bulb-control.md#the-row-of-a-bulb).
+
 ## Decision
 
 1. **The tile has the measures of Home Assistant's own** for a light with a slider, in
@@ -21,7 +24,8 @@ one for WLED's speed is gone with these effects ([ADR 0024](0024-the-legacy-fami
    right below the effect. Each bulb has [one too](0023-per-bulb-control.md), below the palette.
    *(Amended on 27 December 2026: up to 0.5.1, the popup had no pace and no bulbs. Amended on 29
    December 2026: as long as no effect is playing, the name of a bulb opens
-   [its own dialog](0023-per-bulb-control.md#the-dialog-of-a-bulb).)*
+   [its own dialog](0023-per-bulb-control.md#the-dialog-of-a-bulb). Amended on 30 December 2026: so
+   does the lightbulb in front of it.)*
 5. **Nothing was copied.** We measured in a browser what Home Assistant shows, looked at the actions
    that it sends, and drew and wrote all of it ourselves.
 
@@ -122,10 +126,32 @@ They are the ones that Home Assistant's dialog has as long as nobody has chosen 
 each of them and looked at what it sends. [The guide](../guide.md#the-preset-colours) has the values.
 
 - **The first four are whites**, in even steps from the warmest to the coolest white of the light. A
-  light that has colours but no whites gets colours that look like them.
+  light that has colours but no whites gets colours that look like them. *(Amended on 30 December
+  2026: some lights have [Warm white](#warm-white) in the place of the second one.)*
 - **A light without colours** has only the whites, and one that can only be dimmed has no presets.
 - **The one that the strip shows has a ring.** Bulbs round what they are told, and report that. So a
   white may be 1 % off, and a colour a twentieth of the way from the middle of the wheel to its edge.
+
+### Warm white
+
+*Added on 30 December 2026.* Up to version 0.10.0, we had given the name Warm white to the second of
+Home Assistant's whites. On a strip from 1801 to 6535 K, that was one of 3379 K. "This is the
+correct temp for warm white", Sander said of 2000 K. So that is what it is now, here and
+[on a new strip](0010-colour-temperature.md#what-a-new-strip-shows):
+
+| The light | Its four whites |
+|---|---|
+| has whites that are warmer than 2000 K | Warmest white, **Warm white** of 2000 K, Cool white, Coolest white |
+| has whites, and none of them is warmer | **Warm white**, which is its warmest one, Neutral white, Cool white, Coolest white |
+| has to mix its whites | the same four, as colours |
+
+- **On most lights, these are still the four of Home Assistant**, and only two of their names are
+  others. Many lights begin at 2200 K. For these, a fixed 2000 K would be the same as the warmest
+  white, and there would be two equal circles next to each other.
+- **A light that begins at 501 mireds has nothing warmer.** That is 1996 K, and is there because
+  lights count in whole mireds. So whites within 1 % of each other count as one.
+- **It is always a temperature if the light has any.** So nothing has to be mixed, which every model
+  of a bulb does in its own way.
 
 ## The lists
 

@@ -13,7 +13,7 @@ from fauxled.color import BLACK, RGB, ColorTemperature, temperature_to_rgb
 from fauxled.manifest import load_palettes
 
 SOLID = "FX_MODE_STATIC"  # the effect that a new strip starts with; the code is WLED's
-ORANGE = RGB(255, 160, 0)  # and its colour, which a new WLED strip has as well
+WARM_WHITE = ColorTemperature(2000)  # and its light, for which nobody has to choose a colour
 LAST_PALETTE = len(load_palettes()) - 1
 
 
@@ -21,12 +21,12 @@ LAST_PALETTE = len(load_palettes()) - 1
 class Settings:
     """The colours of a strip: a palette, and three that the palettes can be made of.
 
-    They begin with WLED's values. Raises ``ValueError`` for a value that does not exist, so
-    settings are valid once they exist.
+    A new strip is plain warm white (ADR 0010). Raises ``ValueError`` for a value that does not
+    exist, so settings are valid once they exist.
     """
 
     palette: int = 0  # its number, which is WLED's ID if it is one of WLED's
-    color1: RGB | ColorTemperature = ORANGE  # a temperature for a white that was chosen by it
+    color1: RGB | ColorTemperature = WARM_WHITE  # a temperature is a white, and no colour
     color2: RGB = BLACK
     color3: RGB = BLACK
 

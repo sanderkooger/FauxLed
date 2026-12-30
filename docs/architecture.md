@@ -99,7 +99,9 @@ without any I/O. The integration calls it with the time that passed on a monoton
 1. **Playlist.** If one is being played, find out which entry is on by now. An entry begins at its
    own moment: the time before it still belongs to the old look, and the rest to the new one
    ([ADR 0007](adr/0007-playlists.md)).
-2. **Effect.** Ask Solid for the colour of each pixel (R1). It is the first colour of the strip.
+2. **Effect.** Ask Solid for the colour of each pixel (R1). It is the first colour of the strip,
+   which is a white of 2000 K on a new one
+   ([ADR 0010](adr/0010-colour-temperature.md#what-a-new-strip-shows)).
 3. **Crossfade.** After a change that shows, move part of the way from the colours shown now to the
    new ones, without passing through white (S4). Plain white light, Solid in a white that was chosen
    by its temperature, fades to another white on the scale of temperatures. If the lights have a
@@ -133,6 +135,13 @@ worker thread                  └─► Strip.advance ─► Adapter.message, i
   smoothly between frames (S2). Lights are told one by one, not as a group (K2). A light never gets
   a second command while one is under way: frames are dropped, never queued (S6). `Strip.resend()`
   makes up for a dropped target, and brings a lost light up to date when it returns (S8).
+- **Joining in.** A light of which nobody knows what it shows gets its colour first, and then fades
+  to its brightness. Not every light can fade both at once. So one that got both during a fade is
+  also told its colour once more at the end
+  ([ADR 0003](adr/0003-driving-real-lights.md#a-colour-and-a-brightness-at-once)).
+- **The same once more.** What somebody chooses for the strip is told to all of its lights, even if
+  the strip has it already. `Fixture.remind()` sees to that
+  ([ADR 0023](adr/0023-per-bulb-control.md#the-same-once-more)).
 - **Delivery mode.** In Readback, a command is under way until the light has answered. In Send only,
   it is until Home Assistant's call returns, and nobody waits for the light. `Fixture` knows which,
   and counts what was accepted and what was answered separately
@@ -214,12 +223,13 @@ It draws what the entities of a strip report, and does what somebody taps with o
 it holds no state, and nothing in the integration knows whether there is a card. Two attributes are
 there for it: `gradients` of the list of palettes says where each palette has which colour, and
 `members` of the light which lights the strip has. The first comes from `gradient()` in the core's
-`palette.py`. With the second, the card changes the brightness of a single light, and tells that
-light itself and not the strip. As long as no effect is playing, a tap on it also has Home Assistant
-open its own dialog for that light; a long press does that at any time
-([ADR 0023](adr/0023-per-bulb-control.md)). The attribute `controls`,
-which is there for everybody, decides whether the popup has a direction and the seconds per spot.
-The card finds the entities for these by the device of the strip
+`palette.py`. With the second, the popup has a row for each light: a lightbulb that shows whether it
+is on, its name, and a slider for its brightness, which tells that light itself and not the strip.
+As long as no effect is playing, a tap on the lightbulb or the name has Home Assistant open its own
+dialog for that light. A long press does that at any time
+([ADR 0023](adr/0023-per-bulb-control.md#the-row-of-a-bulb)). The attribute `controls`, which is
+there for everybody, decides whether the popup has a direction and the seconds per spot. The card
+finds the entities for these by the device of the strip
 ([ADR 0021](adr/0021-a-card-without-dependencies.md#which-entities-belong-to-a-strip)).
 
 ## Effects and the manifest
@@ -254,6 +264,7 @@ of WLED ([PARSE_NOTES.md](../tools/PARSE_NOTES.md)).
 | Lowest and highest level, colour correction of a light (C5) | **Open.** Brightness and transitions can be calibrated. |
 | Playlists and the previous effect (H3) | **Settled** in Phase 4. The core plays lists of looks; what they leave out is in [ADR 0007](adr/0007-playlists.md). |
 | What does a bulb do when its next command comes, and which way does its colour take? | **Partly.** The five bulbs go on from the colour that they have by then, also in the middle of a fade. So fades need no overlap, [ADR 0025](adr/0025-the-tick-model.md#why). Which way they take is not known, [ADR 0016](adr/0016-which-way-a-colour-takes.md#left-open). It hardly matters for the steps of a rainbow. |
+| Can a bulb fade its colour and its brightness at the same time? | **Open.** On five real bulbs, whites have come out different. In simulation, that is what happens to bulbs that can only fade one of the two, and plain light does not ask for both any more where that matters, [ADR 0003](adr/0003-driving-real-lights.md#a-colour-and-a-brightness-at-once). Native effects still do. Nobody has looked at the five bulbs since. |
 | How many commands a second does a mesh network carry? | **Open.** Five bulbs have carried 7.5 together, each with a colour and a brightness. At half a second per spot they get ten, and those of Runner Wave have only a colour. If that is too much, lights miss some ticks, [ADR 0027](adr/0027-the-pace-you-set.md#when-the-lights-cannot-keep-up). |
 | What does the boundary lack for another brand? | **Open.** Home Assistant is the only backend for real lights, [ADR 0026](adr/0026-the-engine-and-its-backends.md#left-open). |
 | What comes in the place of WLED's effects? | **Partly.** Candle is the first one that was made anew, [ADR 0025](adr/0025-the-tick-model.md#the-effects), and Runner Dark and Runner Random are two of our own, [ADR 0027](adr/0027-the-pace-you-set.md#runner-dark). Which ones follow is not decided. |

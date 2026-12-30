@@ -40,13 +40,14 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.start import async_at_started
 
 from fauxled.catalogue import CATALOGUE, is_gone
+from fauxled.color import RGB, ColorTemperature
 from fauxled.driver import Lamp
 from fauxled.effect import SOLID
 from fauxled.engine import Engine, Plan, Round, Strip, Target
 from fauxled.native import Motion, NativeSpec
 from fauxled.natives import NATIVES
 
-from .adapters import Calibration, Message
+from .adapters import Calibration, Message, Part
 from .const import (
     CONF_CALIBRATION,
     CONF_DELIVERY_MODE,
@@ -193,6 +194,16 @@ class Runtime:
     # --- on, off and what is shown ----------------------------------------------------------------
 
     @property
+    def whites(self) -> tuple[int, int] | None:
+        """The warmest and the coolest white that one of the lights has, in kelvins."""
+        known = [fixture.capabilities for fixture in self.fixtures if fixture.capabilities]
+        ranges = [(c.min_kelvin, c.max_kelvin) for c in known if c.white is not None]
+        if not ranges:
+            return None
+        warmest, coolest = zip(*ranges, strict=True)
+        return min(warmest), max(coolest)
+
+    @property
     def _playing(self) -> bool:
         """Whether the lights are shown what the user wants, and not a test."""
         return self.on and self._work is not None and not self._testing
@@ -203,6 +214,8 @@ class Runtime:
         now = monotonic()
         if self._playing:
             if brightness is not None:
+                if brightness == self.brightness:
+                    self._remind(Part.BRIGHTNESS)
                 seconds = SOFT if fade is None else fade
                 self._level = _Fade(self._level.at(now), brightness / 255, now, seconds)
                 self.brightness = brightness
@@ -210,10 +223,10 @@ class Runtime:
             return
         self.on = True
         self.brightness = brightness or self.brightness
-        # Without a transition, each light fades by itself from whatever it shows to its first
-        # colour. With one, the strip comes up from dark, already moving.
+        # Without a transition, each light joins in by itself, from whatever it shows. With one, the
+        # strip comes up from dark, already moving.
         self._level = _Fade(0, self.brightness / 255, now, 0 if fade is None else fade)
-        self._animate_from_here(SOFT if fade is None else self._tick)
+        self._animate_from_here(SOFT if fade is None else 0)
 
     async def async_turn_off(self, fade: float | None = None) -> None:
         """Stop the animation and switch the lights off."""
@@ -222,15 +235,22 @@ class Runtime:
         await self._switch_off(SOFT if fade is None else fade)
 
     async def async_change(
-        self, change: Callable[[Strip], None], fade: float | None = None
+        self,
+        change: Callable[[Strip], None],
+        fade: float | None = None,
+        color1: RGB | ColorTemperature | None = None,
     ) -> None:
         """Change what the strip shows. While it is on, the lights fade over.
 
-        Whoever asks for the change calls ``async_tell`` once everything is changed.
+        ``color1`` is the first colour, if the user has chosen that. Whoever asks for the change
+        calls ``async_tell`` once everything is changed.
         """
         seconds = 0 if not self.on else SOFT if fade is None else fade
         now = monotonic() if self._playing else None
+        before = self.look["color1"]
         self.look = await self._change(change, seconds * 1000, now)
+        if color1 is not None and before == self.look["color1"]:
+            self._remind(Part.COLOR)
         if self._playing and self.fading and self.plan is None:
             # The next frame can be a second away, but the first tick begins right now.
             self._do(self._animate(self._strip, native=True))
@@ -247,8 +267,19 @@ class Runtime:
             if master_speed is not None:
                 strip.master_speed = master_speed
 
-        await self.async_change(change)
+        await self.async_change(change, color1=settings.get("color1"))
         self.async_tell()
+
+    @callback
+    def _remind(self, part: Part) -> None:
+        """Tell all lights something once more that the user has chosen, and the strip has already.
+
+        One of them can have been set by hand in the meantime, and nobody compares. An effect takes
+        no notice of this, because it tells them something all the time (ADR 0023).
+        """
+        if self._playing:
+            for fixture in self.fixtures:
+                fixture.remind(part)
 
     def _animate_from_here(self, transition: float) -> None:
         for fixture in self.fixtures:
@@ -380,7 +411,7 @@ class Runtime:
             self._use_mode(native=native)
             for fixture in self.fixtures:
                 if not native:
-                    fixture.join(self._tick)  # nobody knows how far its last fade has come
+                    fixture.join(0)  # nobody knows how far its last fade has come
 
     async def _frames(self, strip: Strip, begin: float, seconds: float) -> bool:
         """Send a frame at every tick of a monotonic clock (S2).
@@ -392,7 +423,7 @@ class Runtime:
             now, tick = monotonic(), self._tick
             self._ticks.append(now)
             orders = [fixture.order(tick) for fixture in self.fixtures]
-            drawn = await self._in_worker(self._draw, strip, now, self._level, orders)
+            drawn = await self._in_worker(self._draw, strip, now, self._level, orders, self.whites)
             if drawn is None:
                 return False
             outcomes, look = drawn
@@ -495,7 +526,7 @@ class Runtime:
         for code in codes:
             await self._in_worker(show, strip, code)
             for fixture in self.fixtures:
-                fixture.join(self._tick)
+                fixture.join(0)
             with test.effect(CATALOGUE[code].name):
                 await self._animate(strip, code in NATIVES, seconds)
                 await gather(*(fixture.finish() for fixture in self.fixtures))
@@ -556,7 +587,12 @@ class Runtime:
         return engine.plan(lamps, lambda ahead: level.at(now + ahead)), strip.snapshot()
 
     def _draw(
-        self, strip: Strip, now: float, fade: _Fade, orders: list[Order | None]
+        self,
+        strip: Strip,
+        now: float,
+        fade: _Fade,
+        orders: list[Order | None],
+        whites: tuple[int, int] | None,
     ) -> tuple[list[Outcome], dict[str, Any]] | None:
         """Draw a frame and decide what each fixture has to be told; runs in the worker.
 
@@ -565,25 +601,32 @@ class Runtime:
         if strip.native:
             return None
         for entity_id, order in zip(strip.fixtures, orders, strict=True):
-            if order is not None and (order.join or order.again):
+            if order is not None and (order.join or order.again or order.anew):
                 strip.resend(entity_id)
-                if order.join:
-                    order.adapter.forget()
+                order.adapter.doubt(Part.ALL if order.join else order.anew)
         frame = strip.advance(self._elapsed_ms(now))
         if strip.native:
             return None  # a playlist has gone on to it
         level = fade.at(now)
         new_level = level != self._drawn_level
         self._drawn_level, self._known_level = level, fade
+        white = frame.white
+        if white is not None and whites is not None:
+            # The strip shows no white that none of its lights has, and says so in its state.
+            white = ColorTemperature(min(max(white.kelvin, whites[0]), whites[1]))
 
         def outcome(target: Target, order: Order | None) -> Outcome:
             if order is None:
                 return None
-            if not (target.changed or new_level):
+            adapter, seconds = order.adapter, order.transition
+            settles = order.mixed and not strip.fading
+            if not (target.changed or new_level or settles):
                 return "skipped"
             if order.busy:
                 return "dropped"
-            told = order.adapter.message(target.color, level, order.transition, frame.white)
+            told = adapter.message(target.color, level, seconds, white)
+            if told is None and settles:
+                told = adapter.color_again(seconds)
             return told or "skipped"
 
         return list(map(outcome, frame.targets, orders)), strip.snapshot()

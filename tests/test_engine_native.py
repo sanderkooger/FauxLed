@@ -17,7 +17,7 @@ from fauxled.palette import Meta
 from fauxled.playlist import Entry, Playlist
 
 RED, YELLOW, GREEN = RGB(255, 0, 0), RGB(255, 255, 0), RGB(0, 255, 0)
-BLUE, ORANGE = RGB(0, 0, 255), RGB(255, 160, 0)  # which is what a new strip shows
+BLUE, WARM_WHITE = RGB(0, 0, 255), RGB(255, 139, 22)  # which is what a new strip shows
 SOLID, RUNNER_WAVE, AURORA = "FX_MODE_STATIC", "FAUXLED_RUNNER_WAVE", "FAUXLED_AURORA"
 
 
@@ -127,7 +127,7 @@ def test_an_effect_begins_at_its_beginning_and_can_begin_again() -> None:
 
 def test_a_native_effect_comes_to_the_lights_of_solid_one_by_one() -> None:
     on = strip(SOLID)
-    assert on.advance(0).colors == (ORANGE,) * 5
+    assert on.advance(0).colors == (WARM_WHITE,) * 5
     on.select(RUNNER_WAVE)
 
     show = over(on)
@@ -136,8 +136,8 @@ def test_a_native_effect_comes_to_the_lights_of_solid_one_by_one() -> None:
     assert [len(driver.log) for driver in show.drivers] == [4, 3, 2, 1, 0]
     # A picture shows the same: the last light is as it was, and the one before it is on its way.
     *_, fourth, last = on.advance(0).colors
-    assert last == ORANGE
-    assert fourth not in (ORANGE, RED)
+    assert last == WARM_WHITE
+    assert fourth not in (WARM_WHITE, RED)
 
 
 def test_the_lights_fade_over_from_a_native_effect_to_solid() -> None:
@@ -150,8 +150,8 @@ def test_the_lights_fade_over_from_a_native_effect_to_solid() -> None:
     half = on.advance(500)
     # Nobody knows how far a light has come, so all of them are told where to go.
     assert all(target.changed for target in half.targets)
-    assert {*half.colors}.isdisjoint({ORANGE, *before})
-    assert {*on.advance(500).colors} == {ORANGE}
+    assert {*half.colors}.isdisjoint({WARM_WHITE, *before})
+    assert {*on.advance(500).colors} == {WARM_WHITE}
 
 
 def test_frames_go_on_from_what_the_lights_show_by_now() -> None:
@@ -163,7 +163,7 @@ def test_frames_go_on_from_what_the_lights_show_by_now() -> None:
 
     on.select(SOLID)
 
-    pairs = zip(on.advance(1).colors, other.advance(0).colors, strict=True)
+    pairs = zip(on.advance(0.1).colors, other.advance(0).colors, strict=True)
     assert all(abs(a - b) <= 3 for one, other in pairs for a, b in zip(one, other, strict=True))
 
 
@@ -176,7 +176,7 @@ def test_the_first_frame_after_a_native_effect_is_news_for_every_light() -> None
     on.select(SOLID)
 
     targets = on.advance(0).targets
-    assert {target.color for target in targets} == {ORANGE}  # as in the last frame, but the
+    assert {target.color for target in targets} == {WARM_WHITE}  # as in the last frame, but the
     assert all(target.changed for target in targets)  # lights have been elsewhere since
 
 
@@ -184,7 +184,7 @@ def test_a_strip_that_has_shown_nothing_yet_does_not_fade_over() -> None:
     on = strip()
     on.select(SOLID)
 
-    assert {*on.advance(0).colors} == {ORANGE}
+    assert {*on.advance(0).colors} == {WARM_WHITE}
 
 
 @pytest.mark.parametrize(

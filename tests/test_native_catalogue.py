@@ -17,9 +17,18 @@ import pytest
 from backends import KAJPLATS, STEPPER, house
 from courses import PALETTES, course, looks, named
 
-from fauxled.color import BLACK, RGB, WHITE, dimmed, rgb_to_linear, rgb_to_oklab, rgb_to_xy
+from fauxled.color import (
+    BLACK,
+    RGB,
+    WHITE,
+    ColorTemperature,
+    dimmed,
+    rgb_to_linear,
+    rgb_to_oklab,
+    rgb_to_xy,
+)
 from fauxled.driver import Abilities, Fading
-from fauxled.effect import Settings
+from fauxled.effect import WARM_WHITE, Settings
 from fauxled.native import (
     DARK,
     DIRECTIONS,
@@ -39,6 +48,7 @@ ORDER += ("softness", "depth", "width")
 CANDLE, RUNNER_DARK, RUNNER_RANDOM = map(named, ("CANDLE", "RUNNER_DARK", "RUNNER_RANDOM"))
 SKIES = [(named("AURORA"), CALM), (named("AURORA_2"), LIVELY)]
 RED, YELLOW, ORANGE = RGB(255, 0, 0), RGB(255, 255, 0), RGB(255, 160, 0)
+WARM = RGB(255, 139, 22)  # what the white of a new strip looks like
 GREEN, CYAN = RGB(0, 255, 0), RGB(0, 255, 255)
 BLUE, MAGENTA = RGB(0, 0, 255), RGB(255, 0, 255)
 RAINBOW = [RED, YELLOW, GREEN, CYAN, BLUE, MAGENTA]
@@ -455,13 +465,17 @@ def test_with_the_palette_default_a_lamp_has_the_first_or_the_second_colour() ->
         (dimmed(BLUE, 0.4), RED, {BLUE, RED}),
         (dimmed(BLUE, 0.4), BLUE, {BLUE}),
         # As long as nobody has chosen a colour, the palette Default is Rainbow.
-        (*Settings().colors[:2], {*RAINBOW}),
+        (WARM_WHITE, BLACK, {*RAINBOW}),
+        (ORANGE, BLACK, {*RAINBOW}),  # as strips began up to 0.10.0, and as they have saved it
         (BLACK, BLACK, {*RAINBOW}),
-        (Settings().color1, BLUE, {ORANGE, BLUE}),
+        (WARM_WHITE, BLUE, {WARM, BLUE}),
+        (ORANGE, BLUE, {ORANGE, BLUE}),
+        # Any other white is one that somebody has chosen.
+        (ColorTemperature(2700), BLACK, {RGB(255, 173, 88)}),
     ],
 )
 def test_only_a_colour_that_somebody_has_chosen_is_drawn(
-    color1: RGB, color2: RGB, shown: set[RGB]
+    color1: RGB | ColorTemperature, color2: RGB, shown: set[RGB]
 ) -> None:
     drawn = draws(course(RUNNER_RANDOM, color1=color1, color2=color2, seed=3))
 

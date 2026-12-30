@@ -72,7 +72,7 @@ This is how the two modes compare at ten frames a second, with the fake lights o
 | the call returns sooner | busy until the light reports a state, or for a second | free |
 | the call ends in an error | free, after a pause that grows from none to 30 s | the same |
 | the call takes ten seconds | called off, and counted as failed | the same |
-| the light joins in | busy until it has faded to the picture | the same |
+| the light joins in | busy until it has its colour and has faded to its brightness | the same |
 
 "Free" means that the next frame can send, which is up to 0.1 s later. A frame that finds the light
 busy is dropped, never kept (S6). So Send only sends at most one command for each light and frame.
@@ -114,8 +114,10 @@ the config entry. The strip's light and the sensor "Highest latency" have the mo
 - **Late reports could be taken for answers.** A light that was told ten things in the last second
   reports ten states in the next one. The first of them would count as the answer to the first
   command of Readback. So a light gets nothing until a second after its last command from Send only.
-- **Then it joins in again**: it is told everything and fades there in 0.75 seconds. Nobody knows
-  what became of the commands before.
+- **Then it joins in again**: it is told everything, because nobody knows what became of the
+  commands before. It gets its colour at once and fades to its brightness in 0.75 seconds. *(Amended
+  on 30 December 2026: up to 0.10.0, that was one fade, which
+  [not every light can do](0003-driving-real-lights.md#a-colour-and-a-brightness-at-once).)*
 - **A frame can be on its way through the worker thread** when the mode changes. If the light is not
   free any more, that frame is dropped.
 - **A self-test keeps its mode**, because its report is about one. Whoever tries to change it is

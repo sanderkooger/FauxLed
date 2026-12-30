@@ -1,6 +1,6 @@
 """Native effects on a strip of a given length, and what they want its lamps to show."""
 
-from fauxled.color import RGB
+from fauxled.color import RGB, ColorTemperature
 from fauxled.effect import Settings
 from fauxled.manifest import load_palettes
 from fauxled.native import LIMITS, Course, Look, Motion, NativeSpec
@@ -19,7 +19,7 @@ def course(
     length: int = 5,
     seconds: float = 1.0,
     direction: str = "forward",
-    **others: float | RGB,
+    **others: float | RGB | ColorTemperature,
 ) -> Course:
     """Return a native effect on a strip, with any control and any other field of a course."""
     look = {name: others[name] for name in others.keys() & {"speed", "seed"}}

@@ -26,13 +26,13 @@ from typing import Any, Literal, NamedTuple
 from homeassistant.components.light import ATTR_TRANSITION
 from homeassistant.components.light.const import DOMAIN as LIGHT_DOMAIN
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import ATTR_ENTITY_ID, SERVICE_TURN_OFF, STATE_UNAVAILABLE
+from homeassistant.const import ATTR_ENTITY_ID, SERVICE_TURN_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, State, callback
 
 from fauxled.driver import Command, Lamp
 from fauxled.planner import Cue
 
-from .adapters import ABILITIES, Adapter, Calibration, Capabilities, Message
+from .adapters import ABILITIES, Adapter, Calibration, Capabilities, Message, Part
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -59,6 +59,8 @@ class Order(NamedTuple):
     busy: bool = False
     join: bool = False  # nobody knows what the light shows, so it has to be told everything
     again: bool = False  # its last target was dropped
+    anew: Part = Part(0)  # what it has to be told even if it was told the same before
+    mixed: bool = False  # its last colour came with a fade of its brightness, and may be wrong
     transition: float = 0
 
 
@@ -115,11 +117,15 @@ class Fixture:
         self._news = news
         self.adapter: Adapter | None = None  # none if nobody knows yet how to drive the light
         self._available = False
+        self._lit = False  # whether it is on, as far as anybody knows
         self._abilities: tuple[Any, ...] | None = None  # the attributes that say what it can do
         self._clipping_logged = False
 
-        self._joining: float | None = SOFT  # the transition of the command that joins the light in
+        self._joining: float | None = SOFT  # how long the light takes to join in, if it has to
+        self._then: Message | None = None  # the second step of that, once the first is done
         self._again = False
+        self._anew = Part(0)
+        self._mixed = False  # whether its last colour came with a fade of its brightness
 
         self._under_way: list[_Sent] = []  # in the order in which they were sent
         self._sent_at = 0.0  # the last one of all,
@@ -150,6 +156,7 @@ class Fixture:
         """Take over a new state; return whether the light came, went or can do something else."""
         before = self.ready, self.capabilities
         self._available = state is not None and state.state != STATE_UNAVAILABLE
+        self._lit = state is not None and state.state == STATE_ON
         if self._available:
             self.reported()  # getting lost is not an answer
         if state is not None:
@@ -202,8 +209,16 @@ class Fixture:
 
     @callback
     def join(self, transition: float = SOFT) -> None:
-        """Let the next command tell the light everything, with this transition (S1, S8)."""
-        self._joining = transition
+        """Have the light told everything, because nobody knows what it shows (S1, S8).
+
+        It gets its colour at once, and fades to its brightness for so many seconds.
+        """
+        self._joining, self._anew = transition, Part(0)
+
+    @callback
+    def remind(self, parts: Part) -> None:
+        """Let the next frame tell the light these, even if it was told the same before."""
+        self._anew |= parts
 
     @callback
     def order(self, tick: float) -> Order | None:
@@ -218,12 +233,14 @@ class Fixture:
             return Order(self.adapter, busy=True)
         joining, self._joining = self._joining, None
         again, self._again = self._again, False
+        anew, self._anew = self._anew, Part(0)
         if joining is not None:
             return Order(self.adapter, join=True, transition=joining)
         # The light can only be told something at a tick, so its next command follows after this
-        # many. The transition lasts until then (S2).
+        # many. The transition lasts until then (S2). There is none from a colour nobody knows (S4).
         ticks = max(ceil((self.latency or 0) / tick - 1e-6), 1)
-        return Order(self.adapter, again=again, transition=round(ticks * tick, 3))
+        transition = 0 if Part.COLOR in anew else round(ticks * tick, 3)
+        return Order(self.adapter, again=again, anew=anew, mixed=self._mixed, transition=transition)
 
     @callback
     def take(self, order: Order | None, outcome: Outcome) -> None:
@@ -237,8 +254,14 @@ class Fixture:
         elif outcome == "dropped":
             self.dropped += 1
             self._again = True
+        elif order.join and order.adapter.fades:
+            self._mixed = False
+            first, then = outcome.in_steps(dark=not self._lit)
+            self.send(first, order.transition, then)
         else:
-            self.send(outcome, rest=order.transition if order.join and order.adapter.fades else 0)
+            if Part.COLOR in outcome.parts:
+                self._mixed = outcome.fades_both
+            self.send(outcome)
 
     # --- the driver of the light, for the engine --------------------------------------------------
 
@@ -286,6 +309,7 @@ class Fixture:
 
     async def switch_off(self, transition: float) -> None:
         """Switch the light off as soon as it has finished what it is doing."""
+        self._then = None
         await self.finish()
         if self.adapter is not None and self._available:
             data = {ATTR_TRANSITION: transition} if self.adapter.fades else {}
@@ -310,8 +334,12 @@ class Fixture:
         return [one for one in self._under_way if not (one.returned or one.called_off)]
 
     @callback
-    def send(self, message: Message, rest: float = 0) -> None:
-        """Set a command on its way. Afterwards the light rests, if it is asked to."""
+    def send(self, message: Message, rest: float = 0, then: Message | None = None) -> None:
+        """Set a command on its way, and another one as soon as it is done.
+
+        Afterwards the light rests for so many seconds.
+        """
+        self._then = then  # and nothing else that was planned before
         self.sent += 1
         self._sent_at = monotonic()
         self._rests_until = self._sent_at + rest
@@ -392,12 +420,15 @@ class Fixture:
             _LOGGER.info("%s takes commands again", self.entity_id)
         self._failures = 0
         self.accepted += 1
+        self._lit = not command.switches_off  # the light may say so only later
         command.returned = True
         if send_only:
             self._measure(command, send_only)
             self._under_way.remove(command)
         elif command.reported or monotonic() - command.at >= _AT_ONCE:
             self._answered(command)
+        if self._then is not None:
+            self.send(self._then, self._then.data[ATTR_TRANSITION])
 
     def _answered(self, command: _Sent) -> None:
         silent = self._silent

@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from homeassistant.util.color import color_rgbww_to_rgb, rgbww_to_color_temperature
 
-from custom_components.fauxled.adapters import Adapter, Calibration, Capabilities
+from custom_components.fauxled.adapters import Adapter, Calibration, Capabilities, Message, Part
 from fauxled.color import (
     BLACK,
     HSV,
@@ -311,11 +311,77 @@ def test_plain_white_and_colours_take_turns() -> None:
     warm = temperature_to_rgb(ColorTemperature(3000)).color
 
     assert sent(light, warm).keys() == {"xy_color", "brightness", "transition"}
-    # The very same colour is told again, because it is made in another way.
-    assert white(light, 3000) == {"color_temp_kelvin": 3000, "transition": 0.1}
+    # The very same colour is told again, because it is made in another way. No light can fade from
+    # the one to the other, so that is always a cut (S4).
+    assert white(light, 3000) == {"color_temp_kelvin": 3000, "transition": 0}
     assert white(light, 3000) == {}
     assert white(light, 4000) == {"color_temp_kelvin": 4000, "transition": 0.1}
-    assert sent(light, warm).keys() == {"xy_color", "transition"}
+    back = sent(light, warm)
+    assert back.keys() == {"xy_color", "transition"}
+    assert back["transition"] == 0
+
+
+@pytest.mark.parametrize(
+    ("data", "dark", "steps"),
+    [
+        # A light never has to fade its colour and its brightness at the same time.
+        (
+            {"color_temp_kelvin": 2000, "brightness": 38, "transition": 0.75},
+            False,
+            [
+                {"color_temp_kelvin": 2000, "transition": 0},
+                {"brightness": 38, "transition": 0.75},
+            ],
+        ),
+        # If it is off, it is not to be seen before it has its colour.
+        (
+            {"xy_color": (0.3, 0.3), "brightness": 38, "transition": 0.75},
+            True,
+            [
+                {"xy_color": (0.3, 0.3), "brightness": 1, "transition": 0},
+                {"brightness": 38, "transition": 0.75},
+            ],
+        ),
+        # Everything else is one step already.
+        ({"color_temp_kelvin": 2000, "brightness": 38, "transition": 0}, True, None),
+        ({"color_temp_kelvin": 2000, "brightness": 38}, True, None),
+        ({"color_temp_kelvin": 2000, "transition": 0.75}, True, None),
+        ({"brightness": 38, "transition": 0.75}, True, None),
+        ({"transition": 0.75}, True, None),
+    ],
+)
+def test_a_command_that_fades_two_things_becomes_two(
+    data: dict[str, Any], dark: bool, steps: list[dict[str, Any]] | None
+) -> None:
+    message = Message("turn_on", data)
+    before = dict(data)
+
+    first, then = message.in_steps(dark=dark)
+
+    assert message.fades_both == (steps is not None)
+    assert [each.data for each in (first, then) if each is not None] == (steps or [before])
+    assert first.service == "turn_on"
+    assert message.data == before
+
+
+def test_what_is_in_doubt_is_told_again_and_nothing_else() -> None:
+    light = adapter("xy", "color_temp")
+    assert white(light, 2000) == {"color_temp_kelvin": 2200, "brightness": 255, "transition": 0.1}
+
+    light.doubt(Part(0))
+    assert white(light, 2000) == {}
+    light.doubt(Part.COLOR)
+    assert white(light, 2000) == {"color_temp_kelvin": 2200, "transition": 0.1}
+    light.doubt(Part.BRIGHTNESS)
+    assert white(light, 2000) == {"brightness": 255, "transition": 0.1}
+    light.doubt(Part.ALL)
+    assert white(light, 2000).keys() == {"color_temp_kelvin", "brightness", "transition"}
+
+    assert light.message(BLACK, 1, 0.1) == ("turn_off", {"transition": 0.1})
+    light.doubt(Part.BRIGHTNESS)
+    assert light.message(BLACK, 1, 0.1) is None
+    light.doubt(Part.COLOR)
+    assert light.message(BLACK, 1, 0.1) == ("turn_off", {"transition": 0.1})
 
 
 def test_the_level_of_plain_white_goes_into_the_brightness_only() -> None:

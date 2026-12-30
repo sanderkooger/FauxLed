@@ -10,6 +10,44 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+### Added
+
+- **Every bulb in the popup of the card has a lightbulb in front of its name.** It shows whether the
+  bulb is on, in the bulb's own colour. A tap on it or on the name opens Home Assistant's own dialog
+  for this bulb, as long as no effect is playing. If you hold one of them for half a second, the
+  dialog opens at any time. The slider only sets the brightness, and never opens anything.
+  [A single bulb](docs/guide.md#a-single-bulb)
+
+### Changed
+
+- **Warm white is 2000 K now.** The preset of the card with this name was one of about 3400 K. That
+  one is gone if your lights have whites that are warmer than 2000 K, as IKEA's KAJPLATS with colour
+  do. On all other lights, the four whites are those of before, but the first one is called Warm
+  white now, and the second one Neutral white.
+  [The preset colours](docs/guide.md#the-preset-colours)
+- **A new strip is warm white, at 2000 K, and not orange any more.** The same goes for an entry of a
+  playlist that names no colour. A strip that you have already keeps its colour.
+  [White light](docs/guide.md#white-light)
+- **In Runner Random, a strip of 2000 K counts as one for which nobody has chosen a colour.** With
+  the palette `Default`, its lights draw from a rainbow then, where all of them had this white
+  before. Choose the palette `* Color 1` to have that back.
+- **The log does not warn any more of a temperature that none of the lights has.** They show the
+  nearest one that they have, as before, and the strip says which one that is.
+
+### Fixed
+
+- **All bulbs of a strip come on in the same white, or in the same colour.** Plain light was
+  switched on with one command, in which each bulb had to fade to its colour and to its brightness
+  at the same time. So bulbs came on in the colours that an effect had left on them. Those that can
+  only fade one thing at a time even stayed like that, while Home Assistant showed the right colour
+  for them. Now each bulb gets its colour first, while it is as faint as it can be, and then its
+  brightness. A change from an effect to plain light had the same fault, and so had a bulb that came
+  back after it had lost its connection. So far, this has only been tried on simulated bulbs.
+  [What was wrong](docs/adr/0003-driving-real-lights.md#a-colour-and-a-brightness-at-once)
+- **If you choose the colour, the white or the brightness that a strip has already, all bulbs take
+  it over.** Nothing happened before, so a bulb that had been set by hand kept its own white. Now it
+  is enough to tap the same preset once more. [How that works](docs/guide.md#a-single-bulb)
+
 ## 0.10.0 — 30 December 2026
 
 ### Added

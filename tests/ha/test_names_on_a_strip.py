@@ -300,7 +300,7 @@ async def test_what_0_6_0_saved_goes_on_with_solid(
     ]
     assert attribute(hass, "playlist_entry") == 3
     await clock.passes(1)
-    assert light.last["rgb_color"] == (0, 80, 255)
+    assert light.colors == [(0, 80, 255)]
     (warning,) = [line for line in caplog.messages if "Solid" in line]
     assert warning == (
         "The strip Shelf shows Solid where it had an effect that FauxLed has no more: "
@@ -327,7 +327,7 @@ async def test_a_strip_that_was_off_stays_off(
     await clock.passes(1)
 
     assert (attribute(hass, "effect"), attribute(hass, "brightness")) == ("Solid", 40)
-    assert light.last["rgb_color"] == (0, 80, 255)
+    assert light.colors == [(0, 80, 255)]
 
 
 async def test_a_strip_with_an_effect_that_is_left_goes_on_with_it(

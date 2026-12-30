@@ -61,10 +61,13 @@ can do:
   strip's own colours, such as `* Color 1`.
 - **Colour temperature** is [plain white light](#white-light).
 - **Transition** is how long the change takes. Without one, changes take 0.75 seconds, as in WLED.
+- **Switching on:** in Solid, each light gets its colour first, while it is as faint as it can be,
+  and then fades to its brightness. So all of them come up in that colour, whatever they had before.
 - **Switching off** switches all lights of the strip off.
 
 After a restart the strip goes on where it was. While it is on, its lights belong to it: if you
-change one of them by hand, it stays that way until the strip has something new to show on it.
+change one of them by hand, it stays that way until the strip has something new to show on it, or
+[you choose the same once more](#a-single-bulb).
 
 | Attribute | Meaning |
 |---|---|
@@ -150,6 +153,9 @@ a colour, the strip is back in colour. A warm evening, in a script or an automat
     brightness_pct: 40
 ```
 
+- **A new strip is warm white, at 2000 K**, until you choose something else. If none of its lights
+  is that warm, it has the warmest white that they have. Up to version 0.10.0, a new strip was
+  orange, and one that you have already keeps its colour.
 - **Each light shows the white in its own way.** One with whites of a temperature uses these, and
   one with colour only mixes the white as a colour. One that can only be dimmed gives its full
   light, at the brightness of the strip.
@@ -215,11 +221,11 @@ This is in the popup, and all of it works with the keyboard too:
 | Brightness | One command when you let go, on the tile as well. At the very left, the strip switches off. | Arrows for 1 %, Page Up and Page Down for 10 %, Home, End |
 | Colour | The first colour of the strip, on a wheel. It follows your finger, twice a second. | Left and right, or Page Up and Page Down, for another hue. Up and down, or Home and End, for less or more white in it |
 | Colour temperature | [White light](#white-light), from the warmest to the coolest that the lights have. It follows your finger too. | Arrows for 50 K, Page Up and Page Down for 500 K, Home, End |
-| Eight preset colours | Four whites and four colours, [the same as in Home Assistant](#the-preset-colours). The one that the strip shows has a ring. | Space, Enter |
+| Eight preset colours | Four whites, with [Warm white](#the-preset-colours) among them, and four colours. The one that the strip shows has a ring. | Space, Enter |
 | Effect | All effects, in the order of the list | Up and down, Home, End, the first letters of a name, and then Enter |
 | Seconds per spot | How fast a [native effect](#native-effects) is, in [seconds per spot](#seconds-per-spot). A higher number is slower. One command when you let go. It is not there in Solid. | Arrows for 0.1 seconds, Page Up and Page Down for 1 second, Home, End |
 | Palette | All palettes. The colours of the one that is on are larger, and also there while the list is closed. The four that are made of the strip's own colours, such as `* Color 1`, show those that it has now. | The same |
-| Bulbs | A row for each light of the strip, with its name and a slider for [its own brightness](#a-single-bulb). One command when you let go. At the very left, the bulb switches off. As long as no effect is playing, a tap on the name opens [everything else that this bulb can do](#a-single-bulb); a long press opens that same dialog at any time. | On the slider, the same as for the brightness. On the name, Space or Enter. With an effect: Shift+Enter for its own card |
+| Bulbs | [A row for each light of the strip](#a-single-bulb): a lightbulb that shows whether it is on, its name, and a slider for its own brightness | On the lightbulb and the name, Space or Enter for a tap, and Shift+Enter for a long press. On the slider, the same as for the brightness |
 | Direction | Where a [native effect](#native-effects) runs. It is only there if the effect has a direction. | The same as for the palette |
 
 A tap on Effect, Palette or Direction opens its list, and another one closes it. What your lights
@@ -246,18 +252,29 @@ Safari.
 ### A single bulb
 
 As long as no effect is playing, every bulb can have a look of its own. **Tap its name** below
-**Bulbs**. That opens Home Assistant's own dialog for this light, with its brightness, its colour
-and its colour temperature. When you close it, the popup is there again, for the next bulb. No
-effect is playing while the strip shows Solid, and while it is off.
+**Bulbs**, or the lightbulb in front of it. That opens Home Assistant's own dialog for this light,
+with its brightness, its colour and its colour temperature. When you close it, the popup is there
+again, for the next bulb. No effect is playing while the strip shows Solid, and while it is off.
 
-While an effect is playing, the names are grey, and a tap on one does nothing: the effect would soon
-paint over what you choose. A long press on the name (hold it for half a second, or Shift+Enter)
-still opens Home Assistant's own dialog for that bulb, also while an effect plays, to look at it or
-to set what outlasts the effect. In plain light, a long press opens the same dialog as a tap. The
-slider next to the name is always there. It does the same as the brightness in that dialog.
+A row has three parts:
 
-Both tell only this one light something, with `light.turn_on`, and the strip is told nothing. How
-long that lasts depends on what the strip is doing:
+| Part | What it shows | A tap | A long press |
+|---|---|---|---|
+| The lightbulb | Whether the bulb is on. Then it has the bulb's own colour, and else it is grey. | opens the dialog, as long as no effect is playing | opens the dialog at any time |
+| The name | Which bulb it is. It is grey while an effect is playing. | the same | the same |
+| The slider | The brightness of the bulb, in its own colour | sets the brightness, also while an effect is playing | the same as a tap |
+
+- **While an effect is playing**, a tap on the lightbulb or on the name does nothing: the effect
+  would soon paint over what you choose. A long press opens the dialog anyway, to look at the bulb,
+  or to set what outlasts the effect. That is to hold it for half a second, or Shift+Enter on a
+  keyboard.
+- **The slider never opens anything**, also if your finger slips onto the name. It sends one command
+  when you let go. At its very left, the bulb switches off.
+- **If Home Assistant cannot reach a bulb**, its lightbulb is pale and its slider does nothing. The
+  dialog still opens.
+
+The slider and the dialog tell only this one light something, with `light.turn_on`, and the strip is
+told nothing. How long that lasts depends on what the strip is doing:
 
 | The strip | The bulb |
 |---|---|
@@ -269,23 +286,27 @@ long that lasts depends on what the strip is doing:
 
 In Solid, the strip tells its bulbs only what you change there. Another brightness of the strip is
 for all bulbs, but each keeps its own colour. Another colour is for all of them too, but each keeps
-its own brightness. If you choose what the strip has already, nothing changes. **To make all bulbs
-the same again, switch the strip off and on.** They are also the same again after an effect, after a
-restart of Home Assistant and after a change of the [delivery mode](#delivery-mode), because nothing
-remembers what you have set by hand.
+its own brightness.
+
+**To make all bulbs the same again, choose the colour of the strip once more**, such as the preset
+with the ring. All bulbs are told that, even if the strip has it already. The same goes for its
+white and for its brightness. To bring back both the colour and the brightness, switch the strip off
+and on. They are also the same again after an effect, after a restart of Home Assistant and after a
+change of the [delivery mode](#delivery-mode), because nothing remembers what you have set by hand.
 
 If a bulb should always be darker than the others, use its [calibration](#options) instead.
 [Why it works like this](adr/0023-per-bulb-control.md#who-has-the-last-word)
 
 ### The preset colours
 
-These are the colours that Home Assistant's own dialog begins with. If you have chosen others there,
-the card does not know of them. A tap on one calls `light.turn_on` with this:
+These are the colours that Home Assistant's own dialog begins with, and Warm white. If you have
+chosen others there, the card does not know of them. A tap on one calls `light.turn_on` with this:
 
-| Preset | Lights with colours and whites | Lights with colours only |
+| Preset | Lights with whites of their own | Lights that have to mix them |
 |---|---|---|
-| Warmest white | `color_temp_kelvin` 1801 | `rgb_color` [255, 137, 14] |
-| Warm white | `color_temp_kelvin` 3379 | `rgb_color` [255, 193, 141] |
+| Warmest white | `color_temp_kelvin` 1801 | none |
+| Warm white | `color_temp_kelvin` 2000 | `rgb_color` [255, 137, 14] |
+| Neutral white | none | `rgb_color` [255, 193, 141] |
 | Cool white | `color_temp_kelvin` 4957 | `rgb_color` [255, 228, 206] |
 | Coolest white | `color_temp_kelvin` 6535 | `rgb_color` [255, 254, 250] |
 | Light blue | `rgb_color` [127, 172, 255] | the same |
@@ -293,8 +314,11 @@ the card does not know of them. A tap on one calls `light.turn_on` with this:
 | Pink | `rgb_color` [255, 158, 243] | the same |
 | Coral | `rgb_color` [255, 110, 84] | the same |
 
-The kelvins are those of a strip that goes from 1801 to 6535 K. On yours, they go in the same even
-steps from its warmest to its coolest white. Lights without colours only have the four whites.
+**Warm white is 2000 K**, or the nearest that your lights have. [A new strip](#white-light) begins
+with it. The other kelvins are those of a strip that goes from 1801 to 6535 K. On yours, they go in
+the same even steps from its warmest to its coolest white. Many lights have nothing that is warmer
+than 2000 K. On these, Warm white is the warmest one, and Neutral white follows, as on lights that
+have to mix them. Lights without colours only have the four whites.
 
 ## The controls of an effect
 
@@ -409,7 +433,9 @@ draw is up to the palette:
   `fauxled.set_colors` sets the second one too. Black is never drawn. So as long as the second
   colour is black, which it is on a new strip, all lights have the first one.
 - **As long as you have not chosen any colour at all, `Default` is a rainbow**, as in the other
-  runners.
+  runners. A strip cannot tell whether you have chosen the colours that it began with. So it is also
+  a rainbow with [warm white of 2000 K](#white-light), and with the orange of a strip from before,
+  which is `[255, 160, 0]`. Take the palette `* Color 1` to have just that one on all lights.
 - **Each time that the effect begins, it draws the same colours again.** Another strip draws others.
 
 Red and blue by chance:
@@ -718,7 +744,7 @@ actions:
 |---|---|---|
 | `effect` | | The name of the effect |
 | `duration` | 10 | From a second to a day: seconds, `"hh:mm:ss"`, or hours, minutes and seconds |
-| `palette`, `color1` to `color3` | `Default`, orange, black and black | As in the services |
+| `palette`, `color1` to `color3` | `Default`, [warm white](#white-light), black and black | As in the services |
 | `seconds_per_spot`, `direction`, `intensity` | 1, `forward` and 0 | The pace, the direction and the [intensity](#intensity) of a [native effect](#native-effects) |
 | `softness`, `depth`, `width` | 100, 80 and 0 | [The other controls](#softness-depth-and-width) of the auroras and of Candle |
 
@@ -791,7 +817,10 @@ names of the strip and its lights.
 Plain light is drawn ten times a second. A light only gets a command if there is something new for
 it, so Solid sends nothing until something changes: another colour or white, another brightness, or
 the way back from a [native effect](#native-effects). Then every light gets one command after
-another until that is over, and fades from one to the next.
+another until that is over, and fades from one to the next. If its colour and its brightness have
+changed together, it gets the colour once more at the end. Some bulbs
+[can only fade one of the two](adr/0003-driving-real-lights.md#a-colour-and-a-brightness-at-once),
+and would keep another colour.
 
 The slider **Frame rate** on the page of the strip sets how many frames a second there are, from one
 up to sixty. It works at once and without a jump, and stays as it is after a restart. It is
@@ -846,9 +875,9 @@ the command over. Then the light has answered when it reports a state, and gets 
   only. ESPHome and MQTT, and so Zigbee2MQTT, only hand a command over. There, Send only is faster
   if a light takes long to report.
 - **You can change it at any time**, also while the light changes, and it stays that way after a
-  restart. The lights fade to where the strip is by then. Back in Readback, that begins up to a
-  second later, so that late reports do not count as answers to new commands. During a self-test, it
-  cannot be changed.
+  restart. The lights go to where the strip is by then: their colour at once, and their brightness
+  in 0.75 seconds. Back in Readback, that begins up to a second later, so that late reports do not
+  count as answers to new commands. During a self-test, it cannot be changed.
 - **For [native effects](#native-effects), it makes no difference**, because they never wait for an
   answer. While one is on, the list is unavailable.
 
@@ -935,6 +964,9 @@ within a second. FauxLed does not stop it.
 
 - FauxLed has run its [native effects](#native-effects) on five real bulbs in versions 0.7.0 and
   0.8.0. Runner Random is newer than that, and has only been tried on simulated lights.
+- **Some bulbs can only fade one thing at a time**, their colour or their brightness. [Plain light
+  takes that into account.](adr/0003-driving-real-lights.md#a-colour-and-a-brightness-at-once) In an
+  effect, such a bulb can show other colours than those that it is told.
 - A scene brings back the effect, the brightness and the first colour, or the colour temperature.
   Add the entities for the master speed, palette, seconds per spot, direction, intensity, softness,
   depth and width to it, and it brings these back too. For the last three, you may have to choose
@@ -960,7 +992,8 @@ within a second. FauxLed does not stop it.
 | Softness, Depth or Width is unavailable | The effect that is on [has no use for it](#softness-depth-and-width). |
 | All lights change in steps, or Home Assistant is slow while a strip is on | The server has too much to do. [Keep the lights out of the history](#keep-the-lights-out-of-the-history), and then lower the [frame rate](#frame-rate). |
 | One light is brighter than the others | Lower its brightness under **Calibrate a light**. |
-| "… cannot show all colours …" in the log | It is a white light, and shows what it can. Or you chose a [temperature](#white-light) that only other lights of the strip can show. |
+| In plain light, one bulb has another colour or another white than the others | Somebody has set it by hand, or it has lost its power for a moment and has come back in a white of its own. [Choose the colour of the strip once more](#a-single-bulb), and all bulbs get it again. If that does not help, look at what Home Assistant says of the bulb. If it reports the same as the others, they are told the same, and make different whites of it. |
+| "… cannot show all colours …" in the log | It is a white light, and shows what it can. Or the strip has a [temperature](#white-light) that only other lights of it can show. |
 | "… does not take commands …" in the log | Home Assistant reports errors for this light. FauxLed keeps trying, at most 30 seconds apart. |
 | The colour of the strip changes nothing | Runner Wave, Runner Dark and the auroras take their colours from the palette, and so does Runner Random if you have chosen one. Choose Solid or Candle, or the palette `* Color 1`. |
 | In Runner Random, all lights have the same colour | With the palette `Default`, it only draws the colours of the strip, and there is [only one](#colours-by-chance). Choose a palette, or a second colour with `fauxled.set_colors`. |

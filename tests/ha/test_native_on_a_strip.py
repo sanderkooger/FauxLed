@@ -843,29 +843,28 @@ async def test_a_strip_goes_from_frames_to_ticks_and_back(
     lights = lights_of(clock, 2, latency=0.05)
     await start(hass, lights, "Solid")
     await keep_fading(hass)
-    await clock.passes(3)
+    await clock.passes(3.02)
     assert state(hass, TICKS) != "unavailable"
+    assert lights[0].busy  # it has not answered to the last frame,
 
     await call(hass, "light.turn_on", effect="Runner Wave")
     await clock.passes(3.05)
 
-    # The effect begins at once, whether or not the light has answered to the last frame.
-    begin = next(at for at in times(lights[0], 2.9) if transitions(lights[0], at)[0] != 0.1)
-    assert begin == 3
-    assert times(lights[0], begin) == [begin, 4, 5, 6]
-    assert transitions(lights[0], begin) == [1.0] * 4
-    assert times(lights[1], 3.06) == [4, 5, 6]
+    # and the effect begins at once.
+    assert times(lights[0], 3.02) == [3.02, 4.02, 5.02, 6.02]
+    assert transitions(lights[0], 3.02) == [1.0] * 4
+    assert times(lights[1], 3.07) == [4.02, 5.02, 6.02]
 
     data = {"effect": "Solid", "rgb_color": (255, 0, 0), "transition": FADING / 3}
     await call(hass, "light.turn_on", **data)
     await clock.passes(3)
 
     # Frames again, at once, and all of the light is told: nobody knows how far its fade has come.
-    frames = told(lights[0], 6.05)
+    frames = told(lights[0], 6.07)
     assert len(frames) == pytest.approx(30, abs=2)
-    assert frames[0].at - clock.begin == pytest.approx(6.05, abs=0.01)  # type: ignore[attr-defined]
+    assert frames[0].at - clock.begin == pytest.approx(6.07, abs=0.01)  # type: ignore[attr-defined]
     assert {"rgb_color", "brightness"} <= frames[0].data.keys()
-    assert {call_.data["transition"] for call_ in frames} == {0.1}
+    assert [call_.data["transition"] for call_ in frames] == [0] + [0.1] * (len(frames) - 1)
     await stop(hass, clock)
 
 

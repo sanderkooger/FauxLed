@@ -97,7 +97,7 @@ async def test_the_strip_offers_the_widest_range_of_whites(
     await clock.passes(1)
 
     assert attribute(hass, "color_temp_kelvin") == 3000
-    assert [light.last["color_temp_kelvin"] for light in lights] == [3000, 3000]
+    assert [light.color_temp_kelvin for light in lights] == [3000, 3000]
 
 
 async def test_the_colour_picker_goes_away_when_colour_does_not_matter(
@@ -157,10 +157,12 @@ async def test_switching_on_without_more_shows_the_defaults(
 
     state = shelf(hass)
     assert (state.state, state.attributes["effect"]) == ("on", "Solid")
-    assert (state.attributes["brightness"], state.attributes["rgb_color"]) == (255, (255, 160, 0))
+    assert (state.attributes["brightness"], state.attributes["rgb_color"]) == (255, (255, 139, 22))
     for light in lights:
-        (command,) = light.calls
-        assert command.data == {"rgb_color": (255, 160, 0), "brightness": 255, "transition": 0.75}
+        assert [command.data for command in light.calls] == [
+            {"rgb_color": (255, 139, 22), "brightness": 1, "transition": 0},
+            {"brightness": 255, "transition": 0.75},
+        ]
 
 
 async def test_everything_at_once(hass: HomeAssistant, clock: FakeTime) -> None:
@@ -358,7 +360,7 @@ async def test_the_controls_are_attributes(hass: HomeAssistant, clock: FakeTime)
     }
     wanted |= {"softness": 100, "depth": 80, "width": 0}
     assert {name: attributes[name] for name in wanted} == wanted
-    assert attributes["colors"] == [[255, 160, 0], [0, 0, 0], [0, 0, 0]]
+    assert attributes["colors"] == [[255, 139, 22], [0, 0, 0], [0, 0, 0]]
     assert len(attributes["palette_list"]) == 74
 
 

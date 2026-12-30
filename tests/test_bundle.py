@@ -82,7 +82,7 @@ def test_the_zip_works_without_the_repository(bundle: Path, tmp_path: Path) -> N
     first, second = run.stdout.splitlines()
     assert "config/custom_components/fauxled/core/__init__.py ['Solid', 'Aurora (native)'" in first
     assert first.endswith("74")
-    assert second == "RGB(red=255, green=160, blue=0)"
+    assert second == "RGB(red=255, green=139, blue=22)"
 
 
 def test_the_source_code_alone_says_what_is_missing(tmp_path: Path) -> None:

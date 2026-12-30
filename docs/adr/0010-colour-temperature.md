@@ -6,6 +6,9 @@ Date: 25 December 2026 · Status: accepted · Scope: Phase 4, the core and the i
 effects. Solid is still the first in the list, and the native effects follow. White light is as this
 record says.
 
+*Amended on 30 December 2026:* [A new strip](#what-a-new-strip-shows) is plain white of 2000 K, and
+not orange any more.
+
 ## Decision
 
 1. **The strip offers what its lights have**: colour if one of them can show colour, colour
@@ -17,6 +20,7 @@ record says.
    whites of a temperature, and else as a colour or by its brightness alone.
 5. **Between colours and plain white there is a cut, and between two whites a fade** (S4).
 6. **Solid is the first effect in every list that people see**, and the others follow by name.
+7. **A new strip shows plain white of 2000 K.** *(Added on 30 December 2026.)*
 
 Codes such as S4 refer to [requirements.md](../requirements.md).
 
@@ -76,8 +80,34 @@ the warmest white of any light to the coldest. A light that cannot follow shows 
 that it has. If that is more than 5 mireds away, the log, the diagnostics and the self-test say that
 the light cannot show everything (C3).
 
+*Amended on 30 December 2026:* **A white that none of the lights has** is told to them as the
+nearest that one of them can show, and that is no reason for a warning. The state of the strip says
+which one it is, so it promises nothing else. A light that cannot follow the others is still
+reported.
+
 **An effect never uses the temperature of a light that has colour**, not even where it is white.
 Otherwise the light would go back and forth between two modes, which S4 excludes.
+
+## What a new strip shows
+
+*Added on 30 December 2026.* Up to version 0.10.0, a new strip was orange, `[255, 160, 0]`, as a new
+WLED strip is. Sander had set his to 2000 K, and wrote: "This is the correct temp for warm white.
+Make it so." So a new strip now begins with that, and so does an entry of a playlist that names no
+colour. The card has [the same white](0022-a-card-like-home-assistants-own.md#the-preset-colours)
+among its presets.
+
+- **It is a temperature and not a colour.** Lights with whites of their own use these, and nobody
+  has to mix anything. The orange was a colour that every model mixes in its own way.
+- **Lights that are not that warm** show their warmest white. Nobody has asked for the 2000 K of a
+  new strip, so it must not begin with a warning in the log. Many lights begin at 2200 K or more.
+- **Lights with colours only** get `[255, 139, 22]`, which is what this white is in RGB. Lights that
+  can only be dimmed get their full level. From the orange, they had its lightness.
+- **On lights that have both**, the first colour or effect that somebody chooses comes with a cut,
+  as after any other white. From the orange, it was a fade.
+- **What is made of the first colour** has this white as a colour, such as Candle and the palette
+  `* Color 1`. Runner Random [still has a rainbow](0027-the-pace-you-set.md#runner-random).
+- **A strip that is there already keeps its colour**, also if that is the old orange. It has saved
+  that, and nobody can tell whether it was chosen.
 
 ## Fades
 
@@ -86,7 +116,8 @@ in colours, and told the lights the temperature at the end, when both should loo
 not: see the numbers above. Every fade would have ended with a jump from orange to white.
 
 - **Colour to white, and back:** a cut, for the whole strip, if one of its lights has both. The
-  brightness still takes the time of the transition.
+  brightness still takes the time of the transition. *Amended on 30 December 2026:* the light is
+  told so without a transition. Before, it had that of a frame, which is a tenth of a second.
 - **White to white:** a fade in equal steps of mireds, the scale on which equal steps look equal.
   The lights get whole mireds, because Zigbee and Matter count in those. The strip remembers the
   rest, so that a fade of ten minutes does not stand still.

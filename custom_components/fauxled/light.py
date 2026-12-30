@@ -103,10 +103,9 @@ class StripLight(LightEntity, RestoreEntity):
         runtime, look = self._runtime, self._runtime.look
         capabilities = [f.capabilities for f in runtime.fixtures if f.capabilities is not None]
         modes = {ColorMode.RGB} if any(c.mode in COLOR_MODES for c in capabilities) else set()
-        if whites := [c for c in capabilities if c.white is not None]:
+        if whites := runtime.whites:
             modes.add(ColorMode.COLOR_TEMP)
-            self._attr_min_color_temp_kelvin = min(c.min_kelvin for c in whites)
-            self._attr_max_color_temp_kelvin = max(c.max_kelvin for c in whites)
+            self._attr_min_color_temp_kelvin, self._attr_max_color_temp_kelvin = whites
 
         spec = CATALOGUE[look["effect"]]
         palette = PALETTE_NAMES[look["palette"]]
@@ -175,7 +174,7 @@ class StripLight(LightEntity, RestoreEntity):
             if first is not None:
                 strip.settings = replace(strip.settings, color1=first)
 
-        await self._runtime.async_change(change, fade)
+        await self._runtime.async_change(change, fade, first)
         self._runtime.async_turn_on(kwargs.get(ATTR_BRIGHTNESS), fade)
         self._runtime.async_tell()
 

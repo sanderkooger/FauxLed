@@ -227,14 +227,46 @@ test("the control that comes first is the one for what the light shows", () => {
 
 // --- the presets ---------------------------------------------------------------------------------
 
-test("the whites among the presets are spread evenly over what the light has", () => {
-  const kelvins = (low, high) =>
-    presetsOf(light({ supported_color_modes: ["color_temp"], min_color_temp_kelvin: low, max_color_temp_kelvin: high }))
-      .map((preset) => preset.data.color_temp_kelvin);
+const whites = (low, high, ...others) =>
+  presetsOf(light({ supported_color_modes: ["color_temp", ...others], min_color_temp_kelvin: low, max_color_temp_kelvin: high }))
+    .slice(0, 4).map(({ name, data }) => [name, data.color_temp_kelvin]);
 
-  assert.deepEqual(kelvins(1801, 6535), [1801, 3379, 4957, 6535]);
+test("the whites among the presets are spread evenly over what the light has", () => {
+  const kelvins = (...range) => whites(...range).map(([, kelvin]) => kelvin);
+
+  assert.deepEqual(kelvins(2200, 6500), [2200, 3633, 5067, 6500]);
   assert.deepEqual(kelvins(2700, 2700), [2700, 2700, 2700, 2700]); // a lamp with only one white
   assert.deepEqual(kelvins(undefined, undefined), [2000, 3500, 5000, 6500]); // one that does not say
+});
+
+test("warm white is 2000 K, or the nearest that the light has", () => {
+  for (const others of [[], ["xy"], ["hs", "xy"], ["rgb"]]) {
+    // Some lights have whites that are warmer still, such as KAJPLATS bulbs.
+    assert.deepEqual(whites(1801, 6535, ...others), [["Warmest white", 1801], ["Warm white", 2000], ["Cool white", 4957], ["Coolest white", 6535]]);
+    // On all others, it is the warmest one that they have. So no two presets are the same.
+    const usual = ["Warm white", "Neutral white", "Cool white", "Coolest white"];
+    for (const [low, high] of [[2000, 6535], [2200, 6500], [2700, 6500], [undefined, undefined]]) {
+      const [[name, kelvin], ...cooler] = whites(low, high, ...others);
+      assert.deepEqual([name, kelvin], ["Warm white", Math.max(low ?? 0, 2000)]);
+      assert.deepEqual([name, ...cooler.map(([one]) => one)], usual);
+      assert.ok(cooler.every(([, one], i) => one > (cooler[i - 1]?.[1] ?? kelvin)));
+    }
+  }
+  // Home Assistant counts in kelvins, and many lights in mireds. So 501 mireds are no warmer white.
+  assert.deepEqual(whites(1996, 6535)[0], ["Warm white", 1996]);
+  assert.deepEqual(whites(1960, 6535).slice(0, 2), [["Warmest white", 1960], ["Warm white", 2000]]);
+});
+
+test("a new strip has warm white, whatever its lights are", () => {
+  const marked = (attributes) => presetsOf(light(attributes)).filter((preset) => preset.chosen).map((preset) => preset.name);
+  const white = { color_mode: "color_temp", max_color_temp_kelvin: 6500 };
+
+  // The strip says 2000 K, or the nearest temperature that one of its lights has.
+  assert.deepEqual(marked({ ...white, min_color_temp_kelvin: 1801, color_temp_kelvin: 2000 }), ["Warm white"]);
+  assert.deepEqual(marked({ ...white, min_color_temp_kelvin: 2202, color_temp_kelvin: 2202 }), ["Warm white"]);
+  // Lights that have to mix it get the colour of 2000 K.
+  const mixed = { supported_color_modes: ["rgb"], color_mode: "rgb" };
+  assert.deepEqual(marked({ ...mixed, hs_color: rgbToHs([255, 139, 22]) }), ["Warm white"]);
 });
 
 test("a light without whites gets them as colours, and one without colours gets no others", () => {
@@ -258,7 +290,7 @@ test("a preset is marked while the light shows it, however its bulbs have rounde
       assert.deepEqual(marked({ color_mode: "hs", hs_color: [hue + turn, saturation + purity] }), [name]);
     }
   }
-  for (const [kelvin, names] of [[3379, ["Warm white"]], [3403, ["Warm white"]], [3425, []], [2590, []]]) {
+  for (const [kelvin, names] of [[2000, ["Warm white"]], [2016, ["Warm white"]], [2040, []], [3379, []]]) {
     assert.deepEqual(marked({ color_mode: "color_temp", color_temp_kelvin: kelvin }), names, `${kelvin} K`);
   }
   assert.deepEqual(marked({ color_mode: "color_temp", color_temp_kelvin: null }), []);

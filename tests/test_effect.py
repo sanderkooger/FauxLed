@@ -6,7 +6,7 @@ import sys
 import pytest
 
 from fauxled.color import BLACK, RGB, WHITE, ColorTemperature, temperature_to_rgb
-from fauxled.effect import SOLID, Settings, from_json, plain_white, to_json
+from fauxled.effect import SOLID, WARM_WHITE, Settings, from_json, plain_white, to_json
 from fauxled.effects import EFFECTS
 from fauxled.engine import Strip
 
@@ -16,11 +16,14 @@ WARM = ColorTemperature(2700)
 # --- settings -------------------------------------------------------------------------------------
 
 
-def test_settings_start_at_wleds_defaults() -> None:
+def test_a_new_strip_is_warm_white() -> None:
     settings = Settings()
 
     assert settings.palette == 0
-    assert (settings.color1, settings.color2, settings.color3) == (RGB(255, 160, 0), BLACK, BLACK)
+    # That is a temperature and no colour, so lights show it with their white LEDs (ADR 0010).
+    assert (settings.color1, settings.color2, settings.color3) == (WARM_WHITE, BLACK, BLACK)
+    assert ColorTemperature(2000) == WARM_WHITE
+    assert plain_white(SOLID, settings.color1) == WARM_WHITE
 
 
 @pytest.mark.parametrize(
@@ -53,7 +56,7 @@ def test_the_first_colour_can_be_a_white_of_a_temperature() -> None:
     # Effects and palettes know nothing of temperatures.
     warm = temperature_to_rgb(WARM).color
     assert white.colors == (warm, RGB(1, 2, 3), BLACK)
-    assert Settings().colors == (RGB(255, 160, 0), BLACK, BLACK)
+    assert Settings().colors == (RGB(255, 139, 22), BLACK, BLACK)
     assert white != Settings(color1=warm, color2=RGB(1, 2, 3))
 
 

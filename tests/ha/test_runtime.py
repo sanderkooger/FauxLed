@@ -220,6 +220,8 @@ async def test_the_last_colour_arrives_even_if_the_light_was_busy(
 ) -> None:
     (light,) = lights = lights_of(clock, 0.9)
     await start(hass, *lights, still=True)
+    await clock.passes(3)  # until it has joined in
+    light.calls.clear()
 
     await call(hass, "light.turn_on", rgb_color=(255, 0, 0), transition=0)
     await clock.passes(0.2)
@@ -408,7 +410,8 @@ async def test_a_light_that_works_again_is_told_everything(
     await clock.passes(5)
 
     assert [call.data for call in light.calls] == [
-        {"rgb_color": (255, 0, 0), "brightness": 255, "transition": 0.75}
+        {"rgb_color": (255, 0, 0), "transition": 0},
+        {"brightness": 255, "transition": 0.75},
     ]
     assert runtime.fixtures[0].failed == 2
 
@@ -429,11 +432,13 @@ async def test_a_lost_light_is_left_alone_and_joins_in_when_it_returns(
     lost.goes(available=True)
     await clock.passes(1)
 
-    # First a soft fade to the colour of the moment, and only then frame by frame (S1).
-    first, second = lost.calls[:2]
-    assert first.data["transition"] == 0.75
-    assert {"rgb_color", "brightness"} < set(first.data)
-    assert second.at - first.at == pytest.approx(0.8)
+    # First the colour of the moment, then a soft fade to its brightness, and only then frame by
+    # frame (S1).
+    first, second, third = lost.calls[:3]
+    assert first.data.keys() == {"rgb_color", "transition"}
+    assert first.data["transition"] == 0
+    assert second.data == {"brightness": 255, "transition": 0.75}
+    assert third.at - first.at == pytest.approx(0.8)
     assert counts(runtime)[1][0] > before[0]
 
 
@@ -446,8 +451,124 @@ async def test_a_light_that_appears_later_joins_in(hass: HomeAssistant, clock: F
     await add_lights(hass, late)
     await clock.passes(1)
 
-    assert late.calls[0].data["transition"] == 0.75
-    assert len(late.calls) > 1
+    first, second, *others = late.calls
+    assert first.data.keys() == {"rgb_color", "brightness", "transition"}
+    assert (first.data["brightness"], first.data["transition"]) == (1, 0)  # it was off
+    assert second.data == {"brightness": 255, "transition": 0.75}
+    assert others
+
+
+@pytest.mark.parametrize("rate", [1, 10])
+async def test_a_light_fades_in_as_soon_as_it_has_its_colour(
+    hass: HomeAssistant, clock: FakeTime, rate: int
+) -> None:
+    light = FakeLight("a", clock, latency=0.2)
+    await add_strip(hass, light, frame_rate=rate)
+
+    await call(hass, "light.turn_on", rgb_color=(255, 0, 0), brightness=100)
+    await clock.passes(3)
+
+    # The second command does not wait for a frame, or a slow strip would stay dark for so long.
+    first, second = light.calls
+    assert first.data == {"rgb_color": (255, 0, 0), "brightness": 1, "transition": 0}
+    assert second.data == {"brightness": 100, "transition": 0.75}
+    assert second.at - first.at == pytest.approx(0.2)
+    assert light.most_busy == 1
+
+
+@pytest.mark.parametrize(
+    ("light", "command"),
+    [
+        (FakeLight("a", fades=False), {"rgb_color": (255, 0, 0), "brightness": 100}),
+        (FakeLight("a", modes=("brightness",)), {"brightness": 100, "transition": 0.75}),
+    ],
+    ids=["it_cannot_fade", "it_has_no_colour"],
+)
+async def test_a_light_that_has_nothing_to_do_before_it_fades_gets_one_command(
+    hass: HomeAssistant, clock: FakeTime, light: FakeLight, command: dict[str, Any]
+) -> None:
+    light.time = clock
+    await add_strip(hass, light)
+
+    await call(hass, "light.turn_on", rgb_color=(255, 0, 0), brightness=100)
+    await clock.passes(3)
+
+    assert [call.data for call in light.calls] == [command]
+
+
+async def test_a_light_that_does_not_get_its_colour_does_not_fade_in_without_it(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    light = FakeLight("a", clock, latency=0.2, error=HomeAssistantError("bridge says no"))
+    entry = await add_strip(hass, light)
+
+    await call(hass, "light.turn_on", rgb_color=(255, 0, 0), brightness=100)
+    await clock.passes(0.45)
+    light.error = None
+    await clock.passes(3)
+
+    first = {"rgb_color": (255, 0, 0), "brightness": 1, "transition": 0}
+    then = {"brightness": 100, "transition": 0.75}
+    # Two attempts have failed, and only the third one goes on.
+    assert [call.data for call in light.calls] == [first, first, first, then]
+    assert entry.runtime_data.fixtures[0].failed == 2
+
+
+async def test_a_strip_that_is_switched_off_while_it_comes_on_stays_dark(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    light = FakeLight("a", clock, latency=0.2)
+    await add_strip(hass, light)
+    await call(hass, "light.turn_on")
+    await clock.passes(0.1)
+
+    off = hass.async_create_task(call(hass, "light.turn_off"))
+    await clock.passes(3)
+    await off
+
+    assert [call.service for call in light.calls] == ["turn_on", "turn_off"]
+    assert not light.is_on
+
+
+@pytest.mark.parametrize("mode", ["readback", "send_only"])
+async def test_a_light_that_reports_late_that_it_is_off_comes_on_softly_all_the_same(
+    hass: HomeAssistant, clock: FakeTime, mode: str
+) -> None:
+    light = FakeLight("a", clock, reports_after=0.9)
+    await add_strip(hass, light, delivery_mode=mode)
+    await call(hass, "light.turn_on")
+    await clock.passes(5)
+    await call(hass, "light.turn_off")
+    assert light.is_on  # as far as Home Assistant knows
+    light.calls.clear()
+
+    await call(hass, "light.turn_on")
+    await clock.passes(3)
+
+    assert [call.data.get("brightness") for call in light.calls] == [1, 255]
+
+
+@pytest.mark.parametrize("latency", [0, 0.25])
+async def test_a_colour_that_came_with_a_fade_of_the_brightness_is_told_once_more(
+    hass: HomeAssistant, clock: FakeTime, latency: float
+) -> None:
+    light = FakeLight("a", clock, modes=("color_temp",), latency=latency)
+    await add_strip(hass, light)
+    await call(hass, "light.turn_on", color_temp_kelvin=6000, brightness=200)
+    await clock.passes(3)
+    light.calls.clear()
+
+    changing = {"color_temp_kelvin": 3000, "brightness": 50, "transition": 1}
+    await call(hass, "light.turn_on", **changing)
+    await clock.passes(60)
+
+    # Some lights can only fade one of the two at a time. So the last word is about the colour
+    # alone, and after that there is nothing more to say.
+    *others, last = [call.data for call in light.calls]
+    assert last == {"color_temp_kelvin": 3000, "transition": others[-1]["transition"]}
+    assert others[-1].keys() == {"color_temp_kelvin", "brightness", "transition"}
+    assert (others[-1]["color_temp_kelvin"], others[-1]["brightness"]) == (3000, 50)
+    assert sum(each.get("color_temp_kelvin") == 3000 for each in [*others, last]) == 2
 
 
 async def test_a_light_that_changes_what_it_can_do_is_probed_again(

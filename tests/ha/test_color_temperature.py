@@ -82,6 +82,86 @@ async def test_a_strip_without_whites_has_no_range(hass: HomeAssistant) -> None:
     assert attributes(hass, "min_color_temp_kelvin", "max_color_temp_kelvin") == (None, None)
 
 
+# --- what a new strip shows -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("modes", "white"),
+    [
+        *((kind, {"color_temp_kelvin": 2000}) for kind in (*KINDS[:-1], ("color_temp",))),
+        (("rgbww",), {"rgbww_color": (0, 0, 0, 0, 255)}),  # the warm ones of its LEDs, at full
+        # These have to mix it, and look a little different from the others.
+        (("rgb",), {"rgb_color": (255, 139, 22)}),
+        (("hs",), {"hs_color": (30.13, 91.37)}),
+        (("brightness",), {}),
+    ],
+)
+async def test_a_new_strip_is_warm_white(
+    hass: HomeAssistant, clock: FakeTime, modes: tuple[str, ...], white: dict[str, Any]
+) -> None:
+    light = FakeLight("a", clock, modes=modes)
+    light._attr_min_color_temp_kelvin = 1801
+    await add_strip(hass, light)
+
+    await call(hass, "light.turn_on")
+    await clock.passes(1)
+
+    shown = {key: value for each in light.calls for key, value in each.data.items()}
+    assert shown == {**white, "brightness": 255, "transition": 0.75}
+    assert attributes(hass, "effect", "rgb_color")[0] == "Solid"
+    kelvin = 2000 if {"color_temp", "rgbww"} & {*modes} else None
+    assert attributes(hass, "color_temp_kelvin") == (kelvin,)
+
+
+async def test_a_new_strip_is_as_warm_as_its_lights_can_be(
+    hass: HomeAssistant, clock: FakeTime, caplog: pytest.LogCaptureFixture
+) -> None:
+    lights = [FakeLight(name, clock, modes=FULL) for name in "ab"]  # from 2200 K
+    entry = await add_strip(hass, *lights)
+
+    await call(hass, "light.turn_on")
+    await clock.passes(1)
+
+    assert look(hass) == ("Solid", "color_temp", 2200)
+    assert [light.color_temp_kelvin for light in lights] == [2200, 2200]
+    # They show what the strip says, so there is nothing to report.
+    assert "cannot show" not in caplog.text
+    assert not any(fixture.clipped for fixture in entry.runtime_data.fixtures)
+
+
+async def test_a_light_that_is_not_as_warm_as_the_others_says_so(
+    hass: HomeAssistant, clock: FakeTime, caplog: pytest.LogCaptureFixture
+) -> None:
+    warm, other = (FakeLight(name, clock, modes=FULL) for name in ("warm", "other"))
+    warm._attr_min_color_temp_kelvin = 1801
+    await add_strip(hass, warm, other)
+
+    await call(hass, "light.turn_on")
+    await clock.passes(1)
+
+    assert look(hass) == ("Solid", "color_temp", 2000)
+    assert (warm.color_temp_kelvin, other.color_temp_kelvin) == (2000, 2200)
+    assert "light.other cannot show all colours" in caplog.text  # never silent (C3)
+    assert "light.warm cannot show" not in caplog.text
+
+
+async def test_a_strip_from_before_keeps_its_orange(hass: HomeAssistant, clock: FakeTime) -> None:
+    entry = await add_strip(hass, FakeLight("a", clock, modes=FULL))
+    saved = entry.runtime_data.saved
+    await hass.config_entries.async_remove(entry.entry_id)
+    # That is what a strip had up to 0.10.0, if nobody had chosen anything else.
+    strip = saved["strip"] | {"color1": [255, 160, 0]}
+    before = (State("light.shelf", "on"), {**saved, "on": True, "strip": strip})
+    mock_restore_cache_with_extra_data(hass, [before])
+    light = FakeLight("b", clock, modes=FULL)
+
+    await add_strip(hass, light)
+    await clock.passes(1)
+
+    assert attributes(hass, "effect", "color_mode", "rgb_color") == ("Solid", "rgb", (255, 160, 0))
+    assert told(light) == {"xy_color"}
+
+
 # --- a temperature is plain white light -----------------------------------------------------------
 
 
@@ -206,9 +286,12 @@ async def test_a_temperature_switches_the_strip_on(hass: HomeAssistant, clock: F
     await call(hass, "light.turn_on", color_temp_kelvin=2700)
     await clock.passes(2)
 
-    # There is no colour on the way to it: each light comes up in that white by itself.
-    (command,) = light.calls
-    assert command.data == {"color_temp_kelvin": 2700, "brightness": 50, "transition": 0.75}
+    # There is no colour on the way to it: the light comes on in that white, as faint as it can,
+    # and then fades to its brightness.
+    assert [command.data for command in light.calls] == [
+        {"color_temp_kelvin": 2700, "brightness": 1, "transition": 0},
+        {"brightness": 50, "transition": 0.75},
+    ]
 
 
 async def test_a_temperature_ends_a_playlist(hass: HomeAssistant, clock: FakeTime) -> None:
@@ -347,10 +430,13 @@ async def test_white_lights_fade_between_an_effect_and_plain_white(
     await call(hass, "light.turn_on", effect="Solid", color_temp_kelvin=2200, transition=1)
     await clock.passes(2)
 
+    # The first is what they show already, in case a fade was under way. A colour is darker than a
+    # white, so the brightness fades as well, and the last white is told once more by itself.
     whites = [each.data["color_temp_kelvin"] for each in light.calls]
-    assert len(whites) == 11  # the first is what they show already, in case a fade was under way
+    assert len(whites) == 12
     assert whites == sorted(whites, reverse=True)
-    assert whites[-1] == 2200
+    assert whites[-2:] == [2200, 2200]
+    assert light.last.keys() == {"color_temp_kelvin", "transition"}
 
 
 # --- how the lights get there ---------------------------------------------------------------------
@@ -371,7 +457,7 @@ async def test_there_is_no_fade_between_a_colour_and_a_temperature(
     await clock.passes(3)
     first, *others = light.calls
 
-    assert first.data["color_temp_kelvin"] == 2700
+    assert (first.data["color_temp_kelvin"], first.data["transition"]) == (2700, 0)
     assert [each.data.keys() for each in others] == [{"brightness", "transition"}] * len(others)
     assert light.brightness == 200
     assert others[-1].at - first.at == pytest.approx(1.9, abs=0.11)
@@ -381,7 +467,7 @@ async def test_there_is_no_fade_between_a_colour_and_a_temperature(
     await clock.passes(3)
 
     (command,) = light.calls
-    assert command.data == {"xy_color": rounded(rgb_to_xy(RGB(0, 0, 255))), "transition": 0.1}
+    assert command.data == {"xy_color": rounded(rgb_to_xy(RGB(0, 0, 255))), "transition": 0}
 
 
 async def test_lights_with_only_one_of_the_two_still_fade(
@@ -442,9 +528,12 @@ async def test_each_light_of_a_mixture_shows_white_in_its_own_way(
 
     assert look(hass) == ("Solid", "color_temp", 3000)
     for name in ("full", "white"):
-        assert lights[name].last["color_temp_kelvin"] == 3000
-    assert lights["rgb"].last["rgb_color"] == temperature_to_rgb(ColorTemperature(3000)).color
-    assert lights["dim"].last.keys() == {"brightness", "transition"}
+        assert told(lights[name]) == {"color_temp_kelvin"}
+        assert lights[name].color_temp_kelvin == 3000
+    assert lights["rgb"].colors == [temperature_to_rgb(ColorTemperature(3000)).color]
+    # A light without any colour has nothing to show before it fades to its brightness.
+    (command,) = lights["dim"].calls
+    assert command.data == {"brightness": 120, "transition": 0.75}
     assert {light.last["brightness"] for light in lights.values()} == {120}
 
 
@@ -487,8 +576,9 @@ async def test_a_scene_brings_back_plain_white_light(hass: HomeAssistant, clock:
     assert [event.data["domain"] for event in calls] == ["scene"]
 
 
+@pytest.mark.parametrize("lit", [True, False])
 async def test_plain_white_light_goes_on_after_a_restart(
-    hass: HomeAssistant, clock: FakeTime
+    hass: HomeAssistant, clock: FakeTime, lit: bool
 ) -> None:
     entry = await add_strip(hass, FakeLight("a", clock, modes=FULL))
     await call(hass, "light.turn_on", color_temp_kelvin=2689, brightness=77)
@@ -496,10 +586,15 @@ async def test_plain_white_light_goes_on_after_a_restart(
     await hass.config_entries.async_remove(entry.entry_id)
     mock_restore_cache_with_extra_data(hass, [(State("light.shelf", "on"), saved)])
     light = FakeLight("b", clock, modes=FULL)
+    light._attr_is_on = lit
 
     await add_strip(hass, light)
     await clock.passes(1)
 
     assert look(hass) == ("Solid", "color_temp", 2689)
-    (command,) = light.calls
-    assert command.data == {"color_temp_kelvin": 2689, "brightness": 77, "transition": 0.75}
+    # A light that is on is never dimmed for that. Most of them have stayed on in the meantime.
+    faint = {} if lit else {"brightness": 1}
+    assert [command.data for command in light.calls] == [
+        {"color_temp_kelvin": 2689, "transition": 0, **faint},
+        {"brightness": 77, "transition": 0.75},
+    ]

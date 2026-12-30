@@ -90,7 +90,10 @@ custom1–3 controls. (An earlier provisional count of 220 included a commented-
   of the tick rate.
 
 ## 4. Smoothness (S) — the primary quality bar
-- **S1** No visible steps, no flash at a mode change, no desync, no pop on (re)join.
+- **S1** No visible steps, no flash at a mode change, no desync, no pop on (re)join. *(Since
+  30-12-2026, a light that joins in with plain light gets its colour first, and then fades to its
+  brightness. So all lights come on in the same colour, whatever they had before,
+  [ADR 0003](adr/0003-driving-real-lights.md#a-colour-and-a-brightness-at-once).)*
 - **S2** Tick scheduler on a monotonic clock; each frame sent with a transition ≈ tick length,
   so the displayed change is continuous; per-fixture transition adapted to the fixture's measured
   latency and capabilities.
@@ -107,7 +110,10 @@ custom1–3 controls. (An earlier provisional count of 220 included a commented-
   native effects: there, an answer is also a reason to decide anew what the light needs, N5. Since
   28-12-2026, no answer makes a tick of theirs longer, and a light can have several commands in
   flight, N4.)*
-- **S7** Unchanged targets are skipped (with tolerance) to reduce traffic.
+- **S7** Unchanged targets are skipped (with tolerance) to reduce traffic. *(Amended 30-12-2026:
+  the colour, the white or the brightness that somebody chooses for a strip is told to all of its
+  lights, even if the strip has it already,
+  [ADR 0023](adr/0023-per-bulb-control.md#the-same-once-more).)*
 - **S8** A lost fixture does not stall the strip; it rejoins when it returns.
 - **S9** Active effect, palette, speed and intensity survive an HA restart and resume. *(Since
   28-12-2026: effect, palette, colours, pace and the other controls of N3.)*
@@ -211,7 +217,9 @@ S6, H2 and §10. WLED's effects, and everything else in this document, stay as t
   is another one.)*
 - **H3** Services: set effect, speed, intensity, palette, colours, playlist/sequence, next/previous.
   *(Since 28-12-2026 without intensity, and the speed is the master speed.)*
-- **H4** Zero-friction setup: pick the lights, order them, done.
+- **H4** Zero-friction setup: pick the lights, order them, done. *(Since 30-12-2026, a new strip is
+  plain warm white of 2000 K then, and not orange,
+  [ADR 0010](adr/0010-colour-temperature.md#what-a-new-strip-shows).)*
 - **H5** Works in HA scenes, scripts, automations; scene snapshot/restore of the virtual state.
 - **H6** Diagnostics: per-fixture latency, dropped frames, last error — as diagnostic sensors and
   one-shot diagnostics download.

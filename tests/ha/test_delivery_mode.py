@@ -265,13 +265,14 @@ async def test_a_change_of_the_mode_makes_nothing_jump(
     changed = clock.now
     await clock.passes(3)
 
-    # As for a light that joins in: it is told everything, and fades there from what it shows.
-    first, second = light.calls[:2]
+    # As for a light that joins in: it is told everything, first its colour and then its brightness.
+    first, second, third = light.calls[:3]
     # That is with the next frame. Only Readback first gives it a second for older reports.
     assert first.at - changed == pytest.approx(1 if mode == READBACK else 0.1)
-    assert first.data["transition"] == 0.75
-    assert {"rgb_color", "brightness"} < set(first.data)
-    assert second.at - first.at == pytest.approx(0.8)
+    assert first.data.keys() == {"rgb_color", "transition"}
+    assert (first.data["transition"], second.data) == (0, {"brightness": 255, "transition": 0.75})
+    assert second.at == first.at  # Home Assistant takes the first one at once
+    assert third.at - second.at == pytest.approx(0.8)
     await stop(hass, clock)
 
 

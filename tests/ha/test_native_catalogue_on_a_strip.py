@@ -429,7 +429,7 @@ async def test_every_light_can_have_a_flame_of_its_own(
     assert len({*levels()}) == 5
     # It has the colour of the strip, and the light goes up and down.
     assert {light.last.get("rgb_color") for light in lights} == {None}
-    assert {light.colors[-1] for light in lights} == {(255, 160, 0)}
+    assert {light.colors[-1] for light in lights} == {(255, 139, 22)}
     await stop(hass, clock)
 
 

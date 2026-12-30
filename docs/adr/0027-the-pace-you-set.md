@@ -206,10 +206,14 @@ draw:
   one.
 - **With `Default`, chance alone decides between two colours as well.** If those of a strip took
   turns there, nothing would be random.
-- **`Default` is a rainbow until somebody has chosen a colour.** A new strip is orange, and its
-  second colour is black. So all lights would be orange, and nobody would see what the effect does.
-  Whoever wants that orange and nothing else can have it with `* Color 1`. The rule is in
+- **`Default` is a rainbow until somebody has chosen a colour.** A new strip is warm white, and its
+  second colour is black. So all lights would be white, and nobody would see what the effect does.
+  Whoever wants that white and nothing else can have it with `* Color 1`. The rule is in
   `Course.palette`, and holds for every effect that declares a palette and both of these colours.
+  *(Amended on 30 December 2026: up to 0.10.0,
+  [a new strip was orange](0010-colour-temperature.md#what-a-new-strip-shows), and many have saved
+  that. A strip does not know whether somebody has chosen what it began with. So both that orange
+  and the 2000 K count as not chosen.)*
 - **Colours count as one if they are less than a degree apart** on the colour circle. The ring of
   WLED's palette Aurora has two of these, `#01FF8C` and `#02FF8C`. If they counted as two, this
   green would come twice as often as any other colour.

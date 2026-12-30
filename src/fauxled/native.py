@@ -119,8 +119,8 @@ class Look(NamedTuple):
 DARK = Look(BLACK, 0.0)  # what a lamp shows that is off
 
 # What the first two colours of a strip are as long as nobody has chosen any: those of a new one, or
-# none at all.
-NOT_CHOSEN = (Settings().colors[:2], (BLACK, BLACK))
+# none at all. Up to 0.10.0, a new strip was orange, and many of them have saved that.
+NOT_CHOSEN = (Settings().colors[:2], (RGB(255, 160, 0), BLACK), (BLACK, BLACK))
 
 
 @dataclass(frozen=True, slots=True)

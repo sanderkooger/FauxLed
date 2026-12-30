@@ -82,7 +82,7 @@ class Strip:
         tolerance: int = 1,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        """Start with WLED's defaults: the effect Solid in orange.
+        """Start with plain light, which is the effect Solid in warm white.
 
         ``crossfade_ms`` is how long a visible change takes; the default is WLED's, and 0 makes it a
         cut. It is an attribute too, and a new value counts from the next change. So is
@@ -182,6 +182,11 @@ class Strip:
         self._master_speed = _number("master_speed", speed, MIN_SPEED, MAX_SPEED)
         if self._planner is not None:
             self._planner.follow(replace(self._planner.course, speed=speed))
+
+    @property
+    def fading(self) -> bool:
+        """Whether Solid is on its way from one look to another, so there is more to come."""
+        return self._fade_left_ms > 0
 
     def _change(
         self,

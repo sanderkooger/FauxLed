@@ -157,12 +157,14 @@ function hueOf(light) {
   return light?.attributes.hs_color ?? rgbToHs(colorsOf(light)[0]);
 }
 
+const WARM = 2000; // kelvins of warm white, which is also the light of a new strip
+
 // What Home Assistant's own dialog offers as long as nobody has chosen other favourites. The first
 // four are whites: `part` is how far each is from the warmest to the coolest white of the light, and
 // `color` is for lights that have to mix it.
 export const PRESETS = [
-  { name: "Warmest white", part: 0, color: [255, 137, 14] },
-  { name: "Warm white", part: 1 / 3, color: [255, 193, 141] },
+  { name: "Warm white", part: 0, color: [255, 137, 14] },
+  { name: "Neutral white", part: 1 / 3, color: [255, 193, 141] },
   { name: "Cool white", part: 2 / 3, color: [255, 228, 206] },
   { name: "Coolest white", part: 1, color: [255, 254, 250] },
   { name: "Light blue", color: [127, 172, 255] },
@@ -171,19 +173,30 @@ export const PRESETS = [
   { name: "Coral", color: [255, 110, 84] },
 ];
 
+// Whites that are as near as this to each other look the same.
+const alike = (kelvin, other) => Math.abs(kelvin / other - 1) < 0.01;
+
 /**
  * Returns the presets that a light can show, with the data of the action for each. A bulb may round a
  * colour or a white a little, and it is still `chosen` then.
+ *
+ * Some lights have whites that are warmer than warm white. They get their warmest one as well, in the
+ * place of neutral white.
  */
 export function presetsOf(light) {
   const can = abilitiesOf(light);
-  const whites = whitesOf(light);
+  const [low, high] = whitesOf(light);
   const { color_mode: mode, color_temp_kelvin: shown } = light?.attributes ?? {};
   const place = placeOf(hueOf(light));
-  return PRESETS.filter(({ part }) => can.color || (can.white && part !== undefined)).map(({ name, part, color }) => {
+  const [warm, , ...others] = PRESETS;
+  const warmer = can.white && low < WARM && !alike(low, WARM);
+  const presets = warmer
+    ? [{ ...warm, name: "Warmest white" }, { ...warm, part: fractionOf(WARM, low, high) }, ...others]
+    : PRESETS;
+  return presets.filter(({ part }) => can.color || (can.white && part !== undefined)).map(({ name, part, color }) => {
     if (can.white && part !== undefined) {
-      const kelvin = valueAt(part, ...whites);
-      const chosen = isOn(light) && mode === "color_temp" && Math.abs(shown / kelvin - 1) < 0.01;
+      const kelvin = valueAt(part, low, high);
+      const chosen = isOn(light) && mode === "color_temp" && alike(shown, kelvin);
       return { name, chosen, css: rgb(kelvinToRgb(kelvin)), data: { color_temp_kelvin: kelvin } };
     }
     const { x, y } = placeOf(rgbToHs(color));
@@ -894,44 +907,68 @@ class Pace {
 }
 
 /**
- * A row for one bulb: its name, a button for its own controls, and a slider for its brightness. While
- * no effect is playing, a tap on the button opens everything that the bulb can do. While one is
- * playing, a tap does nothing because the effect would paint over what one has chosen, but a long
- * press still opens the bulb's own card, for looking and for what outlasts the effect.
+ * A row for one bulb: an icon that shows whether it is on, its name, and a slider for its brightness.
+ *
+ * The icon and the name are buttons, and both open everything else that the bulb can do. A long press
+ * does so at any time. A tap does as long as no effect is playing, because the effect would paint over
+ * what one has chosen. Neither of them switches the bulb: that is what its slider is for.
  */
 class Bulb {
+  #stops = [];
+  #last; // the button that was pressed last
+
   constructor(id, send, ask) {
     this.id = id;
     this.playing = false;
-    this.button = el("button", {
-      class: "open",
-      type: "button",
-      "aria-haspopup": "dialog",
-      "aria-keyshortcuts": "Shift+Enter",
-    });
-    this.stop = pressable(
-      this.button,
-      () => {
-        if (!this.playing) ask(id);
-      },
-      () => ask(id),
-    );
+    const opens = (name, ...children) => {
+      const button = el(
+        "button",
+        { class: name, type: "button", "aria-haspopup": "dialog", "aria-keyshortcuts": "Shift+Enter" },
+        ...children,
+      );
+      const open = () => {
+        this.#last = button;
+        ask(id);
+      };
+      const tap = () => {
+        if (!this.playing) open();
+      };
+      this.#stops.push(pressable(button, tap, open));
+      return button;
+    };
+    this.icon = opens("icon", drawing(ICONS.bulb));
+    this.button = opens("open"); // which goes from the name to the end of the row, below the slider
+    this.#last = this.button;
     this.name = el("span", { class: "name" });
     this.slider = brightness((service, data) => send(service, data, id), "thin");
-    this.element = el("div", { class: "bulb" }, this.button, this.name, this.slider.element);
+    this.element = el("div", { class: "bulb" }, this.icon, this.button, this.name, this.slider.element);
   }
 
   show({ name, state }, playing) {
     this.playing = playing;
-    mark(this.button, "aria-label", playing ? `${name}: hold for its own card` : `${name}: all controls`);
+    const does = playing ? "hold for its own card" : "all controls";
+    mark(this.icon, "aria-label", `${name}, ${state.state}: ${does}`);
+    mark(this.button, "aria-label", `${name}: ${does}`);
     write(this.name, name);
     mark(this.element, "title", name); // a long one is cut off
     mark(this.element, "data-on", isOn(state));
+    mark(this.element, "data-lost", !isUsable(state));
     mark(this.element, "data-playing", playing);
     this.element.style.setProperty("--own", tintOf(state));
     mark(this.slider.element, "aria-label", name);
     this.slider.disable(!isUsable(state));
     this.slider.show(percentOf(state));
+  }
+
+  /** Goes back to the button that has opened the dialog of the bulb. */
+  focus() {
+    this.#last.focus({ preventScroll: true });
+  }
+
+  /** Forgets a finger that is still down. */
+  drop() {
+    for (const stop of this.#stops) stop();
+    this.slider.drop();
   }
 }
 
@@ -957,14 +994,11 @@ class Bulbs {
   }
 
   focus(id) {
-    this.#rows.find((row) => row.id === id)?.button.focus({ preventScroll: true });
+    this.#rows.find((row) => row.id === id)?.focus();
   }
 
   drop() {
-    for (const row of this.#rows) {
-      row.stop();
-      row.slider.drop();
-    }
+    for (const row of this.#rows) row.drop();
   }
 }
 
@@ -1629,9 +1663,20 @@ canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
 .pace p { display: flex; justify-content: space-between; gap: 12px; }
 .pace .value { color: var(--faint); }
 .bulbs { padding: 10px 12px 0; }
-.bulb { --color: var(--off); position: relative; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: 4px; }
+.bulb {
+  --color: var(--off);
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 3fr) minmax(0, 4fr);
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+}
 .bulb[data-on] { --color: var(--own, var(--lit)); }
-.bulb .open { inset: 0 -8px; border-radius: 8px; }
+.bulb .icon { margin-inline-end: 6px; }
+.bulb[data-lost] .icon { opacity: 0.5; }
+.bulb .open { inset-inline: 42px -8px; border-radius: 8px; } /* from where a finger does not hit the icon any more */
+.bulb .name { display: -webkit-box; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .bulb[data-playing] .name { color: var(--faint); }
 .choose svg { transition: transform 180ms ease-in-out; }
 .choose[aria-expanded="true"] svg { transform: rotate(180deg); }

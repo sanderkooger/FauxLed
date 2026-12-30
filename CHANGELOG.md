@@ -10,6 +10,8 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+## 0.12.0 — 30 December 2026
+
 ### Changed
 
 - **A tap on the lightbulb of a bulb switches that bulb on or off**, as on Home Assistant's own

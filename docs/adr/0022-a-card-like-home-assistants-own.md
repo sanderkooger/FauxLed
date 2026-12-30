@@ -8,7 +8,9 @@ what the card is made of and how a browser gets it.
 one for WLED's speed is gone with these effects ([ADR 0024](0024-the-legacy-family-is-removed.md)).
 
 *Amended on 30 December 2026:* [Warm white](#the-preset-colours) is 2000 K, and the row of a bulb
-begins with [a lightbulb](0023-per-bulb-control.md#the-row-of-a-bulb).
+begins with [a lightbulb](0023-per-bulb-control.md#the-row-of-a-bulb), which switches the bulb like
+the icon on the tile. If a finger slips away from one of them,
+[nothing is switched](#a-short-press-and-a-long-one).
 
 ## Decision
 
@@ -24,8 +26,8 @@ begins with [a lightbulb](0023-per-bulb-control.md#the-row-of-a-bulb).
    right below the effect. Each bulb has [one too](0023-per-bulb-control.md), below the palette.
    *(Amended on 27 December 2026: up to 0.5.1, the popup had no pace and no bulbs. Amended on 29
    December 2026: as long as no effect is playing, the name of a bulb opens
-   [its own dialog](0023-per-bulb-control.md#the-dialog-of-a-bulb). Amended on 30 December 2026: so
-   does the lightbulb in front of it.)*
+   [its own dialog](0023-per-bulb-control.md#the-dialog-of-a-bulb). Amended on 30 December 2026: the
+   lightbulb in front of it switches the bulb, and opens that dialog with a long press.)*
 5. **Nothing was copied.** We measured in a browser what Home Assistant shows, looked at the actions
    that it sends, and drew and wrote all of it ourselves.
 
@@ -78,16 +80,20 @@ lengths like a browser, and a test measures the tile with a border of `1px`, of 
 |---|---|
 | A press of less than 500 ms, the space bar or Enter | calls `light.toggle` |
 | A press of 500 ms, Shift+Enter or the menu key | opens the popup |
-| A finger that leaves the icon, moves more than 10 pixels or scrolls the page | does not take it for a long press any more |
+| A finger that leaves the icon, moves more than 10 pixels or scrolls the page | does nothing, also if it comes back before it lifts |
 | The right button of a mouse | does nothing |
 
 The 500 ms are those of Home Assistant's own card for a button: it switched a light after 499 ms, and
-opened the dialog after 530. Two things are different here:
+opened the dialog after 530. Three things are different here:
 
 - **The popup comes while the finger is still down.** Home Assistant waits until it lifts, and shows
   a circle in the meantime. Nothing more happens here when it lifts.
 - **The icon has a long press at all.** That of Home Assistant's own tile has none until somebody
   chooses one, and switches the light however long one holds it.
+- **A finger that slips is no short press either.** *(Amended on 30 December 2026. Up to 0.11.0, it
+  was only no long one any more, and still switched the strip if it lifted on the icon.)* Home
+  Assistant's own tile switches the light after a slip of 15 pixels on its icon, in both versions,
+  and with a mouse even after one has dragged away from the icon and back.
 
 ## The dots
 
@@ -241,7 +247,10 @@ even scale, because nothing is so many times larger than 0.
 In the frontends of 2026.12.3 and 2026.2.3, with simulated lights: with a mouse, the keyboard and a
 finger in Chromium, and with a mouse and the keyboard in Firefox. The numbers above come from
 Chromium. The pace was tried in the same way, on a strip whose entities have the name of the room in
-only some of their IDs, and on one without a room.
+only some of their IDs, and on one without a room. *(Amended on 30 December 2026: what our icons do
+when a finger slips was only tested on
+[the page that is made up](0021-a-card-without-dependencies.md#how-it-is-tested), and what Home
+Assistant's own tile does then was looked up in Chromium, in both versions.)*
 
 ## Left open
 

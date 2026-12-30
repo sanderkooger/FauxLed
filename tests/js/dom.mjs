@@ -138,9 +138,7 @@ export class FakeElement {
   getContext() {
     return {
       createImageData: (width, height) => ({ width, height, data: new Uint8ClampedArray(4 * width * height) }),
-      putImageData: (image) => {
-        this.image = image;
-      },
+      putImageData: () => {}, // it keeps no picture, because a test that fails would print all of it
     };
   }
 }

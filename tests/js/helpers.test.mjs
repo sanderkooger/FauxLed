@@ -28,6 +28,7 @@ import {
   presetsOf,
   rgbToHs,
   statusOf,
+  tapsOf,
   temperatureCss,
   valueAt,
   wheelPixels,
@@ -53,6 +54,16 @@ test("the bulbs of a strip are those that Home Assistant has, in the order of th
   ]);
   for (const none of [undefined, light({ members: undefined }), light({ members: null })]) {
     assert.deepEqual(membersOf(none, {}), []);
+  }
+});
+
+test("a tap on a bulb switches only what is there, and works whether an effect plays or not", () => {
+  const bulb = (state) => ({ state, attributes: {} });
+  const [icon, name] = ["switch on or off", "all controls"];
+
+  for (const state of ["on", "off"]) assert.deepEqual(tapsOf(bulb(state)), { icon, name });
+  for (const state of ["unavailable", "unknown"]) {
+    assert.deepEqual(tapsOf(bulb(state)), { icon: undefined, name }, state);
   }
 });
 

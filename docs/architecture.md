@@ -223,10 +223,10 @@ It draws what the entities of a strip report, and does what somebody taps with o
 it holds no state, and nothing in the integration knows whether there is a card. Two attributes are
 there for it: `gradients` of the list of palettes says where each palette has which colour, and
 `members` of the light which lights the strip has. The first comes from `gradient()` in the core's
-`palette.py`. With the second, the popup has a row for each light: a lightbulb that shows whether it
-is on, its name, and a slider for its brightness, which tells that light itself and not the strip.
-As long as no effect is playing, a tap on the lightbulb or the name has Home Assistant open its own
-dialog for that light. A long press does that at any time
+`palette.py`. With the second, the popup has a row for each light: a lightbulb that switches it on
+and off, its name, which has Home Assistant open its own dialog for it, and a slider for its
+brightness. All of that goes to the light itself and not to the strip, and the lightbulb and the name
+work also while an effect plays, which then takes the bulb back with its next command
 ([ADR 0023](adr/0023-per-bulb-control.md#the-row-of-a-bulb)). The attribute `controls`, which is
 there for everybody, decides whether the popup has a direction and the seconds per spot. The card
 finds the entities for these by the device of the strip

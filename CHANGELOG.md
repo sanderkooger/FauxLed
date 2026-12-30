@@ -10,6 +10,16 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+### Changed
+
+- **A tap on the lightbulb of a bulb switches that bulb on or off**, as on Home Assistant's own
+  tile. In 0.11.0, it opened Home Assistant's own dialog for the bulb. You still get that with a tap
+  on the name, or if you hold the lightbulb or the name for half a second. Both work also while an
+  effect is playing; the effect then takes the bulb back with its next command.
+  [A single bulb](docs/guide.md#a-single-bulb)
+- **If your finger or your mouse slips away from an icon of the card, nothing happens.** Up to
+  0.11.0, the strip was still switched if you lifted it on the icon.
+
 ## 0.11.0 — 30 December 2026
 
 ### Added

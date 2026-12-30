@@ -16,7 +16,7 @@ const TYPE = "fauxled-card";
 const PAUSE = 500; // ms from one service call to the next while a finger is moving
 const HOLD = 500; // ms after which a press is a long one, as on Home Assistant's own cards
 const TAP = 4; // pixels that a finger may move before it is no tap any more
-const SLIP = 10; // pixels that it may move during a long press
+const SLIP = 10; // pixels that it may move on a button and still press it
 
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 const listed = (value) => (Array.isArray(value) ? value : []);
@@ -122,6 +122,16 @@ export function membersOf(light, states) {
   return listed(light?.attributes.members)
     .map(({ entity_id: id, name = id }) => ({ id, name, state: states[id] }))
     .filter(({ state }) => state);
+}
+
+/**
+ * Returns what a tap does on the icon and on the name of a bulb, in words for a screen reader. They
+ * work also while an effect is playing: the effect takes a bulb back over with its next command, but
+ * the press itself is never swallowed. A bulb without a connection cannot be switched, though one
+ * can look at it.
+ */
+export function tapsOf(bulb) {
+  return { icon: isUsable(bulb) ? "switch on or off" : undefined, name: "all controls" };
 }
 
 /** Returns the three colours of the strip. What the light does not say is white, or black. */
@@ -436,47 +446,53 @@ function drawing(icon) {
 
 /**
  * Has a button tell a short press from a long one. A long one does its work while the finger is still
- * down, and then nothing happens when it lifts. For a keyboard, Shift+Enter is a long press, and so
- * are the keys that open a menu. Returns a function that ends a press before it becomes a long one.
+ * down, and then nothing happens when it lifts. A finger that slips away or leaves the button does
+ * neither, also if it comes back. For a keyboard, Shift+Enter is a long press, and so are the keys
+ * that open a menu. Returns a function that ends a press before anything comes of it.
  */
 function pressable(button, tap, hold) {
   let timer;
   let from; // where the finger came down, as long as this can become a long press
-  let held = false; // whether the last press was a long one
+  let over = false; // whether nothing comes of lifting it: the press was a long one, or went astray
   const stop = () => {
     clearTimeout(timer);
     from = undefined;
   };
+  const end = () => {
+    if (!from) return; // a finger that has lifted leaves the button as well, and that was a tap
+    stop();
+    over = true;
+  };
   button.addEventListener("pointerdown", ({ button: which, clientX: x, clientY: y }) => {
     stop();
-    held = false;
+    over = false;
     if (which) return;
     from = { x, y };
     timer = setTimeout(() => {
-      stop();
-      held = true;
+      end();
       hold();
     }, HOLD);
   });
   button.addEventListener("pointermove", ({ clientX, clientY }) => {
-    if (from && Math.hypot(clientX - from.x, clientY - from.y) > SLIP) stop();
+    if (from && Math.hypot(clientX - from.x, clientY - from.y) > SLIP) end();
   });
-  for (const type of ["pointerup", "pointercancel", "pointerleave"]) button.addEventListener(type, stop);
+  button.addEventListener("pointerup", stop);
+  for (const type of ["pointercancel", "pointerleave"]) button.addEventListener(type, end);
   button.addEventListener("click", ({ detail }) => {
-    if (!held || detail === 0) tap(); // 0 is a click by a key or a screen reader, and not by a finger
-    held = false;
+    if (!over || detail === 0) tap(); // 0 is a click by a key or a screen reader, and not by a finger
+    over = false;
   });
   button.addEventListener("keydown", (event) => {
-    held = false;
+    over = false;
     if (event.key !== "Enter") return;
     if (event.shiftKey && !event.repeat) hold();
     if (event.shiftKey || event.repeat) event.preventDefault(); // or the browser would click as well
   });
   button.addEventListener("contextmenu", (event) => {
     event.preventDefault(); // a touch screen asks for this menu during a long press, too
-    if (!from && !held && event.button !== 2) hold();
+    if (!from && !over && event.button !== 2) hold();
   });
-  return stop;
+  return end;
 }
 
 /**
@@ -907,53 +923,54 @@ class Pace {
 }
 
 /**
- * A row for one bulb: an icon that shows whether it is on, its name, and a slider for its brightness.
+ * A row for one bulb: an icon that switches it, its name, and a slider for its brightness.
  *
- * The icon and the name are buttons, and both open everything else that the bulb can do. A long press
- * does so at any time. A tap does as long as no effect is playing, because the effect would paint over
- * what one has chosen. Neither of them switches the bulb: that is what its slider is for.
+ * The icon works like the one on the tile: a tap switches the bulb on or off. A tap on the name opens
+ * Home Assistant's own dialog for it, which has everything else. A long press on either opens that
+ * dialog too, at any time.
  */
 class Bulb {
-  #stops = [];
-  #last; // the button that was pressed last
+  #taps = {}; // what a tap does now, as tapsOf() has it
+  #stops;
+  #last; // the button that has opened the dialog last
 
   constructor(id, send, ask) {
     this.id = id;
-    this.playing = false;
-    const opens = (name, ...children) => {
-      const button = el(
-        "button",
-        { class: name, type: "button", "aria-haspopup": "dialog", "aria-keyshortcuts": "Shift+Enter" },
-        ...children,
-      );
-      const open = () => {
-        this.#last = button;
-        ask(id);
-      };
-      const tap = () => {
-        if (!this.playing) open();
-      };
-      this.#stops.push(pressable(button, tap, open));
-      return button;
-    };
-    this.icon = opens("icon", drawing(ICONS.bulb));
-    this.button = opens("open"); // which goes from the name to the end of the row, below the slider
+    const both = { type: "button", "aria-keyshortcuts": "Shift+Enter" };
+    this.icon = el("button", { ...both, class: "icon", role: "switch" }, drawing(ICONS.bulb));
+    // The other one goes from the name to the end of the row, below the slider.
+    this.button = el("button", { ...both, class: "open", "aria-haspopup": "dialog" });
     this.#last = this.button;
+    const open = (button) => {
+      this.#last = button;
+      ask(id);
+    };
+    const toggle = () => {
+      if (this.#taps.icon) send("light.toggle", {}, id);
+    };
+    const look = () => {
+      if (this.#taps.name) open(this.button);
+    };
+    this.#stops = [
+      pressable(this.icon, toggle, () => open(this.icon)),
+      pressable(this.button, look, () => open(this.button)),
+    ];
     this.name = el("span", { class: "name" });
     this.slider = brightness((service, data) => send(service, data, id), "thin");
     this.element = el("div", { class: "bulb" }, this.icon, this.button, this.name, this.slider.element);
   }
 
-  show({ name, state }, playing) {
-    this.playing = playing;
-    const does = playing ? "hold for its own card" : "all controls";
-    mark(this.icon, "aria-label", `${name}, ${state.state}: ${does}`);
-    mark(this.button, "aria-label", `${name}: ${does}`);
+  show({ name, state }) {
+    const hold = "hold for its own card";
+    const taps = tapsOf(state);
+    this.#taps = taps;
+    mark(this.icon, "aria-label", `${name}: ${[taps.icon, hold].filter(Boolean).join(", ")}`);
+    mark(this.icon, "aria-checked", String(isOn(state)));
+    mark(this.icon, "aria-disabled", !isUsable(state) && "true");
+    mark(this.button, "aria-label", `${name}: ${taps.name}`);
     write(this.name, name);
     mark(this.element, "title", name); // a long one is cut off
     mark(this.element, "data-on", isOn(state));
-    mark(this.element, "data-lost", !isUsable(state));
-    mark(this.element, "data-playing", playing);
     this.element.style.setProperty("--own", tintOf(state));
     mark(this.slider.element, "aria-label", name);
     this.slider.disable(!isUsable(state));
@@ -983,14 +1000,14 @@ class Bulbs {
     this.element = el("section", { class: "bulbs", role: "group", "aria-label": "Bulbs" }, el("p", {}, "Bulbs"), this.list);
   }
 
-  show(members, playing) {
+  show(members) {
     this.element.hidden = !members.length;
     if (members.map(({ id }) => id).join() !== this.#rows.map(({ id }) => id).join()) {
       this.drop(); // a finger may still be on one that goes away
       this.#rows = members.map(({ id }) => new Bulb(id, this.send, this.ask));
       this.list.replaceChildren(...this.#rows.map((row) => row.element));
     }
-    this.#rows.forEach((row, i) => row.show(members[i], playing));
+    this.#rows.forEach((row, i) => row.show(members[i]));
   }
 
   focus(id) {
@@ -1223,7 +1240,7 @@ class Popup {
     this.palette.entity = palette.id;
     const palettes = isUsable(palette.state) ? palettesOf(palette.state, light) : [];
     this.palette.show(palettes, matters("palette") ? "" : unused("the palette"));
-    this.bulbs.show(membersOf(light, hass.states), isPlaying(light));
+    this.bulbs.show(membersOf(light, hass.states));
     this.direction.entity = direction.id;
     const ways = isUsable(direction.state) && matters("direction") ? direction.state : undefined;
     this.direction.show(
@@ -1674,10 +1691,8 @@ canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
 }
 .bulb[data-on] { --color: var(--own, var(--lit)); }
 .bulb .icon { margin-inline-end: 6px; }
-.bulb[data-lost] .icon { opacity: 0.5; }
 .bulb .open { inset-inline: 42px -8px; border-radius: 8px; } /* from where a finger does not hit the icon any more */
 .bulb .name { display: -webkit-box; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.bulb[data-playing] .name { color: var(--faint); }
 .choose svg { transition: transform 180ms ease-in-out; }
 .choose[aria-expanded="true"] svg { transform: rotate(180deg); }
 .choose:focus-visible, .option:focus-visible, .bulb .open:focus-visible { outline-offset: -2px; }

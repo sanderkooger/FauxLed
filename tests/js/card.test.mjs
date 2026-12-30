@@ -130,10 +130,15 @@ afterEach(() => mock.timers.reset());
 // --- the page itself -----------------------------------------------------------------------------
 
 test("a test that compares two elements and fails says so briefly", () => {
-  const icon = get(add(), "switch", "Shelf");
+  const card = add();
+  const icon = get(card, "switch", "Shelf");
 
   // Node prints both with all that is in them. With all around them too, that would take minutes.
   assert.throws(() => assert.equal(icon, new FakeElement("button")), ({ message }) => message.length < 10_000);
+
+  // Nor may the popup have the picture of its wheel. Those 230,400 numbers would fill the memory.
+  const [canvas] = turn(opened(card), "Color").parentNode.childNodes;
+  assert.deepEqual([canvas.localName, Object.keys(canvas)], ["canvas", Object.keys(new FakeElement())]);
 });
 
 // --- the configuration ---------------------------------------------------------------------------
@@ -385,12 +390,11 @@ test("a long press of the icon opens the popup, and switches nothing", () => {
   assert.equal(look(card, "dialog", ""), undefined);
 });
 
-test("a press that goes astray never becomes a long one", () => {
+test("a press that goes astray is neither a long one nor a short one", () => {
   const events = {
     "the finger leaves the icon": (icon) => fire(icon, "pointerleave", { pointerId: 1 }),
     "the page scrolls": (icon) => fire(icon, "pointercancel", { pointerId: 1 }),
     "the finger slides away": (icon) => fire(icon, "pointermove", { pointerId: 1, clientX: 31, clientY: 20 }),
-    "the finger lifts": (icon) => fire(icon, "pointerup", { pointerId: 1, clientX: 20, clientY: 20 }),
     "the card goes away": (_, card) => {
       card.remove();
       card.disconnectedCallback();
@@ -403,15 +407,36 @@ test("a press that goes astray never becomes a long one", () => {
     mock.timers.tick(300);
     happens(icon, card);
     mock.timers.tick(5000);
+    lift(icon, [20, 20]); // it may have come back, and then a browser makes a click of it
 
     assert.equal(look(card, "dialog", ""), undefined, name);
     assert.deepEqual(home.calls, [], name);
+    drag(icon, [20, 20]);
+    lift(icon, [20, 20]);
+    assert.deepEqual(home.calls.splice(0), [["light.toggle", { entity_id: LIGHT }]], name); // the next one counts
   }
 
   const card = add();
   drag(get(card, "switch", "Shelf"), [20, 20], [25, 17], [16, 22]); // a finger is never quite still
   mock.timers.tick(500);
   assert.ok(look(card, "dialog", "Shelf"));
+});
+
+test("a finger that lifts leaves the icon too, and that is a short press all the same", () => {
+  const card = add();
+  const icon = get(card, "switch", "Shelf");
+
+  // This is what a touch screen says, in this order. A mouse stays where it is.
+  for (const type of ["pointerdown", "pointerup", "pointerleave"]) {
+    fire(icon, type, { pointerId: 1, button: 0, clientX: 20, clientY: 20 });
+  }
+  mock.timers.tick(5000);
+  assert.equal(look(card, "dialog", ""), undefined); // it never becomes a long one any more
+  assert.deepEqual(home.calls, []);
+
+  fire(icon, "click", { detail: 1, clientX: 20, clientY: 20 });
+  assert.deepEqual(home.calls, [["light.toggle", { entity_id: LIGHT }]]);
+  assert.equal(look(card, "dialog", ""), undefined);
 });
 
 test("the other buttons of a mouse do nothing on the icon", () => {
@@ -438,6 +463,13 @@ test("the menu that a touch screen has for a long press does not get in the way"
   assert.ok(look(card, "dialog", "Shelf"));
   assert.ok(fire(icon, "contextmenu", { button: 0 }).prevented); // some phones are slower than that
   lift(icon, [20, 20]);
+  assert.deepEqual(home.calls, []);
+
+  click(get(card, "button", "Close"));
+  drag(icon, [20, 20], [31, 20]); // for that menu, a finger may have moved a little further
+  assert.ok(fire(icon, "contextmenu", { button: 0 }).prevented);
+  lift(icon, [31, 20]);
+  assert.equal(look(card, "dialog", ""), undefined);
   assert.deepEqual(home.calls, []);
 });
 
@@ -1612,27 +1644,36 @@ test("the icon of a bulb shows and says whether it is on, off or without a conne
   const css = card.shadowRoot.childNodes[0].textContent;
   const rules = rulesOf(css);
   const looks = () => {
-    const { parentNode: whole } = lamp(popup, "Spot 1");
-    const [lit, lost] = ["data-on", "data-lost"].map((name) => whole.getAttribute(name) !== null);
-    return [lamp(popup, "Spot 1").getAttribute("aria-label"), lit, lost, whole.style.getPropertyValue("--own")];
+    const icon = lamp(popup, "Spot 1");
+    const { parentNode: whole } = icon;
+    // For a screen reader, it is a switch that is on or off, like the icon on the tile.
+    const [checked, disabled] = ["aria-checked", "aria-disabled"].map((name) => icon.getAttribute(name));
+    return [checked, disabled, whole.getAttribute("data-on") !== null, whole.style.getPropertyValue("--own")];
   };
 
   change(card, "light.spot_1", "on", { rgb_color: [0, 40, 128] });
-  assert.deepEqual(looks(), ["Spot 1, on: all controls", true, false, "rgb(0, 80, 255)"]);
+  assert.deepEqual(looks(), ["true", null, true, "rgb(0, 80, 255)"]);
   change(card, "light.spot_1", "on", { rgb_color: [255, 246, 237] });
-  assert.deepEqual(looks(), ["Spot 1, on: all controls", true, false, ""]); // that of the theme for a light
+  assert.deepEqual(looks(), ["true", null, true, ""]); // that of the theme for a light
   change(card, "light.spot_1", "off", { rgb_color: null });
-  assert.deepEqual(looks(), ["Spot 1, off: all controls", false, false, ""]);
-  change(card, "light.spot_1", "unavailable");
-  assert.deepEqual(looks(), ["Spot 1, unavailable: all controls", false, true, ""]);
-  change(card, LIGHT, "on", { effect: "Runner Dark" }); // in which the bulbs go on and off all the time
+  assert.deepEqual(looks(), ["false", null, false, ""]);
+  for (const lost of ["unavailable", "unknown"]) {
+    change(card, "light.spot_1", lost);
+    assert.deepEqual(looks(), ["false", "true", false, ""], lost);
+  }
+  // In this effect, the bulbs go on and off all the time. The icon goes on showing that, and is not pale.
+  change(card, LIGHT, "on", { effect: "Runner Dark" });
   change(card, "light.spot_1", "on", { rgb_color: [255, 0, 0] });
-  assert.deepEqual(looks(), ["Spot 1, on: hold for its own card", true, false, "rgb(255, 0, 0)"]);
+  assert.deepEqual(looks(), ["true", null, true, "rgb(255, 0, 0)"]);
+  change(card, "light.spot_1", "off", { rgb_color: null });
+  assert.deepEqual(looks(), ["false", null, false, ""]);
 
   // It has the colour of the row, and is as pale as the icon on the tile of a strip that is gone.
   assert.equal(rules[".icon"].color, "var(--color)");
   assert.deepEqual([rules[".bulb"]["--color"], rules[".bulb[data-on]"]["--color"]], ["var(--off)", "var(--own, var(--lit))"]);
-  assert.equal(rules[".bulb[data-lost] .icon"].opacity, rules['[aria-disabled="true"]'].opacity);
+  assert.equal(rules['[aria-disabled="true"]'].opacity, "0.5");
+  const others = Object.keys(rules).filter((selector) => /\.icon$/.test(selector) && "opacity" in rules[selector]);
+  assert.deepEqual(others, []); // so nothing else decides on that
 });
 
 test("a finger on the slider of a bulb tells that bulb alone, once", () => {
@@ -1774,8 +1815,8 @@ test("the row of a bulb has the colour of that bulb, as long as that is a colour
 /** Returns the button that has the name of a bulb and the rest of its row, or undefined if there is none. */
 const row = (popup, name) => look(get(popup, "group", "Bulbs"), "button", `${name}: `);
 
-/** Returns its icon, which also says whether the bulb is on. */
-const lamp = (popup, name) => look(get(popup, "group", "Bulbs"), "button", `${name}, `);
+/** Returns its icon, which switches the bulb and says whether it is on. */
+const lamp = (popup, name) => look(get(popup, "group", "Bulbs"), "switch", `${name}: `);
 
 const BUTTONS = { "the name": row, "the icon": lamp };
 
@@ -1790,24 +1831,66 @@ function plain() {
   return [card, opened(card)];
 }
 
+const toggled = (number) => ["light.toggle", { entity_id: `light.spot_${number}` }];
+
+test("a tap on the icon of a bulb switches that bulb alone on or off, also while an effect plays", () => {
+  const [card, popup] = plain();
+
+  for (const [state, effect] of [["on", "Solid"], ["off", null], ["on", "Runner Wave"]]) {
+    change(card, LIGHT, state, { effect });
+    for (const [name, number] of [["Spot 1", 1], ["Spot 2", 2]]) {
+      const icon = lamp(popup, name);
+      for (const [before, after] of [["on", "off"], ["off", "on"]]) {
+        change(card, `light.spot_${number}`, before);
+        drag(icon, [20, 20], [27, 14]); // a finger is never quite still
+        mock.timers.tick(499);
+        lift(icon, [27, 14]);
+        mock.timers.tick(5000);
+        // Nothing else is said, so it comes on as it was. The strip is told nothing.
+        assert.deepEqual(home.calls.splice(0), [toggled(number)], `${state}, ${name}, ${before}`);
+
+        change(card, `light.spot_${number}`, after);
+        assert.equal(icon.getAttribute("aria-checked"), String(after === "on"));
+      }
+    }
+  }
+  assert.deepEqual([home.asked, popup.open], [[], true]); // it opens nothing, and the popup stays for the next one
+});
+
+test("a tap on the name of a bulb opens Home Assistant's own dialog for it, also while an effect plays", () => {
+  const [card, popup] = plain();
+
+  const one = row(popup, "Spot 2");
+  drag(one, [40, 20]);
+  lift(one, [40, 20]);
+  assert.deepEqual(home.asked.splice(0), ["light.spot_2"]);
+  // Its own popup makes room. Up to some version, Home Assistant's dialog would be behind it.
+  assert.equal(popup.open, false);
+
+  change(card, LIGHT, "on", { effect: "Runner Wave" });
+  opened(card);
+  click(row(popup, "Spot 1"));
+  assert.deepEqual(home.asked, ["light.spot_1"]);
+  assert.deepEqual(home.calls, []); // to look at a bulb changes nothing, and switches nothing
+});
+
+test("what a tap does on a bulb does not depend on the effect when the finger lifts", () => {
+  const [card, popup] = plain();
+
+  for (const button of Object.values(BUTTONS)) {
+    for (const effect of ["Runner Wave", "Solid", null]) {
+      drag(button(popup, "Spot 1"), [20, 20]);
+      change(card, LIGHT, effect ? "on" : "off", { effect });
+      lift(button(popup, "Spot 1"), [20, 20]);
+      closed();
+      const [asked, calls] = button === lamp ? [[], [toggled(1)]] : [["light.spot_1"], []];
+      assert.deepEqual([home.asked.splice(0), home.calls.splice(0)], [asked, calls], effect);
+      opened(card);
+    }
+  }
+});
+
 for (const [what, button] of Object.entries(BUTTONS)) {
-  test(`a tap on ${what} of a bulb opens Home Assistant's own dialog for it, as long as no effect is playing`, () => {
-    const [card, popup] = plain();
-
-    const one = button(popup, "Spot 2");
-    drag(one, [40, 20]);
-    lift(one, [40, 20]);
-    assert.deepEqual(home.asked.splice(0), ["light.spot_2"]);
-    // Its own popup makes room. Up to some version, Home Assistant's dialog would be behind it.
-    assert.equal(popup.open, false);
-
-    change(card, LIGHT, "off", { effect: null });
-    opened(card);
-    click(button(popup, "Spot 1"));
-    assert.deepEqual(home.asked, ["light.spot_1"]);
-    assert.deepEqual(home.calls, []); // to look at a bulb changes nothing, and switches nothing
-  });
-
   test(`a long press on ${what} of a bulb opens its dialog at any time, and once`, () => {
     for (const [state, effect] of [["on", "Runner Wave"], ["on", "Candle"], ["on", "Solid"], ["off", null]]) {
       const [card, popup] = plain();
@@ -1823,14 +1906,29 @@ for (const [what, button] of Object.entries(BUTTONS)) {
       lift(one, [27, 14]);
       mock.timers.tick(5000);
       assert.deepEqual(home.asked.splice(0), ["light.spot_1"], effect); // lifting it adds nothing
+      assert.deepEqual(home.calls, [], effect); // and least of all, it switches the bulb
       closed();
       assert.equal(popup.open, true, effect);
       click(get(popup, "button", "Close"));
     }
-    assert.deepEqual(home.calls, []);
   });
 
-  test(`a press on ${what} of a bulb that goes astray never becomes a long one`, () => {
+  test(`a finger that lifts leaves ${what} of a bulb too, and that is a tap all the same`, () => {
+    const [, popup] = plain();
+    const one = button(popup, "Spot 1");
+
+    // As a touch screen says it.
+    for (const type of ["pointerdown", "pointerup", "pointerleave"]) {
+      fire(one, type, { pointerId: 1, button: 0, clientX: 20, clientY: 20 });
+    }
+    fire(one, "click", { detail: 1, clientX: 20, clientY: 20 });
+    mock.timers.tick(5000);
+
+    const [asked, calls] = button === lamp ? [[], [toggled(1)]] : [["light.spot_1"], []];
+    assert.deepEqual([home.asked, home.calls], [asked, calls]);
+  });
+
+  test(`a press on ${what} of a bulb that goes astray is neither a long one nor a tap`, () => {
     const events = {
       "the finger leaves it": (one) => fire(one, "pointerleave", { pointerId: 1 }),
       "the popup scrolls": (one) => fire(one, "pointercancel", { pointerId: 1 }),
@@ -1842,16 +1940,19 @@ for (const [what, button] of Object.entries(BUTTONS)) {
         card.disconnectedCallback();
       },
     };
-    for (const [name, happens] of Object.entries(events)) {
-      const [card, popup] = plain();
-      change(card, LIGHT, "on", { effect: "Runner Wave" });
-      const one = button(popup, "Spot 1");
-      drag(one, [20, 20]);
-      mock.timers.tick(300);
-      happens(one, card);
-      mock.timers.tick(5000);
+    for (const effect of ["Solid", "Runner Wave"]) {
+      for (const [name, happens] of Object.entries(events)) {
+        const [card, popup] = plain();
+        change(card, LIGHT, "on", { effect });
+        const one = button(popup, "Spot 1");
+        drag(one, [20, 20]);
+        mock.timers.tick(300);
+        happens(one, card);
+        mock.timers.tick(5000);
+        lift(one, [20, 20]); // it may have come back
 
-      assert.deepEqual([home.asked, home.calls], [[], []], name);
+        assert.deepEqual([home.asked, home.calls], [[], []], `${effect}: ${name}`);
+      }
     }
   });
 
@@ -1864,50 +1965,66 @@ for (const [what, button] of Object.entries(BUTTONS)) {
     mock.timers.tick(5000);
     fire(one, "pointerup", { button: 2, clientX: 20, clientY: 20 });
 
-    assert.deepEqual([home.asked, popup.open], [[], true]);
+    assert.deepEqual([home.asked, home.calls, popup.open], [[], [], true]);
+  });
+
+  test(`the menu that a touch screen has for a long press does not get in the way on ${what} of a bulb`, () => {
+    const [, popup] = plain();
+    const one = button(popup, "Spot 1");
+
+    drag(one, [20, 20]);
+    mock.timers.tick(400);
+    assert.ok(fire(one, "contextmenu", { button: 0 }).prevented);
+    assert.deepEqual([home.asked, home.calls], [[], []]);
+    mock.timers.tick(100);
+    assert.deepEqual(home.asked, ["light.spot_1"]);
+    assert.ok(fire(one, "contextmenu", { button: 0 }).prevented); // some phones are slower than that
+    lift(one, [20, 20]);
+    assert.deepEqual([home.asked, home.calls], [["light.spot_1"], []]);
   });
 }
 
-test("while an effect is playing, a tap on a bulb does nothing, and its slider works as ever", () => {
+test("after a long press on the icon of a bulb, the next tap switches the bulb again", () => {
+  const [, popup] = plain();
+  const icon = lamp(popup, "Spot 1");
+  drag(icon, [20, 20]);
+  mock.timers.tick(500); // not every browser tells the icon that this finger has lifted
+  closed();
+  assert.deepEqual(home.calls, []);
+
+  drag(icon, [20, 20]);
+  lift(icon, [20, 20]);
+  assert.deepEqual([home.asked, home.calls], [["light.spot_1"], [toggled(1)]]);
+});
+
+test("while an effect is playing, the icon and the name of a bulb work as ever, and its slider too", () => {
   const [card, popup] = plain();
   const effects = home.states[LIGHT].attributes.effect_list.filter((effect) => effect !== "Solid");
   assert.ok(effects.length);
+  const says = () => [lamp, row].map((button) => button(popup, "Spot 1").getAttribute("aria-label"));
+  const plainly = ["Spot 1: switch on or off, hold for its own card", "Spot 1: all controls"];
 
   for (const effect of effects) {
     change(card, LIGHT, "on", { effect });
-    assert.equal(row(popup, "Spot 1").getAttribute("aria-label"), "Spot 1: hold for its own card", effect);
-    assert.equal(lamp(popup, "Spot 1").getAttribute("aria-label"), "Spot 1, on: hold for its own card", effect);
-    const whole = spot(popup, "Spot 1").parentNode;
-    for (const part of [whole, ...whole.childNodes].filter((one) => !one.hidden)) click(part);
-    assert.equal(popup.open, true, effect);
+    assert.deepEqual(says(), plainly, effect);
+    assert.equal(spot(popup, "Spot 1").parentNode.getAttribute("data-playing"), null, effect);
+    const icon = lamp(popup, "Spot 1");
+    drag(icon, [20, 20]);
+    mock.timers.tick(499);
+    lift(icon, [20, 20]);
+    assert.deepEqual(home.calls.splice(0), [toggled(1)], effect);
   }
-  assert.deepEqual([home.asked, home.calls], [[], []]);
+  assert.deepEqual(home.asked, []);
 
+  click(row(popup, "Spot 1"));
+  assert.deepEqual(home.asked, ["light.spot_1"]);
+  closed();
   drag(spot(popup, "Spot 1"), [40], [150]);
   lift(spot(popup, "Spot 1"), [150]);
   assert.deepEqual(home.calls, [["light.turn_on", { entity_id: "light.spot_1", brightness_pct: 75 }]]);
 });
 
-test("a row says with the effect that a tap opens nothing, and its name greys", () => {
-  const [card, popup] = plain();
-  const label = () => row(popup, "Spot 1").getAttribute("aria-label");
-  const grey = () => spot(popup, "Spot 1").parentNode.getAttribute("data-playing") !== null;
-
-  assert.equal(label(), "Spot 1: all controls");
-  assert.equal(grey(), false);
-  change(card, LIGHT, "on", { effect: "Candle" });
-  assert.equal(label(), "Spot 1: hold for its own card");
-  assert.equal(grey(), true);
-  change(card, LIGHT, "off", { effect: null });
-  assert.equal(label(), "Spot 1: all controls");
-  assert.equal(grey(), false);
-  change(card, LIGHT, "on", { effect: "Runner Wave" });
-  assert.equal(label(), "Spot 1: hold for its own card");
-  change(card, LIGHT, "on", { effect: "Solid" });
-  assert.equal(label(), "Spot 1: all controls");
-});
-
-test("the slider of a bulb never opens its dialog", () => {
+test("the slider of a bulb never opens its dialog, and never does what the icon does", () => {
   const [, popup] = plain();
   const slider = spot(popup, "Spot 1");
 
@@ -1936,42 +2053,62 @@ test("the slider of a bulb never opens its dialog", () => {
   lift(slider, [80]);
 
   assert.deepEqual([home.asked, popup.open], [[], true]);
+  assert.ok(home.calls.every(([service]) => service === "light.turn_on"));
 });
 
-test("the row of a bulb works with the keyboard, and says what it is", () => {
+test("the row of a bulb says what each of its buttons is", () => {
   const [card, popup] = plain();
   change(card, "light.spot_2", "off");
-  const buttons = every(get(popup, "group", "Bulbs"), "button");
+  const group = get(popup, "group", "Bulbs");
+  const [icons, names] = [every(group, "switch"), every(group, "button")];
+  const have = (buttons, attribute) => buttons.map((one) => one.getAttribute(attribute));
 
-  // Each says whose controls it opens, and that they are in a dialog. The icon says what it shows.
-  const names = ["Spot 1, on", "Spot 1", "Spot 2, off", "Spot 2"];
-  assert.deepEqual(labels(buttons), names.map((name) => `${name}: all controls`));
-  assert.deepEqual(buttons.map((one) => [one.localName, one.getAttribute("type")]), Array(4).fill(["button", "button"]));
-  assert.deepEqual(buttons.map((one) => one.getAttribute("aria-haspopup")), Array(4).fill("dialog"));
-  assert.deepEqual(buttons.map((one) => one.getAttribute("aria-keyshortcuts")), Array(4).fill("Shift+Enter"));
-  // The icon switches nothing, so it is no switch, and does not look like one to a screen reader.
-  assert.deepEqual(every(get(popup, "group", "Bulbs"), "switch"), []);
+  // The icon says what a tap does, and that one can hold it. The name says that it opens a dialog.
+  assert.deepEqual(labels(icons), [1, 2].map((number) => `Spot ${number}: switch on or off, hold for its own card`));
+  assert.deepEqual(labels(names), ["Spot 1: all controls", "Spot 2: all controls"]);
+  assert.deepEqual(have(icons, "aria-checked"), ["true", "false"]);
+  assert.deepEqual(have(names, "aria-haspopup"), ["dialog", "dialog"]);
+  assert.deepEqual(have(icons, "aria-haspopup"), [null, null]); // that would be what a tap does
+  for (const buttons of [icons, names]) {
+    assert.deepEqual(buttons.map((one) => one.localName), ["button", "button"]);
+    assert.deepEqual(have(buttons, "type"), ["button", "button"]);
+    assert.deepEqual(have(buttons, "aria-keyshortcuts"), ["Shift+Enter", "Shift+Enter"]);
+  }
+});
+
+test("the row of a bulb works with the keyboard", () => {
+  const [card, popup] = plain();
 
   for (const [what, button] of Object.entries(BUTTONS)) {
+    const [asked, calls] = button === lamp ? [[], [toggled(2)]] : [["light.spot_2"], []];
     for (const key of ["Enter", " "]) {
       enter(button(popup, "Spot 2"), key);
-      assert.deepEqual(home.asked.splice(0), ["light.spot_2"], `the key "${key}" on ${what}`);
-      opened(card);
+      const did = [home.asked.splice(0), home.calls.splice(0)];
+      assert.deepEqual(did, [asked, calls], `the key "${key}" on ${what}`);
+      closed();
     }
+    // A key that is held down repeats itself. The bulb is not switched again and again.
+    assert.ok(fire(button(popup, "Spot 2"), "keydown", { key: "Enter", repeat: true }).prevented);
 
-    // With an effect playing, Enter does nothing. Shift+Enter and the menu key open the dialog.
-    change(card, LIGHT, "on", { effect: "Runner Wave" });
-    for (const key of ["Enter", " "]) enter(button(popup, "Spot 2"), key);
-    assert.deepEqual(home.asked, [], what);
-    assert.ok(fire(button(popup, "Spot 2"), "keydown", { key: "Enter", shiftKey: true }).prevented);
-    assert.deepEqual(home.asked.splice(0), ["light.spot_2"], what);
-    closed();
-    assert.ok(fire(button(popup, "Spot 2"), "contextmenu", { button: 0 }).prevented);
-    assert.deepEqual(home.asked.splice(0), ["light.spot_2"], what);
-    closed();
-    change(card, LIGHT, "on", SOLID);
+    // Enter and the space bar work with an effect too. Shift+Enter and the menu key open the dialog at any time.
+    for (const effect of ["Runner Wave", "Solid"]) {
+      change(card, LIGHT, "on", { effect });
+      for (const key of ["Enter", " "]) {
+        enter(button(popup, "Spot 2"), key);
+        const did = [home.asked.splice(0), home.calls.splice(0)];
+        assert.deepEqual(did, [asked, calls], `${what}, ${effect}, the key "${key}"`);
+        closed();
+      }
+      // That is no click for the browser, so it switches nothing.
+      assert.ok(fire(button(popup, "Spot 2"), "keydown", { key: "Enter", shiftKey: true }).prevented);
+      assert.deepEqual(home.asked.splice(0), ["light.spot_2"], what);
+      closed();
+      assert.ok(fire(button(popup, "Spot 2"), "contextmenu", { button: 0 }).prevented);
+      assert.deepEqual(home.asked.splice(0), ["light.spot_2"], what);
+      closed();
+    }
+    assert.deepEqual(home.calls, [], what);
   }
-  assert.deepEqual(home.calls, []);
 
   change(card, LIGHT, "on", { effect: "Solid", members: [{ entity_id: "light.spot_2", name: "Window" }] });
   home.asked.splice(0);
@@ -2024,21 +2161,39 @@ test("the button with the name goes on to the end of the row, below the slider",
   for (const name of [".name", ".bulb .name"]) assert.equal(rules[name].position, undefined); // so it lies above that
 
   assert.equal(rules.button.cursor, "pointer");
-  assert.equal(rules[".bulb[data-playing] .name"].color, "var(--faint)");
+  assert.equal(rules[".bulb[data-playing] .name"], undefined);
   assert.equal(rules[".bulb .name"].color, undefined); // so all others have the colour of a text
 });
 
-test("a bulb without a connection has nothing to set, but it can be opened, as on Home Assistant's cards", () => {
+test("a bulb without a connection has nothing to switch and to set, but its dialog opens", () => {
   const [card, popup] = plain();
-  change(card, "light.spot_1", "unavailable");
 
-  assert.equal(spot(popup, "Spot 1").getAttribute("aria-disabled"), "true");
-  for (const button of Object.values(BUTTONS)) {
-    assert.equal(button(popup, "Spot 1").getAttribute("aria-disabled"), null);
-    click(button(popup, "Spot 1"));
-    assert.deepEqual([home.asked.splice(0), home.calls], [["light.spot_1"], []]);
+  for (const lost of ["unavailable", "unknown"]) {
+    change(card, "light.spot_1", lost);
+    const [icon, name] = [lamp(popup, "Spot 1"), row(popup, "Spot 1")];
+    for (const one of [icon, spot(popup, "Spot 1")]) assert.equal(one.getAttribute("aria-disabled"), "true", lost);
+    assert.equal(name.getAttribute("aria-disabled"), null, lost);
+    assert.deepEqual(labels([icon, name]), ["Spot 1: hold for its own card", "Spot 1: all controls"], lost);
+
+    drag(icon, [20, 20]);
+    lift(icon, [20, 20]);
+    for (const key of ["Enter", " "]) enter(icon, key);
+    assert.deepEqual([home.asked, home.calls, popup.open], [[], [], true], lost);
+
+    // As on Home Assistant's own cards, one can see there since when it has been gone.
+    click(name);
     closed();
+    drag(icon, [20, 20]);
+    mock.timers.tick(500);
+    lift(icon, [20, 20]);
+    closed();
+    assert.deepEqual([home.asked.splice(0), home.calls], [["light.spot_1", "light.spot_1"], []], lost);
   }
+
+  change(card, "light.spot_1", "on");
+  assert.equal(lamp(popup, "Spot 1").getAttribute("aria-disabled"), null);
+  click(lamp(popup, "Spot 1")); // it has come back
+  assert.deepEqual(home.calls, [toggled(1)]);
 });
 
 test("when one closes the dialog of a bulb, the popup is there again as it was, for the next bulb", () => {
@@ -2058,6 +2213,10 @@ test("when one closes the dialog of a bulb, the popup is there again as it was, 
   mock.timers.tick(500);
   closed();
   assert.equal(document.focused, lamp(popup, "Spot 1")); // the one that has opened it
+  click(row(popup, "Spot 1"));
+  closed();
+  click(lamp(popup, "Spot 1")); // which opens nothing, so the focus stays where it is
+  assert.equal(document.focused, row(popup, "Spot 1"));
   assert.equal(body(popup).scrollTop, 120);
   assert.deepEqual(pressed(get(popup, "group", "What to change")), ["Color temperature"]);
   assert.deepEqual(bulbs(popup), [["Spot 1", "100 %"], ["Spot 2", "100 %"]]);
@@ -2114,7 +2273,7 @@ test("the popup can be opened again before Home Assistant says that its dialog i
   assert.equal(popup.open, false);
 });
 
-test("the popup comes back with a tap gone if an effect has started, or without the bulb if it is gone", () => {
+test("the popup comes back with a bulb still there if an effect has started, or without it if it is gone", () => {
   {
     const [card, popup] = plain();
     click(row(popup, "Spot 1"));
@@ -2122,10 +2281,10 @@ test("the popup comes back with a tap gone if an effect has started, or without 
     closed();
 
     assert.equal(popup.open, true);
-    assert.equal(row(popup, "Spot 1").getAttribute("aria-label"), "Spot 1: hold for its own card");
+    assert.equal(row(popup, "Spot 1").getAttribute("aria-label"), "Spot 1: all controls");
     home.asked.splice(0);
     click(row(popup, "Spot 1"));
-    assert.deepEqual(home.asked, []); // a tap does nothing while it plays
+    assert.deepEqual(home.asked, ["light.spot_1"]); // it opens as ever
   }
   {
     const [card, popup] = plain();
@@ -2138,7 +2297,8 @@ test("the popup comes back with a tap gone if an effect has started, or without 
   }
   {
     const [card, popup] = plain();
-    click(lamp(popup, "Spot 2"));
+    drag(lamp(popup, "Spot 2"), [20, 20]);
+    mock.timers.tick(500);
     change(card, LIGHT, "on", { members: [{ entity_id: "light.spot_2", name: "Spot 2" }] });
     closed();
 

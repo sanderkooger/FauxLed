@@ -225,7 +225,7 @@ This is in the popup, and all of it works with the keyboard too:
 | Effect | All effects, in the order of the list | Up and down, Home, End, the first letters of a name, and then Enter |
 | Seconds per spot | How fast a [native effect](#native-effects) is, in [seconds per spot](#seconds-per-spot). A higher number is slower. One command when you let go. It is not there in Solid. | Arrows for 0.1 seconds, Page Up and Page Down for 1 second, Home, End |
 | Palette | All palettes. The colours of the one that is on are larger, and also there while the list is closed. The four that are made of the strip's own colours, such as `* Color 1`, show those that it has now. | The same |
-| Bulbs | [A row for each light of the strip](#a-single-bulb): a lightbulb that shows whether it is on, its name, and a slider for its own brightness | On the lightbulb and the name, Space or Enter for a tap, and Shift+Enter for a long press. On the slider, the same as for the brightness |
+| Bulbs | [A row for each light of the strip](#a-single-bulb): a lightbulb that switches it on and off, its name, which opens its own dialog, and a slider for its own brightness | On the lightbulb and the name, Space or Enter for a tap, and Shift+Enter for a long press. On the slider, the same as for the brightness |
 | Direction | Where a [native effect](#native-effects) runs. It is only there if the effect has a direction. | The same as for the palette |
 
 A tap on Effect, Palette or Direction opens its list, and another one closes it. What your lights
@@ -251,34 +251,41 @@ Safari.
 
 ### A single bulb
 
-As long as no effect is playing, every bulb can have a look of its own. **Tap its name** below
-**Bulbs**, or the lightbulb in front of it. That opens Home Assistant's own dialog for this light,
-with its brightness, its colour and its colour temperature. When you close it, the popup is there
-again, for the next bulb. No effect is playing while the strip shows Solid, and while it is off.
+Every bulb can have a look of its own. The popup has a row for each of them, below **Bulbs**:
 
-A row has three parts:
+- **Tap its lightbulb** to switch the bulb on or off.
+- **Tap its name** to open Home Assistant's own dialog for this light, with its brightness, its
+  colour and its colour temperature. When you close it, the popup is there again, for the next bulb.
+- **Hold the lightbulb or the name for half a second** to open that dialog too.
+
+These are the parts of a row:
 
 | Part | What it shows | A tap | A long press |
 |---|---|---|---|
-| The lightbulb | Whether the bulb is on. Then it has the bulb's own colour, and else it is grey. | opens the dialog, as long as no effect is playing | opens the dialog at any time |
-| The name | Which bulb it is. It is grey while an effect is playing. | the same | the same |
-| The slider | The brightness of the bulb, in its own colour | sets the brightness, also while an effect is playing | the same as a tap |
+| The lightbulb | Whether the bulb is on. Then it has the bulb's own colour, and else it is grey. | switches the bulb on or off | opens the dialog at any time |
+| The name | Which bulb it is. | opens the dialog | the same |
+| The slider | The brightness of the bulb, in its own colour | sets the brightness | the same as a tap |
 
-- **While an effect is playing**, a tap on the lightbulb or on the name does nothing: the effect
-  would soon paint over what you choose. A long press opens the dialog anyway, to look at the bulb,
-  or to set what outlasts the effect. That is to hold it for half a second, or Shift+Enter on a
-  keyboard.
+- **The lightbulb and the name always work**, also while an effect is playing. An effect then takes
+  the bulb back with one of its next commands, so what you set only stays while the strip shows
+  Solid or is off — the effect has the last word on what a bulb shows.
+- **On a keyboard**, a tap is the space bar or Enter, and a long press is Shift+Enter or the menu
+  key.
+- **A bulb comes on as bright as it was last.** After Runner Dark and Runner Random, that can be so
+  faint that you hardly see it: they dim a bulb as far as it goes before they switch it off. Its
+  slider makes it brighter.
+- **If your finger slips away** from the lightbulb or the name before you lift it, nothing happens.
 - **The slider never opens anything**, also if your finger slips onto the name. It sends one command
   when you let go. At its very left, the bulb switches off.
-- **If Home Assistant cannot reach a bulb**, its lightbulb is pale and its slider does nothing. The
-  dialog still opens.
+- **If Home Assistant cannot reach a bulb**, its lightbulb is pale, and neither a tap on it nor the
+  slider does anything. The dialog still opens.
 
-The slider and the dialog tell only this one light something, with `light.turn_on`, and the strip is
-told nothing. How long that lasts depends on what the strip is doing:
+All three tell only this one light something, with `light.toggle` or `light.turn_on`, and the strip
+is told nothing. How long that lasts depends on what the strip is doing:
 
 | The strip | The bulb |
 |---|---|
-| is off, or shows Solid | keeps the brightness, the colour and the white that you have set |
+| is off, or shows Solid | keeps the brightness, the colour and the white that you have set, and stays on or off as you have switched it |
 | starts an effect | becomes a part of it, whatever you have set |
 | runs an effect that is made of light, which are Candle and the auroras | goes back to the effect with one of its next commands |
 | runs Runner Wave, in which only colours change | keeps its brightness, and goes on in the colours of the effect. If you have switched it off, it comes on again. |
@@ -286,7 +293,7 @@ told nothing. How long that lasts depends on what the strip is doing:
 
 In Solid, the strip tells its bulbs only what you change there. Another brightness of the strip is
 for all bulbs, but each keeps its own colour. Another colour is for all of them too, but each keeps
-its own brightness.
+its own brightness. Both also switch on a bulb that you have switched off.
 
 **To make all bulbs the same again, choose the colour of the strip once more**, such as the preset
 with the ring. All bulbs are told that, even if the strip has it already. The same goes for its

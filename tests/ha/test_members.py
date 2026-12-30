@@ -29,6 +29,12 @@ async def by_hand(hass: HomeAssistant, light: FakeLight, **data: Any) -> None:
     await hass.services.async_call("light", "turn_on", data, blocking=True)
 
 
+async def tap(hass: HomeAssistant, light: FakeLight) -> None:
+    """Do what a tap on the lightbulb of one lamp does, on the card."""
+    data = {"entity_id": light.entity_id}
+    await hass.services.async_call("light", "toggle", data, blocking=True)
+
+
 def shows(hass: HomeAssistant, light: FakeLight) -> dict[str, Any]:
     """Return what the light reports of itself: its brightness, and its colour or its white."""
     state = hass.states.get(light.entity_id)
@@ -163,6 +169,79 @@ async def test_plain_light_leaves_a_lamp_as_it_was_set(
     await clock.passes(5)
     assert [level(hass, light) for light in lights] == [("on", 100), ("on", 100)]
     await stop(hass, clock)
+
+
+@pytest.mark.parametrize("mode", ["readback", "send_only"])
+@pytest.mark.parametrize("strip", ["on", "off"])
+async def test_a_lamp_that_is_switched_by_itself_stays_like_that_and_comes_on_as_it_was(
+    hass: HomeAssistant, clock: FakeTime, strip: str, mode: str
+) -> None:
+    lights = [FakeLight(name, clock, modes=("color_temp", "xy")) for name in "ab"]
+    await add_strip(hass, *lights, delivery_mode=mode)
+    await call(hass, "light.turn_on", effect="Solid", brightness=200, color_temp_kelvin=3000)
+    await clock.passes(5)
+    if strip == "off":
+        await stop(hass, clock)
+    told = [len(light.calls) for light in lights]
+
+    for taps, state in enumerate(["off", "on"] if strip == "on" else ["on", "off", "on"], 1):
+        await tap(hass, lights[0])
+        await clock.passes(60)
+
+        assert level(hass, lights[0])[0] == state
+        assert [len(light.calls) for light in lights] == [told[0] + taps, told[1]]  # only the taps
+    assert shows(hass, lights[0]) == {"brightness": 200, "color_temp_kelvin": 3000}
+
+    seen = hass.states.get("light.shelf")
+    assert seen is not None
+    assert seen.state == strip  # which nobody has told anything
+    await stop(hass, clock)
+
+
+@pytest.mark.parametrize(
+    ("chosen", "state"),
+    [
+        ({"color_temp_kelvin": 4000}, "on"),
+        ({"color_temp_kelvin": 3000}, "on"),  # which the strip has already
+        ({"brightness": 100}, "on"),
+        ({"effect": "Solid"}, "off"),
+        ({}, "off"),
+    ],
+    ids=["another_white", "the_same_white", "another_brightness", "solid", "nothing"],
+)
+async def test_what_is_chosen_for_the_strip_switches_on_a_lamp_that_was_switched_off(
+    hass: HomeAssistant, clock: FakeTime, chosen: dict[str, Any], state: str
+) -> None:
+    lights = [FakeLight(name, clock, modes=("color_temp", "xy")) for name in "ab"]
+    await add_strip(hass, *lights)
+    await call(hass, "light.turn_on", effect="Solid", brightness=200, color_temp_kelvin=3000)
+    await clock.passes(5)
+    await tap(hass, lights[0])
+
+    await call(hass, "light.turn_on", **chosen)
+    await clock.passes(5)
+
+    assert [level(hass, light)[0] for light in lights] == [state, "on"]
+    await stop(hass, clock)
+
+
+@pytest.mark.parametrize("effect", ["Runner Dark", "Runner Random"])
+async def test_a_lamp_that_an_effect_has_left_dark_comes_on_as_faint_as_can_be(
+    hass: HomeAssistant, clock: FakeTime, effect: str
+) -> None:
+    lights = [FakeLight(name, clock) for name in "abcde"]
+    await add_strip(hass, *lights)
+    await call(hass, "light.turn_on", effect=effect, brightness=200)
+    await clock.passes(30)
+    dark = [light for light in lights if level(hass, light)[0] == "off"]
+    assert dark
+    await stop(hass, clock)
+
+    # The effect fades a lamp to its faintest light, and then switches it off (ADR 0027). A lamp
+    # that is told no brightness goes on where it was. The guide says so, and what helps.
+    for light in dark:
+        await tap(hass, light)
+        assert level(hass, light) == ("on", 1)
 
 
 # What the dialog of a light can set, and what the light shows then. The strip has 200 and 3000 K.

@@ -10,6 +10,8 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+## 0.11.0 — 30 December 2026
+
 ### Added
 
 - **Every bulb in the popup of the card has a lightbulb in front of its name.** It shows whether the

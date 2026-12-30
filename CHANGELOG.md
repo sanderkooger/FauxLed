@@ -10,6 +10,8 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+## 0.10.0 — 30 December 2026
+
 ### Added
 
 - **Every bulb can have a colour, a colour temperature and a brightness of its own, right from the

@@ -112,7 +112,10 @@ It is written in [`driver.py`](../../src/fauxled/driver.py), next to the code. I
   It takes a command while others are still under way, and keeps them in their order. How many that
   can be is for the driver to say. A light with too many of them is not free until it has answered
   one. It sends nothing that nobody has asked for. It wakes up whoever runs the engine when its
-  light is free again, has refused a command, has come back or has gone.
+  light is free again, has refused a command, has come back or has gone. *(Added on 31 December
+  2026:)* A light that is off comes on first, by itself, and then gets its colour and its level one
+  after the other. All of that is over when the command would have been, and
+  [ADR 0003](0003-driving-real-lights.md#on-first) has the reasons.
 
 ## Adding a backend
 
@@ -149,7 +152,11 @@ brand is named on their side of the boundary.
 - **Solid is not driven by the engine.** It is made of frames
   ([ADR 0013](0013-fades-next-to-frames.md)), and the loop of the integration still times them. They
   go through the same adapters and the same `send()`, so the way to the lights is one. But a new
-  backend has to do that part by itself until Solid is made of ticks, too.
+  backend has to do that part by itself until Solid is made of ticks, too. *Amended on 31 December
+  2026:* a light that can fade
+  [needs no frames](0003-driving-real-lights.md#plain-light-needs-no-frames) of Solid any more.
+  `Strip.aim` says where it has to get, and `Fixture.change()` tells it so, one thing after the
+  other.
 - **A strip on two networks** counts as if all of its lights shared one. Its lights that cannot fade
   go in fewer steps than they could then.
 - **A system that takes all lights at once** gets its messages one by one. If it needs to know when

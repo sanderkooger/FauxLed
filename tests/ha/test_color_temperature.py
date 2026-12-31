@@ -286,10 +286,11 @@ async def test_a_temperature_switches_the_strip_on(hass: HomeAssistant, clock: F
     await call(hass, "light.turn_on", color_temp_kelvin=2700)
     await clock.passes(2)
 
-    # There is no colour on the way to it: the light comes on in that white, as faint as it can,
-    # and then fades to its brightness.
+    # There is no other colour on the way to it: as soon as the light is on, it gets that white, and
+    # then fades to its brightness.
     assert [command.data for command in light.calls] == [
-        {"color_temp_kelvin": 2700, "brightness": 1, "transition": 0},
+        {},
+        {"color_temp_kelvin": 2700, "transition": 0},
         {"brightness": 50, "transition": 0.75},
     ]
 
@@ -430,13 +431,11 @@ async def test_white_lights_fade_between_an_effect_and_plain_white(
     await call(hass, "light.turn_on", effect="Solid", color_temp_kelvin=2200, transition=1)
     await clock.passes(2)
 
-    # The first is what they show already, in case a fade was under way. A colour is darker than a
-    # white, so the brightness fades as well, and the last white is told once more by itself.
-    whites = [each.data["color_temp_kelvin"] for each in light.calls]
-    assert len(whites) == 12
-    assert whites == sorted(whites, reverse=True)
-    assert whites[-2:] == [2200, 2200]
-    assert light.last.keys() == {"color_temp_kelvin", "transition"}
+    # A colour is darker than a white, so the brightness fades as well. Each has half of the time.
+    assert [each.data for each in light.calls] == [
+        {"color_temp_kelvin": 2200, "transition": 0.5},
+        {"brightness": 255, "transition": 0.5},
+    ]
 
 
 # --- how the lights get there ---------------------------------------------------------------------
@@ -455,12 +454,10 @@ async def test_there_is_no_fade_between_a_colour_and_a_temperature(
     # The brightness is the same in both, so it takes the time that it was given.
     await call(hass, "light.turn_on", color_temp_kelvin=2700, brightness=200, transition=2)
     await clock.passes(3)
-    first, *others = light.calls
-
-    assert (first.data["color_temp_kelvin"], first.data["transition"]) == (2700, 0)
-    assert [each.data.keys() for each in others] == [{"brightness", "transition"}] * len(others)
-    assert light.brightness == 200
-    assert others[-1].at - first.at == pytest.approx(1.9, abs=0.11)
+    assert [each.data for each in light.calls] == [
+        {"color_temp_kelvin": 2700, "transition": 0},
+        {"brightness": 200, "transition": 2},
+    ]
 
     light.calls.clear()
     await call(hass, "light.turn_on", rgb_color=(0, 0, 255), transition=2)
@@ -484,8 +481,8 @@ async def test_lights_with_only_one_of_the_two_still_fade(
     await clock.passes(2)
 
     assert look(hass) == ("Solid", "color_temp", 2700)
-    assert len(colored.colors) == 10
-    assert colored.colors[-1] == temperature_to_rgb(ColorTemperature(2700)).color
+    warm = temperature_to_rgb(ColorTemperature(2700)).color
+    assert [each.data for each in colored.calls] == [{"rgb_color": warm, "transition": 1}]
     assert white.color_temp_kelvin == 2700
 
 
@@ -532,8 +529,10 @@ async def test_each_light_of_a_mixture_shows_white_in_its_own_way(
         assert lights[name].color_temp_kelvin == 3000
     assert lights["rgb"].colors == [temperature_to_rgb(ColorTemperature(3000)).color]
     # A light without any colour has nothing to show before it fades to its brightness.
-    (command,) = lights["dim"].calls
-    assert command.data == {"brightness": 120, "transition": 0.75}
+    assert [each.data for each in lights["dim"].calls] == [
+        {},
+        {"brightness": 120, "transition": 0.75},
+    ]
     assert {light.last["brightness"] for light in lights.values()} == {120}
 
 
@@ -585,16 +584,15 @@ async def test_plain_white_light_goes_on_after_a_restart(
     saved = entry.runtime_data.saved
     await hass.config_entries.async_remove(entry.entry_id)
     mock_restore_cache_with_extra_data(hass, [(State("light.shelf", "on"), saved)])
-    light = FakeLight("b", clock, modes=FULL)
-    light._attr_is_on = lit
+    light = FakeLight("b", clock, modes=FULL, on=lit)
 
     await add_strip(hass, light)
     await clock.passes(1)
 
     assert look(hass) == ("Solid", "color_temp", 2689)
-    # A light that is on is never dimmed for that. Most of them have stayed on in the meantime.
-    faint = {} if lit else {"brightness": 1}
+    # Most of the lights have stayed on in the meantime. All others have to come on first.
     assert [command.data for command in light.calls] == [
-        {"color_temp_kelvin": 2689, "transition": 0, **faint},
+        *([] if lit else [{}]),
+        {"color_temp_kelvin": 2689, "transition": 0},
         {"brightness": 77, "transition": 0.75},
     ]

@@ -62,6 +62,7 @@ def _light(hass: HomeAssistant, fixture: Fixture) -> dict[str, Any]:
         "sent": fixture.sent,
         "accepted": fixture.accepted,
         "answered": fixture.answered,
+        "corrected": fixture.corrected,
         "skipped": fixture.skipped,
         "dropped": fixture.dropped,
         "failed": fixture.failed,

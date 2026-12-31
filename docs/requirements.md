@@ -93,10 +93,14 @@ custom1–3 controls. (An earlier provisional count of 220 included a commented-
 - **S1** No visible steps, no flash at a mode change, no desync, no pop on (re)join. *(Since
   30-12-2026, a light that joins in with plain light gets its colour first, and then fades to its
   brightness. So all lights come on in the same colour, whatever they had before,
-  [ADR 0003](adr/0003-driving-real-lights.md#a-colour-and-a-brightness-at-once).)*
+  [ADR 0003](adr/0003-driving-real-lights.md#a-colour-and-a-brightness-at-once). Since 31-12-2026,
+  one that is off comes on before that, in what it showed last. It is seen for a moment, and that is
+  the price for bulbs that lose a colour while they are off,
+  [ADR 0003](adr/0003-driving-real-lights.md#on-first).)*
 - **S2** Tick scheduler on a monotonic clock; each frame sent with a transition ≈ tick length,
   so the displayed change is continuous; per-fixture transition adapted to the fixture's measured
-  latency and capabilities.
+  latency and capabilities. *(Amended 31-12-2026: in plain light, a fixture that can fade is told
+  where to get and in what time, and gets no frames, unless that takes longer than it can fade.)*
 - **S3** Colour interpolation is done in a perceptual space (Oklab / CIELAB), never linear RGB;
   round-trip tested.
 - **S4** Mode changes are either a cut or a short crossfade that never passes through white;
@@ -109,12 +113,16 @@ custom1–3 controls. (An earlier provisional count of 220 included a commented-
   second command while one is in flight — frames are dropped, never queued. *(Amended 26-12-2026 for
   native effects: there, an answer is also a reason to decide anew what the light needs, N5. Since
   28-12-2026, no answer makes a tick of theirs longer, and a light can have several commands in
-  flight, N4.)*
+  flight, N4. Amended 31-12-2026: no fixture gets a colour or a brightness before it says that it is
+  on, and nothing at all after it was switched off, until the strip is on again.)*
 - **S7** Unchanged targets are skipped (with tolerance) to reduce traffic. *(Amended 30-12-2026:
   the colour, the white or the brightness that somebody chooses for a strip is told to all of its
   lights, even if the strip has it already,
   [ADR 0023](adr/0023-per-bulb-control.md#the-same-once-more).)*
-- **S8** A lost fixture does not stall the strip; it rejoins when it returns.
+- **S8** A lost fixture does not stall the strip; it rejoins when it returns. *(Amended 31-12-2026:
+  a fixture that reports something else than plain light has told it is told again, and one that is
+  on while the strip is off is switched off again,
+  [ADR 0003](adr/0003-driving-real-lights.md#bulbs-that-go-their-own-way).)*
 - **S9** Active effect, palette, speed and intensity survive an HA restart and resume. *(Since
   28-12-2026: effect, palette, colours, pace and the other controls of N3.)*
 

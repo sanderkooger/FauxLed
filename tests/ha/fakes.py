@@ -11,6 +11,7 @@ from typing import Any
 from homeassistant.components.light import LightEntity
 from homeassistant.components.light.const import ColorMode, LightEntityFeature
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.setup import async_setup_component
 
 from custom_components.fauxled.adapters import COLOR_MODES
@@ -103,6 +104,9 @@ class FakeLight(LightEntity):
     latency: float = 0  # how long a command takes
     reports_after: float = 0  # how long after the command the new state arrives
     error: Exception | None = None  # what every command ends in
+    on: bool = False  # whether it is on when the test begins
+    # What it answers next as usual, and does not do: turn_on, turn_off, color or brightness.
+    misses: list[str] = field(default_factory=list)
     calls: list[Call] = field(default_factory=list)
     busy: int = 0  # the commands that are being carried out right now
     most_busy: int = 0
@@ -115,7 +119,7 @@ class FakeLight(LightEntity):
         self._attr_name = self.name_
         self._attr_supported_color_modes = {ColorMode(mode) for mode in self.modes}
         self._attr_color_mode = ColorMode(self.modes[0])
-        self._attr_is_on = False
+        self._attr_is_on = self.on
         self._attr_min_color_temp_kelvin = 2200
         self._attr_max_color_temp_kelvin = 6500
         if self.fades:
@@ -151,12 +155,21 @@ class FakeLight(LightEntity):
         self._report(service, data)
 
     def _report(self, service: str, data: dict[str, Any]) -> None:
-        self._attr_is_on = service == "turn_on"
+        if not self._has_missed(service):
+            self._attr_is_on = service == "turn_on"
         for key, value in data.items():
+            if self._has_missed("color" if key in MODES else key):
+                continue
             setattr(self, f"_attr_{key}", value)
             if (mode := MODES.get(key)) is not None:
                 self._attr_color_mode = mode
         self.async_write_ha_state()
+
+    def _has_missed(self, what: str) -> bool:
+        if what not in self.misses:
+            return False
+        self.misses.remove(what)
+        return True
 
     def _now(self) -> float:
         return self.time.now if self.time else 0
@@ -164,6 +177,13 @@ class FakeLight(LightEntity):
     def goes(self, *, available: bool) -> None:
         """Lose the connection, or get it back."""
         self._attr_available = available
+        self.async_write_ha_state()
+
+    def changes_by_itself(self, **attributes: Any) -> None:
+        """Report something that nobody has asked Home Assistant for, such as ``is_on=True``."""
+        for name, value in attributes.items():
+            setattr(self, f"_attr_{name}", value)
+        self._context = None  # it is not an answer to the last action any more
         self.async_write_ha_state()
 
     @property
@@ -220,7 +240,7 @@ class MatterBulb(FakeLight):
         super().__post_init__()
         self._attr_min_color_temp_kelvin, self._attr_max_color_temp_kelvin = 1801, 6535
         self.gets_power()
-        self._attr_is_on = False
+        self._attr_is_on = self.on
 
     def gets_power(self) -> None:
         """Come on in the look that the bulb has for that."""
@@ -236,24 +256,43 @@ class MatterBulb(FakeLight):
     async def _carry_out(self, service: str, data: dict[str, Any]) -> None:
         data.pop("color_temp", None)
         self.calls.append(Call(self._now(), service, data))
+        self.busy += 1
+        self.most_busy = max(self.most_busy, self.busy)
         fade = data.get("transition", 0)
-        for name in data.keys() & MODES.keys():
+        try:
+            for name in data.keys() & MODES.keys():
+                await self._answer()
+                self._move_to_color(name, data[name], fade)
+                self.async_write_ha_state()
             await self._answer()
-            self._begin(data[name] if name == "xy_color" else point(data[name]), fade)
-            self._attr_color_mode = MODES[name]
-            if name == "color_temp_kelvin":
-                mired = round(1e6 / data[name]) // self.steps * self.steps
-                self._attr_color_temp_kelvin = int(1e6 / mired)
-            else:
-                self._attr_xy_color = data[name]
+            if "brightness" in data:
+                self._move_to_level(data["brightness"], fade)
+            if not self._has_missed(service):
+                self._switch(on=service == "turn_on")
             self.async_write_ha_state()
-        await self._answer()
-        if "brightness" in data:
-            self._attr_brightness = data["brightness"]
-            if self.one_fade and fade:
-                self._begin(self._color.at(self._now()), 0)
-        self._attr_is_on = service == "turn_on"
-        self.async_write_ha_state()
+        finally:
+            self.busy -= 1
+
+    def _move_to_color(self, name: str, value: Any, fade: float) -> None:
+        if self._has_missed("color"):
+            return
+        self._begin(value if name == "xy_color" else point(value), fade)
+        self._attr_color_mode = MODES[name]
+        if name == "color_temp_kelvin":
+            mired = round(1e6 / value) // self.steps * self.steps
+            self._attr_color_temp_kelvin = int(1e6 / mired)
+        else:
+            self._attr_xy_color = value
+
+    def _move_to_level(self, level: int, fade: float) -> None:
+        if self._has_missed("brightness"):
+            return
+        self._attr_brightness = level
+        if self.one_fade and fade:
+            self._begin(self._color.at(self._now()), 0)
+
+    def _switch(self, *, on: bool) -> None:
+        self._attr_is_on = on
 
     async def _answer(self) -> None:
         assert self.time is not None
@@ -263,6 +302,52 @@ class MatterBulb(FakeLight):
 
     def _begin(self, color: tuple[float, ...], seconds: float) -> None:
         self._color = Fade(self._color.at(self._now()), color, self._now(), seconds)
+
+
+@dataclass(eq=False)
+class Kajplats(MatterBulb):
+    """A KAJPLATS bulb of IKEA with firmware 1.2.0, and what people report of that (ADR 0003).
+
+    It answers every command that arrives, and Home Assistant believes it. And yet
+
+    - it loses a colour that it gets while it is off,
+    - it loses the connection if it gets a brightness while it is off, and has to fade to that,
+    - its LEDs stay on, and it reports that it is off, if it is switched off during a fade.
+
+    ``mistakes`` has all the commands that did one of these. There must never be any.
+    """
+
+    one_fade: bool = True
+    mistakes: list[Call] = field(default_factory=list)
+    _still: float = 0  # when its last fade is over
+    _stuck: bool = False  # whether its LEDs have stayed on
+
+    @property
+    def seen(self) -> tuple[float, ...] | None:
+        """The colour that one sees now, whatever the bulb says; None if it is really dark."""
+        return self._color.at(self._now()) if self.is_on or self._stuck else None
+
+    def _move_to_color(self, name: str, value: Any, fade: float) -> None:
+        if not self.is_on:
+            self.mistakes.append(self.calls[-1])
+            return
+        super()._move_to_color(name, value, fade)
+        self._still = self._now() + fade
+
+    def _move_to_level(self, level: int, fade: float) -> None:
+        if not self.is_on:
+            self.mistakes.append(self.calls[-1])
+            if fade:
+                self.goes(available=False)
+                raise HomeAssistantError("Failed to send command")
+        super()._move_to_level(level, fade)
+        self._still = self._now() + fade
+
+    def _switch(self, *, on: bool) -> None:
+        super()._switch(on=on)
+        self._stuck = not on and self._still - self._now() > 1e-6
+        if self._stuck:
+            self.mistakes.append(self.calls[-1])
 
 
 async def add_lights(hass: HomeAssistant, *lights: FakeLight) -> None:

@@ -16,6 +16,10 @@ Runner Dark was called Dark Runner, and Runner Wave was called Runner
 In 0.9.0, a spot drew one for its whole way. Decision 5, [that section](#runner-random) with its
 numbers, and [what else we thought of](#what-else-we-thought-of) are as they are since 0.9.1.
 
+*Amended on 31 December 2026:* A light that is off gets [three commands](#dark) in the tick in which
+it lights up, and not one. Bulbs that lose a colour while they are off are the reason
+([ADR 0003](0003-driving-real-lights.md#on-first)).
+
 ## Decision
 
 1. **A tick is as long as somebody wants**: the seconds per spot, divided by the master speed and
@@ -111,6 +115,15 @@ spot:
 - **Where they do not, it says how far they may fall behind.** A higher one gets not a single colour
   more to them. It only makes everything later: also what somebody changes, and switching off.
 - **Three is the least that gets over a few slow answers.** So it is three.
+- **One at a time was tried again on 31 December 2026**, because plain light does that now
+  ([ADR 0003](0003-driving-real-lights.md#plain-light-needs-no-frames)). If the answer to a single
+  command gets lost, such a light keeps its old colour for ten seconds, until the command counts as
+  failed. With a limit of two or three, it goes on with the next tick. So it is still three.
+- **A brightness does not overtake a colour that came with another one.** *(Since 31 December
+  2026.)* Home Assistant's integration for Matter makes two commands of a colour with a brightness,
+  and sends the second when the first is answered. If the next tick only had a brightness, a slow
+  light could get that in between, and go back to the old one after it. So this one waits for the
+  answer, but for no longer than two seconds.
 
 The numbers that a strip has about itself mean this now:
 
@@ -127,6 +140,8 @@ The numbers that a strip has about itself mean this now:
   the list stays unavailable then. This is the third mode that
   [ADR 0011](0011-readback-or-send-only.md#left-open) had left open, with a limit of its own.
 - **Solid is as it was.** It is made of frames, and there a light still gets one command at a time.
+  *(Since 31 December 2026, most lights need
+  [no frames](0003-driving-real-lights.md#plain-light-needs-no-frames) for it.)*
 
 ## Dark
 
@@ -137,8 +152,12 @@ valleys of an aurora, lights still glow.
 | When | What the light is told |
 |---|---|
 | In the tick in which it goes dark | To fade to its faintest light, for as long as every other fade of the tick |
-| When the next one begins | To switch off |
-| When it gets light again | A colour and a brightness, with the usual transition |
+| When the next one begins | To switch off, as soon as that fade is over |
+| When it gets light again | To come on, then its colour, and then its brightness, in what is left of the tick |
+
+*Amended on 31 December 2026:* the last two rows. Up to 0.12.1, a light was switched off when the
+tick began, even if its fade began late because it had been slow to answer. And it got its colour
+and its brightness with one command, while it was still off.
 
 - **Why not at once.** Home Assistant can switch a light off with a transition, but its integration
   for Matter leaves that out. We have read that in 2026.2.3, 2026.10.4 and 2026.12.3. The spot would
@@ -149,6 +168,12 @@ valleys of an aurora, lights still glow.
 - **A light that cannot fade is switched off at once.** So is one if nobody knows what it shows.
 - **The strip stays on.** Its state, its brightness and its colours are what they were. Whoever
   switches it off switches off all of its lights, as always.
+- **A light that is slow to answer lights up late.** It hears of its brightness after its second
+  answer. If the spot has gone on by then, the light still shows it, and gets faint and goes off
+  after that. In our simulation, every light showed every spot with answers after up to 0.6 seconds
+  and ticks of half a second, and after up to 1.6 with ticks of a second. With slower ones, up to
+  1.2 and 2 seconds, it was about every second spot or more. A light that is so slow can still be on
+  when the spot comes back. Then it stays on, and gets the next colour.
 
 ## Runner Dark
 

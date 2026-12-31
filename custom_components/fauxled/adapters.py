@@ -10,11 +10,12 @@ It also is what the engine knows of a light of Home Assistant: its ``abilities``
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Flag, auto
-from math import hypot
+from math import dist, hypot
 from typing import Any, NamedTuple, Self
 
 from homeassistant.components.light import (
     ATTR_BRIGHTNESS,
+    ATTR_COLOR_MODE,
     ATTR_COLOR_TEMP_KELVIN,
     ATTR_HS_COLOR,
     ATTR_MAX_COLOR_TEMP_KELVIN,
@@ -33,7 +34,14 @@ from homeassistant.components.light.const import (
     LightEntityFeature,
 )
 from homeassistant.const import ATTR_SUPPORTED_FEATURES, SERVICE_TURN_OFF, SERVICE_TURN_ON
-from homeassistant.util.color import color_rgb_to_rgbww, color_temperature_to_rgbww
+from homeassistant.util.color import (
+    color_hs_to_xy,
+    color_rgb_to_rgbww,
+    color_RGB_to_xy,
+    color_rgbw_to_rgb,
+    color_rgbww_to_rgb,
+    color_temperature_to_rgbww,
+)
 
 from fauxled.color import (
     BLACK,
@@ -84,6 +92,9 @@ _TOLERANCE = 1
 _NEAR, _FAR = 0.04, 0.2
 # Whites that are no more mireds apart than this look the same.
 _SAME = 5
+# Lights round what they report. It can be so far from what they were told, and still be the same:
+# in steps of the brightness or as a part of it, in mireds, and in xy.
+_LEVELS_OFF, _SHARE_OFF, _MIREDS_OFF, _POINTS_OFF = 5, 0.1, 10, 0.03
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,35 +146,41 @@ class Message(NamedTuple):
     service: str
     data: dict[str, Any]
 
-    @property
-    def parts(self) -> Part:
-        """Which parts it tells the light."""
-        parts = Part.BRIGHTNESS if ATTR_BRIGHTNESS in self.data else Part(0)
-        if self.data.keys() - {ATTR_BRIGHTNESS, ATTR_TRANSITION}:
-            parts |= Part.COLOR
-        return parts
 
-    @property
-    def fades_both(self) -> bool:
-        """Whether the light has to fade its colour and its brightness at the same time.
+class Change(NamedTuple):
+    """A message for a light that gets there by itself: one part after the other (ADR 0003)."""
 
-        Not every light can. In some of them, the second fade ends the first one on its way, and
-        they keep a colour that nobody has asked for (ADR 0003).
-        """
-        return self.parts == Part.ALL and bool(self.data.get(ATTR_TRANSITION))
+    message: Message
+    color: float  # how many seconds its colour takes,
+    brightness: float  # and how many its brightness
+    start: int | None = None  # the brightness that it fades from, if not from what the light has
 
-    def in_steps(self, *, dark: bool) -> tuple[Self, Self | None]:
-        """Split a command that fades both: first the colour at once, and then a fade to its level.
 
-        A light that is ``dark`` comes on as faint as it can. So nobody sees the colour that it had.
-        """
-        if not self.fades_both:
-            return self, None
-        then = {key: self.data[key] for key in (ATTR_BRIGHTNESS, ATTR_TRANSITION)}
-        first = {**self.data, ATTR_BRIGHTNESS: 1, ATTR_TRANSITION: 0}
-        if not dark:
-            del first[ATTR_BRIGHTNESS]
-        return self._replace(data=first), self._replace(data=then)
+def split(data: Mapping[str, Any]) -> dict[Part, dict[str, Any]]:
+    """Return what the data of a command says about each part of a look, the colour first."""
+    color = {k: v for k, v in data.items() if k not in (ATTR_BRIGHTNESS, ATTR_TRANSITION)}
+    brightness = {k: v for k, v in data.items() if k == ATTR_BRIGHTNESS}
+    parts = {Part.COLOR: color, Part.BRIGHTNESS: brightness}
+    return {part: settings for part, settings in parts.items() if settings}
+
+
+def between(start: Mapping[str, Any], end: Mapping[str, Any], part: float) -> dict[str, Any]:
+    """Return the settings that a light has part of the way (0-1) from some to others.
+
+    If they are not of the same kind, nobody knows the way, and it is there already.
+    """
+    if start.keys() != end.keys():
+        return dict(end)
+    return {key: _between(key, start[key], value, part) for key, value in end.items()}
+
+
+def _between(key: str, start: Any, end: Any, part: float) -> Any:
+    if isinstance(end, tuple):
+        return tuple(_between("", one, other, part) for one, other in zip(start, end, strict=True))
+    if key == ATTR_COLOR_TEMP_KELVIN:  # lights count in mireds
+        return round(1e6 / (1e6 / start + (1e6 / end - 1e6 / start) * part))
+    value = start + (end - start) * part
+    return round(value) if isinstance(end, int) else round(value, 4)
 
 
 class _Look(NamedTuple):
@@ -248,7 +265,7 @@ class Adapter:
                 return None
             self.forget()
             self._off = True
-            return Message(SERVICE_TURN_OFF, self._timed({}, transition))
+            return Message(SERVICE_TURN_OFF, self.timed({}, transition))
 
         # A dark colour is made of small whole numbers and gives only a rough idea of its hue. The
         # colour stays while it explains the target as well as whole numbers can.
@@ -273,13 +290,26 @@ class Adapter:
         if self._told.keys() - wanted.keys() - {ATTR_BRIGHTNESS}:
             transition = 0  # from a colour to a white, or back: that is always a cut (S4)
         self._told, self._off = wanted, False
-        return Message(SERVICE_TURN_ON, self._timed(news, transition))
+        return Message(SERVICE_TURN_ON, self.timed(news, transition))
 
-    def color_again(self, transition: float) -> Message:
-        """Return the colour that the light was told last, once more and by itself."""
-        return Message(SERVICE_TURN_ON, self._timed(dict(self._look.data), transition))
+    def shows(self, attributes: Mapping[str, Any], settings: Mapping[str, Any]) -> bool:
+        """Whether a light says that it has these settings, which are one part of a look.
 
-    def _timed(self, data: dict[str, Any], transition: float | None) -> dict[str, Any]:
+        A light that says nothing about them is taken at its word.
+        """
+        if (level := settings.get(ATTR_BRIGHTNESS)) is not None:
+            says = attributes.get(ATTR_BRIGHTNESS)
+            return says is None or abs(says - level) <= max(_LEVELS_OFF, level * _SHARE_OFF)
+        if attributes.get(ATTR_COLOR_MODE) is None:
+            return True
+        if (kelvin := settings.get(ATTR_COLOR_TEMP_KELVIN)) is not None:
+            says = attributes.get(ATTR_COLOR_TEMP_KELVIN)  # it has none while it shows a colour
+            return says is not None and abs(1e6 / says - 1e6 / kelvin) <= _MIREDS_OFF
+        says = attributes.get(ATTR_XY_COLOR)  # which Home Assistant works out for every colour
+        return says is None or dist(says, _point(settings, self._capabilities)) <= _POINTS_OFF
+
+    def timed(self, data: dict[str, Any], transition: float | None) -> dict[str, Any]:
+        """Add a transition to the data of a command, if the light can fade."""
         if transition is None or not self.fades:
             return data
         return {**data, ATTR_TRANSITION: round(transition, 3)}
@@ -332,6 +362,22 @@ def _by_temperature(white: ColorTemperature, light: Capabilities) -> _Look:
     *_, cold, warm = color_temperature_to_rgbww(nearest.kelvin, 255, low, high)
     cold, warm = (round(255 * share / max(cold, warm)) for share in (cold, warm))
     return _Look({ATTR_RGBWW_COLOR: (0, 0, 0, cold, warm)}, 1, clipped)
+
+
+def _point(settings: Mapping[str, Any], light: Capabilities) -> tuple[float, float]:
+    """Return a colour that a light was told as a point in xy, the way Home Assistant does it."""
+    ((name, color),) = settings.items()
+    if name == ATTR_XY_COLOR:
+        return color[0], color[1]
+    if name == ATTR_HS_COLOR:
+        return color_hs_to_xy(*color)
+    if name == ATTR_RGBW_COLOR:
+        color = color_rgbw_to_rgb(*color)
+    elif name == ATTR_RGBWW_COLOR:
+        red, green, blue, cold, warm = color
+        whites = light.min_kelvin, light.max_kelvin
+        color = color_rgbww_to_rgb(red, green, blue, cold, warm, *whites)
+    return color_RGB_to_xy(*color)
 
 
 def _rounded(values: tuple[float, ...], digits: int) -> tuple[float, ...]:

@@ -110,8 +110,8 @@ async def test_one_entry_fades_over_to_the_next(hass: HomeAssistant, clock: Fake
 
     await clock.passes(3)
 
-    assert light.colors[-1] == GREEN
-    assert len(set(light.colors)) == pytest.approx(20, abs=2)
+    # A light can do that by itself.
+    assert [one.data for one in light.calls] == [{"rgb_color": GREEN, "transition": 2}]
 
 
 async def test_a_playlist_ends_after_its_last_round(hass: HomeAssistant, clock: FakeTime) -> None:

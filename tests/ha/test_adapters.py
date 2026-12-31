@@ -7,7 +7,15 @@ from typing import Any
 import pytest
 from homeassistant.util.color import color_rgbww_to_rgb, rgbww_to_color_temperature
 
-from custom_components.fauxled.adapters import Adapter, Calibration, Capabilities, Message, Part
+from custom_components.fauxled.adapters import (
+    Adapter,
+    Calibration,
+    Capabilities,
+    Part,
+    between,
+    split,
+)
+from fakes import FakeLight
 from fauxled.color import (
     BLACK,
     HSV,
@@ -322,46 +330,103 @@ def test_plain_white_and_colours_take_turns() -> None:
 
 
 @pytest.mark.parametrize(
-    ("data", "dark", "steps"),
+    ("data", "color", "brightness"),
     [
-        # A light never has to fade its colour and its brightness at the same time.
         (
-            {"color_temp_kelvin": 2000, "brightness": 38, "transition": 0.75},
-            False,
-            [
-                {"color_temp_kelvin": 2000, "transition": 0},
-                {"brightness": 38, "transition": 0.75},
-            ],
+            {"brightness": 38, "xy_color": (0.3, 0.3), "transition": 0.75},
+            {"xy_color": (0.3, 0.3)},
+            {"brightness": 38},
         ),
-        # If it is off, it is not to be seen before it has its colour.
-        (
-            {"xy_color": (0.3, 0.3), "brightness": 38, "transition": 0.75},
-            True,
-            [
-                {"xy_color": (0.3, 0.3), "brightness": 1, "transition": 0},
-                {"brightness": 38, "transition": 0.75},
-            ],
-        ),
-        # Everything else is one step already.
-        ({"color_temp_kelvin": 2000, "brightness": 38, "transition": 0}, True, None),
-        ({"color_temp_kelvin": 2000, "brightness": 38}, True, None),
-        ({"color_temp_kelvin": 2000, "transition": 0.75}, True, None),
-        ({"brightness": 38, "transition": 0.75}, True, None),
-        ({"transition": 0.75}, True, None),
+        ({"color_temp_kelvin": 2000, "transition": 0}, {"color_temp_kelvin": 2000}, None),
+        ({"brightness": 38}, None, {"brightness": 38}),
+        ({"transition": 0.75}, None, None),
+        ({}, None, None),
     ],
 )
-def test_a_command_that_fades_two_things_becomes_two(
-    data: dict[str, Any], dark: bool, steps: list[dict[str, Any]] | None
+def test_a_command_has_two_parts_and_the_colour_comes_first(
+    data: dict[str, Any], color: dict[str, Any] | None, brightness: dict[str, Any] | None
 ) -> None:
-    message = Message("turn_on", data)
-    before = dict(data)
+    parts = [(Part.COLOR, color), (Part.BRIGHTNESS, brightness)]
 
-    first, then = message.in_steps(dark=dark)
+    assert [*split(data).items()] == [(part, told) for part, told in parts if told]
 
-    assert message.fades_both == (steps is not None)
-    assert [each.data for each in (first, then) if each is not None] == (steps or [before])
-    assert first.service == "turn_on"
-    assert message.data == before
+
+@pytest.mark.parametrize(
+    ("start", "end", "half"),
+    [
+        ({"brightness": 1}, {"brightness": 255}, {"brightness": 128}),
+        ({"rgb_color": (255, 0, 0)}, {"rgb_color": (0, 0, 9)}, {"rgb_color": (128, 0, 4)}),
+        ({"xy_color": (0.7, 0.3)}, {"xy_color": (0.1, 0.05)}, {"xy_color": (0.4, 0.175)}),
+        # 500 and 100 mireds. In kelvins, it would be 6000 halfway, which is nearly cold already.
+        ({"color_temp_kelvin": 2000}, {"color_temp_kelvin": 10000}, {"color_temp_kelvin": 3333}),
+        # Nobody knows the way from the one to the other, or from something unknown.
+        ({"color_temp_kelvin": 2000}, {"xy_color": (0.1, 0.05)}, {"xy_color": (0.1, 0.05)}),
+        ({}, {"brightness": 255}, {"brightness": 255}),
+    ],
+)
+def test_a_light_on_its_way_is_somewhere_between(
+    start: dict[str, Any], end: dict[str, Any], half: dict[str, Any]
+) -> None:
+    assert between(start, end, 0.5) == half
+    assert between(start, end, 1) == end
+    assert start.keys() != end.keys() or between(start, end, 0) == start
+
+
+def reports(**attributes: Any) -> dict[str, Any]:
+    """Return what Home Assistant says of a light that is on and reports a colour."""
+    return {"color_mode": "xy", "brightness": 100, **attributes}
+
+
+@pytest.mark.parametrize(
+    ("told", "says", "shows"),
+    [
+        # Lights count in steps of their own, so what they report is a little off.
+        ({"brightness": 100}, reports(brightness=100), True),
+        ({"brightness": 100}, reports(brightness=109), True),
+        ({"brightness": 100}, reports(brightness=115), False),
+        ({"brightness": 1}, reports(brightness=3), True),
+        ({"brightness": 1}, reports(brightness=100), False),
+        ({"color_temp_kelvin": 2000}, reports(color_temp_kelvin=2016), True),
+        ({"color_temp_kelvin": 2000}, reports(color_temp_kelvin=2702), False),
+        # A light in a colour has no temperature at all.
+        ({"color_temp_kelvin": 2000}, reports(color_temp_kelvin=None), False),
+        # The same red in the words of every kind of light, and a purple that is no red at all.
+        ({"xy_color": (0.69, 0.31)}, reports(xy_color=(0.701, 0.299)), True),
+        ({"rgb_color": (255, 0, 0)}, reports(xy_color=(0.701, 0.299)), True),
+        ({"rgbw_color": (255, 0, 0, 0)}, reports(xy_color=(0.701, 0.299)), True),
+        ({"rgbww_color": (255, 0, 0, 0, 0)}, reports(xy_color=(0.701, 0.299)), True),
+        ({"hs_color": (0.0, 100.0)}, reports(xy_color=(0.701, 0.299)), True),
+        ({"rgb_color": (255, 0, 0)}, reports(xy_color=(0.35, 0.15)), False),
+        ({"xy_color": (0.69, 0.31)}, reports(xy_color=(0.35, 0.15)), False),
+        # A light that does not say is taken at its word.
+        ({"brightness": 100}, {}, True),
+        ({"color_temp_kelvin": 2000}, {}, True),
+        ({"rgb_color": (255, 0, 0)}, {"color_mode": None, "xy_color": None}, True),
+    ],
+)
+def test_what_a_light_reports_is_compared_with_what_it_was_told(
+    told: dict[str, Any], says: dict[str, Any], shows: bool
+) -> None:
+    light = adapter("color_temp", "xy", "rgbww")
+
+    assert light.shows(says, told) is shows
+
+
+@pytest.mark.parametrize("mode", ["rgb", "rgbw", "rgbww", "hs", "xy"])
+def test_a_light_shows_every_colour_that_it_reports_in_its_own_mode(mode: str) -> None:
+    # Home Assistant adds the point in xy to the report of a light, whatever its mode is. All of
+    # them have to be the colour that the light was told, or it would be told so for ever.
+    light, entity = adapter(mode), FakeLight("a", modes=(mode,), on=True)
+    for color in [*rainbow(1)[::10], *rainbow(0.4)[::10], WHITE]:
+        light.forget()
+        told = split(sent(light, color))[Part.COLOR]
+        ((name, value),) = told.items()
+        setattr(entity, f"_attr_{name}", value)
+        says = entity.state_attributes
+        assert says is not None
+        assert says["color_mode"] == mode
+        assert says["xy_color"] is not None
+        assert light.shows(says, told), color
 
 
 def test_what_is_in_doubt_is_told_again_and_nothing_else() -> None:

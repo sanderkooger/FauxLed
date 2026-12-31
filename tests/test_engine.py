@@ -22,7 +22,7 @@ from fauxled.color import (
     temperature_to_rgb,
 )
 from fauxled.effect import WARM_WHITE, Settings
-from fauxled.engine import Frame, Strip, Target
+from fauxled.engine import Aim, Frame, Strip, Target
 from fauxled.native import Motion
 
 RED, GREEN, BLUE = RGB(255, 0, 0), RGB(0, 255, 0), RGB(0, 0, 255)
@@ -55,6 +55,39 @@ def test_a_frame_has_one_target_for_each_fixture_in_order() -> None:
         Target("light.a", RGB(255, 139, 22), changed=True),
     )
     assert frame.colors == (RGB(255, 139, 22),) * 2
+
+
+def test_a_strip_says_where_it_gets_to_and_in_what_time() -> None:
+    fading = strip(length=2, crossfade_ms=3000)
+    fading.settings = replace(fading.settings, color1=RED)
+    fading.advance(0)
+    fading.advance(3000)
+
+    # A lamp that can do such a fade by itself needs nothing else, and no frame of it.
+    fading.settings = replace(fading.settings, color1=BLUE)
+    for passed, there in ((0, False), (1500, False), (1500, True), (60_000, True)):
+        frame = fading.advance(passed)
+        assert (frame.colors == (BLUE, BLUE)) == there
+        assert fading.aim == Aim((BLUE, BLUE), None, 3)
+
+    # The time is that of the last change. Plain white light has a temperature as well.
+    fading.crossfade_ms = 500
+    white = ColorTemperature(2700)
+    fading.settings = replace(fading.settings, color1=white)
+    fading.advance(100)
+    assert fading.aim == Aim((temperature_to_rgb(white).color,) * 2, white, 0.5)
+
+
+def test_a_change_that_is_a_cut_takes_no_time() -> None:
+    for options in ({"crossfade_ms": 0}, {"crossfade_ms": 3000, "white_apart": True}):
+        cut = strip(length=1, **options)
+        cut.settings = replace(cut.settings, color1=BLUE)
+        cut.advance(0)
+        cut.advance(5000)
+
+        cut.settings = replace(cut.settings, color1=ColorTemperature(2700))
+        assert cut.advance(0).colors == cut.aim.colors
+        assert cut.aim.seconds == 0
 
 
 @pytest.mark.parametrize("fixtures", [[], ["light.a", "light.b", "light.a"]])

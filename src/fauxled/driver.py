@@ -118,6 +118,11 @@ class Driver[MessageT](Protocol):
     - It takes a command while others are still under way, and keeps them in their order. How many
       that can be is for the driver to say: a lamp that leaves too many of them unanswered is not
       ``free`` until it has answered one.
+    - A lamp that is off is switched on first, by itself, and gets its colour and its level once it
+      is on. Not every lamp takes these while it is off, and some of them say that they have. All of
+      that is over when the transition of the command would have been, if the lamp is quick enough.
+      What comes in the meantime takes the place of what it has yet to hear. But a slow lamp still
+      gets a level, and only then goes off again: otherwise nobody would ever see its light.
     - It wakes up whoever runs the engine when its lamp is free again, has refused a command, has
       come back or has gone.
     - It sends nothing that nobody has asked for. Above all, a colour without a level leaves the

@@ -160,7 +160,8 @@ async def test_switching_on_without_more_shows_the_defaults(
     assert (state.attributes["brightness"], state.attributes["rgb_color"]) == (255, (255, 139, 22))
     for light in lights:
         assert [command.data for command in light.calls] == [
-            {"rgb_color": (255, 139, 22), "brightness": 1, "transition": 0},
+            {},
+            {"rgb_color": (255, 139, 22), "transition": 0},
             {"brightness": 255, "transition": 0.75},
         ]
 
@@ -176,7 +177,7 @@ async def test_everything_at_once(hass: HomeAssistant, clock: FakeTime) -> None:
     assert attribute(hass, "effect") == "Runner Wave"
     assert attribute(hass, "brightness") == 128
     assert attribute(hass, "rgb_color") == (0, 0, 255)
-    assert light.last["rgb_color"] == (0, 0, 255)
+    assert light.colors == [(0, 0, 255)]
     assert light.last["brightness"] == 128
 
 
@@ -226,11 +227,31 @@ async def test_the_brightness_fades_to_a_new_value(hass: HomeAssistant, clock: F
     await call(hass, "light.turn_on", brightness=100, transition=2)
     await clock.passes(3)
 
-    levels = [call.data["brightness"] for call in light.calls if "brightness" in call.data]
+    # The light does that by itself.
     assert attribute(hass, "brightness") == 100
-    assert levels == sorted(levels, reverse=True)
-    assert len(levels) == 20
-    assert levels[-1] == 100
+    assert [one.data for one in light.calls] == [{"brightness": 100, "transition": 2}]
+
+
+async def test_a_fade_that_is_too_long_for_a_light_is_made_of_frames(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    # The first one cannot fade at all. All others can, for up to ten seconds.
+    lights = [FakeLight("a", clock, fades=False), FakeLight("b", clock), FakeLight("c", clock)]
+    await add_strip(hass, *lights)
+    for seconds, told in ((2, [20, 1, 1]), (10, [100, 1, 1]), (11, [100, 100, 100])):
+        await call(hass, "light.turn_on", brightness=200, transition=0)
+        await clock.passes(1)
+        for light in lights:
+            light.calls.clear()
+
+        await call(hass, "light.turn_on", brightness=100, transition=seconds)
+        await clock.passes(seconds + 1)
+
+        assert [len(light.calls) for light in lights] == pytest.approx(told, abs=1), seconds
+        for light in lights:
+            levels = [one.data["brightness"] for one in light.calls]
+            assert levels == sorted(levels, reverse=True)
+            assert levels[-1] == 100
 
 
 async def test_a_transition_from_off_comes_up_from_dark(
@@ -242,10 +263,13 @@ async def test_a_transition_from_off_comes_up_from_dark(
     await call(hass, "light.turn_on", transition=4)
     await clock.passes(5)
 
-    levels = [call.data["brightness"] for call in light.calls if "brightness" in call.data]
-    assert levels[0] == 1
-    assert levels == sorted(levels)
-    assert (len(levels), levels[-1]) == (41, 255)
+    # Before it can be told anything about its look, it has to be on.
+    first, color, *levels = [one.data for one in light.calls]
+    assert (first, color.keys()) == ({}, {"rgb_color", "transition"})
+    assert levels == [
+        {"brightness": 1, "transition": 0},
+        {"brightness": 255, "transition": pytest.approx(4, abs=0.1)},
+    ]
 
 
 async def test_an_effect_that_is_chosen_while_off_starts_without_a_trace_of_the_old_one(
@@ -274,9 +298,16 @@ async def test_the_colours_fade_over_in_the_time_that_was_asked_for(
 
     await call(hass, "light.turn_on", rgb_color=(0, 0, 255), transition=3)
     await clock.passes(4)
+    assert [one.data for one in light.calls] == [{"rgb_color": (0, 0, 255), "transition": 3}]
 
-    assert light.colors[-1] == (0, 0, 255)
-    assert light.calls[-1].at - light.calls[0].at == pytest.approx(2.9, abs=0.11)
+    # Nobody knows whether a light can do this by itself, so it is told where to be ten times a
+    # second.
+    light.calls.clear()
+    await call(hass, "light.turn_on", rgb_color=(255, 0, 0), transition=30)
+    await clock.passes(31)
+    assert len(light.calls) > 200
+    assert light.colors[-1] == (255, 0, 0)
+    assert light.calls[-1].at - light.calls[0].at == pytest.approx(29.9, abs=0.21)
 
 
 async def test_choosing_the_running_effect_again_changes_nothing(
@@ -305,9 +336,9 @@ async def test_an_effect_begins_again_when_the_strip_is_switched_on_with_it(
     await call(hass, "light.turn_on", effect="Runner Wave")
     await control(hass, SECONDS, 2)
     await clock.passes(1)
-    first = light.last
+    (first,) = light.colors
     await clock.passes(20)
-    assert light.last != first
+    assert light.colors[-1] != first
 
     await call(hass, "light.turn_off")
     await clock.passes(1)
@@ -316,7 +347,7 @@ async def test_an_effect_begins_again_when_the_strip_is_switched_on_with_it(
     assert entry.runtime_data.look["native"]["phase"] == 0
     assert attribute(hass, "seconds_per_spot") == 2
     await clock.passes(1)
-    assert light.last["rgb_color"] == first["rgb_color"]
+    assert light.colors[-1] == first
 
 
 async def test_a_scene_brings_back_the_effect_the_brightness_and_the_colour(
@@ -458,7 +489,11 @@ async def test_lights_that_are_late_after_a_restart_join_in(
     await add_lights(hass, late)
     await clock.passes(1)
 
-    assert {*late.calls[0].data} == {"rgb_color", "brightness", "transition"}
+    assert [{*one.data} for one in late.calls[:3]] == [
+        set(),
+        {"rgb_color", "transition"},
+        {"brightness", "transition"},
+    ]
 
 
 async def test_the_animation_waits_until_home_assistant_has_started(

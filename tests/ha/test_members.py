@@ -315,12 +315,15 @@ async def test_plain_light_leaves_everything_that_a_lamp_was_set_to(
         (
             {"brightness": 200},
             {"brightness": 200, "xy_color": (0.15, 0.06)},
-            [{"brightness": 200, "transition": 0.1}],
+            [{"brightness": 200, "transition": 0.75}],
         ),
         (
             {"effect": "Solid", "color_temp_kelvin": 3000, "brightness": 200},  # as in a scene
             {"brightness": 200, "color_temp_kelvin": 3000},
-            [{"color_temp_kelvin": 3000, "brightness": 200, "transition": 0}],
+            [
+                {"color_temp_kelvin": 3000, "transition": 0},
+                {"brightness": 200, "transition": 0.75},
+            ],
         ),
     ],
     ids=["white", "brightness", "both"],
@@ -347,7 +350,7 @@ async def test_a_lamp_takes_what_is_chosen_for_the_strip_once_more(
 
     assert shows(hass, lights[0]) == look
     assert shows(hass, lights[1]) == {"brightness": 200, "color_temp_kelvin": 3000}
-    # Nobody compares what the lamps report, so all of them are told, and only once.
+    # The strip does not ask which of them were changed by hand. All are told, and only once.
     assert [[one.data for one in light.calls] for light in lights] == [commands, commands]
     await stop(hass, clock)
 
@@ -389,7 +392,7 @@ async def test_an_effect_is_not_disturbed_by_what_the_strip_has_already(
 async def test_the_strip_takes_back_what_it_changes_and_nothing_else(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
-    # The lamp is slow, so it cannot take every frame of a fade.
+    # The lamp is slow, so it cannot take every frame of a fade that is too long for it.
     light = FakeLight("a", clock, modes=("color_temp", "xy"), latency=0.3)
     entry = await add_strip(hass, light)
     await call(hass, "light.turn_on", effect="Solid", brightness=200, color_temp_kelvin=3000)
@@ -402,13 +405,13 @@ async def test_the_strip_takes_back_what_it_changes_and_nothing_else(
 
     blue = {"xy_color": (0.15, 0.06)}
     await dialog(**blue, brightness=51)
-    await call(hass, "light.turn_on", brightness=100, transition=3)
-    await clock.passes(5)
+    await call(hass, "light.turn_on", brightness=100, transition=12)
+    await clock.passes(14)
     assert shows(hass, light) == {"brightness": 100, **blue}
 
     await dialog(brightness=51)
-    await call(hass, "light.turn_on", color_temp_kelvin=4000, transition=3)
-    await clock.passes(5)
+    await call(hass, "light.turn_on", color_temp_kelvin=4000, transition=12)
+    await clock.passes(14)
     assert shows(hass, light) == {"brightness": 51, "color_temp_kelvin": 4000}
     [fixture] = entry.runtime_data.fixtures
     assert fixture.dropped  # so some of the frames had to be sent again

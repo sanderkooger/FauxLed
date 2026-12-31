@@ -188,7 +188,7 @@ async def test_send_only_still_notices_lights_that_refuse_commands_or_get_lost(
 
 
 @pytest.mark.parametrize(
-    ("mode", "numbers", "behind"), [(READBACK, (66, 0.25, 0), 0.4), (SEND_ONLY, (0, 0, 0), 17)]
+    ("mode", "numbers", "behind"), [(READBACK, (67, 0.25, 0), 0.4), (SEND_ONLY, (0, 0, 0), 18.5)]
 )
 async def test_send_only_does_not_notice_that_a_light_falls_behind(
     hass: HomeAssistant,
@@ -210,7 +210,7 @@ async def test_send_only_does_not_notice_that_a_light_falls_behind(
     while light.is_on:
         await clock.passes(0.05)
 
-    # But the light then goes on for another 17, with what it was told in the meantime.
+    # But the light then goes on for another 18, with what it was told in the meantime.
     assert clock.now - off == pytest.approx(behind, rel=0.1, abs=0.15)
     await stop(hass, clock)
 
@@ -223,7 +223,7 @@ async def test_a_lower_frame_rate_keeps_a_light_from_falling_behind(
     await clock.passes(10)
 
     await call(hass, "light.turn_off")
-    await clock.passes(0.55)
+    await clock.passes(0.8)  # for the last frame, the end of its fade and the off
 
     assert not light.is_on
 
@@ -271,8 +271,9 @@ async def test_a_change_of_the_mode_makes_nothing_jump(
     assert first.at - changed == pytest.approx(1 if mode == READBACK else 0.1)
     assert first.data.keys() == {"rgb_color", "transition"}
     assert (first.data["transition"], second.data) == (0, {"brightness": 255, "transition": 0.75})
-    assert second.at == first.at  # Home Assistant takes the first one at once
-    assert third.at - second.at == pytest.approx(0.8)
+    # In Send only, that is as soon as Home Assistant has taken the first one, which is at once.
+    assert second.at - first.at == pytest.approx(0.05 if mode == READBACK else 0)
+    assert third.at - first.at == pytest.approx(0.8)
     await stop(hass, clock)
 
 
@@ -462,7 +463,8 @@ async def test_the_self_test_judges_the_lights_by_what_the_mode_waits_for(
         assert (report["passed"], silent["failed_effects"]) == (True, [])
         assert (prompt["answered"], prompt["latency_ms"]) == (None, 50)
         assert (silent["answered"], silent["latency_ms"]) == (None, 0)
-        assert silent["sent"] == pytest.approx(90, abs=2)
+        # It never says that it has come on, so it is given a second for that.
+        assert silent["sent"] == pytest.approx(85, abs=2)
 
 
 async def test_a_light_that_refuses_commands_fails_the_self_test_in_send_only_too(
@@ -525,7 +527,8 @@ async def test_the_mode_outlives_a_reload(hass: HomeAssistant, clock: FakeTime) 
     await control(hass, MODE, SEND_ONLY)
 
     assert await hass.config_entries.async_reload("shelf")
-    await call(hass, "light.turn_on", rgb_color=(255, 0, 255), transition=FADING / 2)  # and back
+    # A light cannot do this by itself, because it takes longer than ten seconds.
+    await call(hass, "light.turn_on", rgb_color=(255, 0, 255), transition=11)
     await clock.passes(3)
     light.calls.clear()
     await clock.passes(3)

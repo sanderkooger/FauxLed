@@ -29,7 +29,8 @@ the dialog, like a tap on the name.
 2. **The row belongs to the bulb and not to the strip.** The bulbs are lights of Home Assistant
    already. So for the slider, the card calls `light.turn_on` with a `brightness_pct` for the bulb
    itself, as Home Assistant's own dialog would, and for the lightbulb `light.toggle`.
-   FauxLed has no new service.
+   FauxLed has no new service. *(Amended on 31 December 2026: a bulb that is off gets a plain
+   `light.turn_on` [before that](#in-the-popup).)*
 3. **The strip says which bulbs it has**, in its attribute `members`.
 4. **An effect has the last word on whatever it changes.** Nothing remembers what was set by hand.
 5. **A tap on the lightbulb switches the bulb, and a tap on the rest of the row opens Home
@@ -162,9 +163,19 @@ closed, the popup comes back as it was, with the focus on the button that has op
 The strip sends a light only what is different from what it was told last (S5, S7). It does not look
 at what the light shows. So nobody had to change how lights are driven, and this follows:
 
+*Amended on 31 December 2026:* Since then it does look, but only whether a light has done what it
+was told last ([ADR 0003](0003-driving-real-lights.md#what-a-light-says-that-it-shows)). So it has
+to know what was set by hand. Home Assistant gives every action a context, and says in every new
+state from which one it comes. If that is an action for a light of the strip, and not one of the
+strip itself, somebody has set the light by hand. That can also be an automation, a scene, or an
+action for a whole room. What was set like that is not compared any more, and all that is said here
+stays as it was. While the strip is off, a light that was switched on like that stays on. One that
+comes on in any other way is
+[switched off again](0003-driving-real-lights.md#off-is-the-last-word).
+
 | The strip | A bulb that is dimmed by hand | A bulb that is switched off by hand |
 |---|---|---|
-| is off | is on at that brightness, by itself | is off |
+| is off | is on at that brightness, and stays on | is off |
 | shows plain light, or an effect that stands still | stays like that | stays off |
 | runs an effect that changes the brightness, such as Swell or L-Breathe | gets the brightness of the effect with its next command | comes on again with that command |
 | runs an effect that changes only colours | goes on in the colours of the effect, and **keeps its brightness** | comes on again with the next colour |
@@ -204,7 +215,9 @@ for that. Now all bulbs are told again, as a light group of Home Assistant does 
   choosing Solid once more.
 - **An effect takes no notice.** It tells its bulbs something all the time.
 - **Nobody compares.** A bulb that was set by hand stays like that until somebody chooses something
-  for the strip. The strip cannot tell that from a mistake.
+  for the strip. The strip cannot tell that from a mistake. *Amended on 31 December 2026:* it can
+  now, [if the hand used Home Assistant](#who-has-the-last-word), and only corrects what a bulb has
+  not done. A bulb that was set by hand still stays as it is.
 
 ## The low end
 
@@ -221,6 +234,11 @@ would switch the bulb off ([ADR 0003](0003-driving-real-lights.md#darkness)).
   with the same measures. It is one call, when the finger lifts or the key is let go.
 - **At the very left, the bulb switches off**, as the strip does with the large slider. A bulb that is
   off has a grey handle there, and comes on at whatever one chooses.
+- **A bulb that is off comes on by itself first.** *(Added on 31 December 2026.)* It is told how
+  bright it has to be once it says that it is on, or a second after it has answered. Some bulbs
+  [lose a brightness](0003-driving-real-lights.md#on-first) that they get while they are off. If one
+  chooses again in the meantime, only the last choice is sent, and a bulb that refuses to come on
+  gets nothing more.
 - **A bulb without a connection** has a pale slider that does nothing. One that Home Assistant does
   not know any more has no row.
 - **While an effect dims the bulbs**, the sliders move with what the bulbs report.

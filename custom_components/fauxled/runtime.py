@@ -4,15 +4,17 @@ The event loop only keeps time and sends commands. All computing, which is the e
 adapters, happens in one worker thread for each strip (K7). Everything here belongs to the event
 loop, except the methods that say so.
 
-Solid is made of frames, and of each frame only what the lights do not know yet is sent. A native
-effect is made of ticks, which are much longer. There the loop sleeps until the next one begins, or
-until there is news: another look, or a light that is back. The engine of the core decides what each
-of them is told (ADR 0025 and 0026). No tick waits for an answer (ADR 0027).
+Solid is made of frames. A light that can fade by itself needs none of them: it is told where to
+get, once, and then left alone. All others get what they do not know yet of each frame, and so does
+every light in a fade that is too long for it. A native effect is made of ticks, which are much
+longer. There the loop sleeps until the next one begins, or until there is news: another look, or a
+light that is back. The engine of the core decides what each of them is told (ADR 0025 and 0026). No
+tick waits for an answer (ADR 0027).
 """
 
 import logging
+from asyncio import CancelledError, Task, gather, sleep, wait
 from asyncio import Event as Signal
-from asyncio import Task, create_task, gather, sleep, wait
 from collections import deque
 from collections.abc import Awaitable, Callable, Collection, Coroutine, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -22,8 +24,21 @@ from time import monotonic
 from typing import Any
 from zlib import crc32
 
+from homeassistant.components.light import ATTR_BRIGHTNESS, ATTR_TRANSITION
+from homeassistant.components.light.const import DOMAIN as LIGHT_DOMAIN
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.const import (
+    ATTR_AREA_ID,
+    ATTR_DEVICE_ID,
+    ATTR_DOMAIN,
+    ATTR_ENTITY_ID,
+    ATTR_FLOOR_ID,
+    ATTR_LABEL_ID,
+    ATTR_SERVICE_DATA,
+    ENTITY_MATCH_ALL,
+    EVENT_CALL_SERVICE,
+    EVENT_HOMEASSISTANT_STOP,
+)
 from homeassistant.core import (
     CALLBACK_TYPE,
     Event,
@@ -41,13 +56,13 @@ from homeassistant.helpers.start import async_at_started
 
 from fauxled.catalogue import CATALOGUE, is_gone
 from fauxled.color import RGB, ColorTemperature
-from fauxled.driver import Lamp
+from fauxled.driver import Fading, Lamp
 from fauxled.effect import SOLID
 from fauxled.engine import Engine, Plan, Round, Strip, Target
 from fauxled.native import Motion, NativeSpec
 from fauxled.natives import NATIVES
 
-from .adapters import Calibration, Message, Part
+from .adapters import Calibration, Change, Message, Part, split
 from .const import (
     CONF_CALIBRATION,
     CONF_DELIVERY_MODE,
@@ -58,7 +73,7 @@ from .const import (
     READBACK,
     SEND_ONLY,
 )
-from .fixture import SOFT, Fixture, Order, Outcome
+from .fixture import SOFT, Fixture, Order, Outcome, wait_for
 from .self_test import SelfTest, show
 
 _LOGGER = logging.getLogger(__name__)
@@ -67,6 +82,7 @@ type FauxLedConfigEntry = ConfigEntry[Runtime]
 
 _MOTION = {field.name for field in fields(Motion)}
 _A_WHILE = 60  # seconds, over which the commands of a native effect are counted
+_PLACES = {ATTR_AREA_ID, ATTR_DEVICE_ID, ATTR_FLOOR_ID, ATTR_LABEL_ID}  # which can have any lights
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,7 +136,8 @@ class Runtime:
 
         self._worker = ThreadPoolExecutor(1, thread_name_prefix=f"fauxled {entry.title}")
         self._work: Task[None] | None = None  # animating, switching off or testing: one at a time
-        self._off_watch: Task[None] | None = None  # telling lights that have not heard yet
+        self._off_watch: Task[None] | None = None  # keeping the lights off while the strip is
+        self._hands: deque[str] = deque(maxlen=100)  # the last actions for single lights
         self._testing = False
         self._listeners: list[Callable[[], None]] = []
         self._level = _Fade(0, 0, 0, 0)
@@ -143,10 +160,26 @@ class Runtime:
             fixture.observe(self._hass.states.get(entity_id))
 
         @callback
+        def used(event: Event) -> None:
+            """Note an action of Home Assistant for one of the lights, if it is not the strip's."""
+            data = event.data[ATTR_SERVICE_DATA]
+            if event.data[ATTR_DOMAIN] != LIGHT_DOMAIN:
+                return
+            ids = data.get(ATTR_ENTITY_ID, ())
+            ids = [ids] if isinstance(ids, str) else ids
+            if data.keys() & _PLACES or ENTITY_MATCH_ALL in ids:
+                ids = by_id
+            ours = [by_id[entity_id] for entity_id in ids if entity_id in by_id]
+            if ours and not any(fixture.has_sent(event.context) for fixture in ours):
+                self._hands.append(event.context.id)
+
+        @callback
         def changed(event: Event[EventStateChangedData]) -> None:
+            state = event.data["new_state"]
             fixture = by_id[event.data["entity_id"]]
             name = fixture.name
-            if fixture.observe(event.data["new_state"]):
+            by_hand = state is not None and state.context.id in self._hands
+            if fixture.observe(state, by_hand=by_hand):
                 self._news.set()
                 self.async_tell()
             elif fixture.name != name:
@@ -159,6 +192,7 @@ class Runtime:
         for stop in (
             async_track_state_change_event(self._hass, by_id, changed),
             async_track_state_report_event(self._hass, by_id, reported),
+            self._hass.bus.async_listen(EVENT_CALL_SERVICE, used),
             self._hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._stopping),
         ):
             self._entry.async_on_unload(stop)
@@ -186,6 +220,8 @@ class Runtime:
 
     async def async_close(self) -> None:
         """Stop the animation and the worker thread; the lights stay as they are."""
+        for fixture in self.fixtures:
+            fixture.hush()
         for task in (self._work, self._off_watch):
             if task is not None and not task.done():
                 task.cancel()
@@ -297,15 +333,15 @@ class Runtime:
         # This takes the place of the animation, and the next animation can take its place in turn.
         # So switching on does not have to wait until a slow light is off.
         await wait([self._do(all_lights())])
-        if not self.on and any(fixture.owes_off for fixture in self.fixtures):
-            self._hold_off(transition)
+        if not self.on:
+            self._hold_off()
 
     @callback
-    def _hold_off(self, transition: float) -> None:
-        """Keep after the lights that have yet to hear that the strip is off."""
+    def _hold_off(self) -> None:
+        """Keep after the lights for as long as the strip is off."""
         self._stop_holding_off()
         self._off_watch = self._entry.async_create_background_task(
-            self._hass, self._guarded(self._keep_off(transition)), f"{self._entry.title}: off"
+            self._hass, self._guarded(self._keep_off()), f"{self._entry.title}: off"
         )
 
     @callback
@@ -315,20 +351,9 @@ class Runtime:
             self._off_watch.cancel()
             self._off_watch = None
 
-    async def _keep_off(self, transition: float) -> None:
-        """Tell the lights again that the strip is off, until each of them has heard it.
-
-        A light owes an off when it could not be reached or would not take it. It may take a while
-        before it can be told: it then waits as it does for any command that failed.
-        """
-        while owed := [fixture for fixture in self.fixtures if fixture.owes_off]:
-            self._news.clear()
-            await gather(
-                *(fixture.switch_off(transition) for fixture in owed if not fixture.resting)
-            )
-            owed = [fixture for fixture in self.fixtures if fixture.owes_off]
-            if owed:
-                await self._until(min(fixture.next_look for fixture in owed))
+    async def _keep_off(self) -> None:
+        """Tell the lights again that the strip is off, whenever one of them owes that."""
+        await gather(*(fixture.stay_off() for fixture in self.fixtures))
 
     def _do(self, work: Coroutine[Any, Any, None]) -> Task[None]:
         """Do this from now on, instead of what the strip was doing."""
@@ -400,6 +425,10 @@ class Runtime:
         options = {**self._entry.options, CONF_DELIVERY_MODE: mode}
         self._hass.config_entries.async_update_entry(self._entry, options=options)
         self._use_mode(native=self.fading)
+        if not self.fading:
+            # Nobody knows what has become of commands that nobody has waited for.
+            for fixture in self.fixtures:
+                fixture.join()
         self.async_tell()
 
     def _use_mode(self, *, native: bool) -> None:
@@ -448,7 +477,7 @@ class Runtime:
             self._use_mode(native=native)
             for fixture in self.fixtures:
                 if not native:
-                    fixture.join(0)  # nobody knows how far its last fade has come
+                    fixture.renew()
 
     async def _frames(self, strip: Strip, begin: float, seconds: float) -> bool:
         """Send a frame at every tick of a monotonic clock (S2).
@@ -456,12 +485,15 @@ class Runtime:
         Return true when the time is up, and false if there is something to play that has fades.
         """
         due = last = monotonic()
+        measuring = strip is not self._strip
         while last - begin < seconds:
             now, tick = monotonic(), self._tick
             self._ticks.append(now)
-            orders = [fixture.order(tick) for fixture in self.fixtures]
-            drawn = await self._in_worker(self._draw, strip, now, self._level, orders, self.whites)
+            orders = [fixture.order(tick, measuring=measuring) for fixture in self.fixtures]
+            drawn = await self._decide(self._draw, strip, now, self._level, orders, self.whites)
             if drawn is None:
+                for fixture, order in zip(self.fixtures, orders, strict=True):
+                    fixture.take(order, None)
                 return False
             outcomes, look = drawn
             for fixture, order, outcome in zip(self.fixtures, orders, outcomes, strict=True):
@@ -480,9 +512,10 @@ class Runtime:
         self._ticks.clear()
         engine = Engine(strip, self.fixtures)
         end = begin + seconds
+        counted = sum(fixture.sent for fixture in self.fixtures)
         while (now := monotonic()) < end:
             self._news.clear()
-            planned = await self._in_worker(self._planned, engine, now, self._level, engine.ask())
+            planned = await self._decide(self._planned, engine, now, self._level, engine.ask())
             if planned is None:
                 self.plan = None
                 return False
@@ -493,30 +526,17 @@ class Runtime:
             ):
                 if cue is not None:
                     self._on_time.append(fixture.count(cue, sent=message is not None))
-                if message is not None:
-                    self._told.append(now)
+            # That is more than one for each message, if a light has to come on for it.
+            counted, before_that = sum(fixture.sent for fixture in self.fixtures), counted
+            self._told.extend([now] * (counted - before_that))
             self._note(strip, look)
             before, self.plan = _pace(self.plan), round_.plan
             if before != _pace(self.plan):
                 self._counts_from = now
                 self.async_tell()  # the user wants another pace
             looks = (fixture.next_look for fixture in self.fixtures)
-            await self._until(min(now + self.plan.wake, end, *looks))
+            await wait_for(self._news, min(now + self.plan.wake, end, *looks))
         return True
-
-    async def _until(self, moment: float) -> None:
-        """Wait for a moment, but no longer than until there is news."""
-
-        async def ring() -> None:
-            await sleep(moment - monotonic())
-            self._news.set()
-
-        alarm = create_task(ring()) if moment < inf else None
-        try:
-            await self._news.wait()
-        finally:
-            if alarm is not None:
-                alarm.cancel()
 
     @callback
     def _note(self, strip: Strip, look: dict[str, Any]) -> None:
@@ -555,6 +575,9 @@ class Runtime:
         strip = Strip(self._strip.fixtures)
         level = self.brightness / 255
         self._level = _Fade(level, level, 0, 0)
+        for fixture in self.fixtures:
+            fixture.forget_off()
+            fixture.hush()
         # The answers to what the lights were told before are not a part of the test. One that comes
         # late would count for the first command, and that one's for the second, until the end.
         await gather(*(fixture.finish() for fixture in self.fixtures))
@@ -572,6 +595,15 @@ class Runtime:
 
     async def _in_worker[*Ts, T](self, function: Callable[[*Ts], T], *args: *Ts) -> T:
         return await self._hass.loop.run_in_executor(self._worker, function, *args)
+
+    async def _decide[*Ts, T](self, function: Callable[[*Ts], T], *args: *Ts) -> T:
+        """Have the worker decide what the lights are told, for somebody who then tells them."""
+        try:
+            return await self._in_worker(function, *args)
+        except CancelledError:
+            for fixture in self.fixtures:
+                fixture.forsaken()  # it will never hear of that
+            raise
 
     def _start_clock(self, now: float) -> None:
         """Let time begin for what is played from now on; runs in the worker."""
@@ -638,35 +670,79 @@ class Runtime:
         if strip.native:
             return None
         for entity_id, order in zip(strip.fixtures, orders, strict=True):
-            if order is not None and (order.join or order.again or order.anew):
+            if order is None:
+                continue
+            everything = order.join is not None or order.whole
+            if everything or order.again or order.anew:
                 strip.resend(entity_id)
-                order.adapter.doubt(Part.ALL if order.join else order.anew)
+                order.adapter.doubt(Part.ALL if everything else order.anew)
         frame = strip.advance(self._elapsed_ms(now))
         if strip.native:
             return None  # a playlist has gone on to it
-        level = fade.at(now)
-        new_level = level != self._drawn_level
+        level, left, aim = fade.at(now), fade.left(now), strip.aim
+        new_level, new_fade = level != self._drawn_level, fade is not self._known_level
         self._drawn_level, self._known_level = level, fade
-        white = frame.white
-        if white is not None and whites is not None:
-            # The strip shows no white that none of its lights has, and says so in its state.
-            white = ColorTemperature(min(max(white.kelvin, whites[0]), whites[1]))
+        white, white_there = _in_range(frame.white, whites), _in_range(aim.white, whites)
+        measuring = strip is not self._strip
+        at_rest = not (measuring or strip.fading or left)
 
-        def outcome(target: Target, order: Order | None) -> Outcome:
+        def lead(color: RGB, order: Order, fading: Fading) -> Outcome:
+            """Tell a light where to get, because it can do the fade by itself."""
+            if order.early and order.join is None:
+                return None  # the next frame does that, with the latest
+            # What is left of a fade that was too long for it takes no longer than a frame.
+            quick, changes = aim.seconds, fade.seconds if new_fade else aim.seconds
+            quick, changes = (
+                seconds if seconds <= fading.longest else order.transition
+                for seconds in (quick, changes)
+            )
+            if order.join is not None:
+                changes = max(order.join, left)
+            unknown = order.join is not None or Part.COLOR in order.anew
+            told = order.adapter.message(color, fade.end, 0 if unknown else quick, white_there)
+            if told is None:
+                return None
+            quick = told.data.get(ATTR_TRANSITION, 0)  # because from a colour to a white, it is 0
+            start = None
+            if order.join is not None and left:
+                # The strip is on its way up or down, and the light joins it where it is by now.
+                bright = told.data.get(ATTR_BRIGHTNESS, 1)
+                start = max(round(bright * level / fade.end), 1)
+                start = None if start == bright else start
+            return Change(told, quick, changes, start)
+
+        def follow(target: Target, order: Order) -> Outcome:
+            """Tell a light what it does not know yet of this frame."""
+            if not (target.changed or new_level):
+                return None if at_rest else "skipped"
+            if order.busy or order.early:
+                return "dropped"
+            adapter = order.adapter
+            seconds = order.transition if order.join is None else order.join
+            unknown = order.join is not None or Part.COLOR in order.anew
+            told = adapter.message(target.color, level, 0 if unknown else seconds, white)
+            if told is None:
+                return "skipped"
+            if measuring:
+                return told
+            if not adapter.fades:
+                return Change(told, 0, 0)
+            # A bulb that can fade only one thing at a time would do neither of them.
+            both = len(split(told.data)) == 2
+            return Change(told, 0 if both else told.data.get(ATTR_TRANSITION, 0), seconds)
+
+        def outcome(target: Target, order: Order | None, color: RGB) -> Outcome:
             if order is None:
                 return None
-            adapter, seconds = order.adapter, order.transition
-            settles = order.mixed and not strip.fading
-            if not (target.changed or new_level or settles):
-                return "skipped"
-            if order.busy:
-                return "dropped"
-            told = adapter.message(target.color, level, seconds, white)
-            if told is None and settles:
-                told = adapter.color_again(seconds)
-            return told or "skipped"
+            fading = order.adapter.abilities.fading
+            if measuring or fading is None:
+                return follow(target, order)
+            too_long = strip.fading and aim.seconds > fading.longest
+            if too_long or (left and fade.seconds > fading.longest):
+                return follow(target, order)
+            return lead(color, order, fading)
 
-        return list(map(outcome, frame.targets, orders)), strip.snapshot()
+        return list(map(outcome, frame.targets, orders, aim.colors)), strip.snapshot()
 
     # --- saved state ------------------------------------------------------------------------------
 
@@ -704,6 +780,15 @@ class Runtime:
                 self.async_turn_on()
 
         self._entry.async_on_unload(async_at_started(self._hass, begin))
+
+
+def _in_range(
+    white: ColorTemperature | None, whites: tuple[int, int] | None
+) -> ColorTemperature | None:
+    """Return the nearest white that one of the lights has. The strip says that it shows this."""
+    if white is None or whites is None:
+        return white
+    return ColorTemperature(min(max(white.kelvin, whites[0]), whites[1]))
 
 
 def _gone(look: Mapping[str, Any]) -> list[str]:

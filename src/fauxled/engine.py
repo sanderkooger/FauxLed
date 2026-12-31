@@ -15,7 +15,7 @@ import time
 from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, fields, replace
 from math import inf
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 from fauxled.catalogue import Spec, find, find_saved
 from fauxled.color import BLACK, RGB, ColorTemperature, crossfade, temperature_to_rgb
@@ -58,6 +58,14 @@ class Frame:
     def changed(self) -> tuple[Target, ...]:
         """The targets that have to be sent (S7)."""
         return tuple(target for target in self.targets if target.changed)
+
+
+class Aim(NamedTuple):
+    """Where a strip of frames gets to by itself, for lamps that can go there without any frames."""
+
+    colors: tuple[RGB, ...]  # in the order of the strip
+    white: ColorTemperature | None  # what all of them show then, if it is plain white light
+    seconds: float  # how long the change to it takes, or has taken; 0 is a cut
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,7 +118,8 @@ class Strip:
         self._entry_ms = 0.0
 
         self._last_tick: float | None = None
-        self._fade_left_ms = 0.0
+        self._fade_ms = 0.0  # how long the last crossfade takes,
+        self._fade_left_ms = 0.0  # and how much of it is left
         self._shown: tuple[RGB, ...] | None = None
         self._mired: float | None = None  # what is shown, as long as it is plain white light
         self._sent: dict[str, RGB] = {}
@@ -188,6 +197,12 @@ class Strip:
         """Whether Solid is on its way from one look to another, so there is more to come."""
         return self._fade_left_ms > 0
 
+    @property
+    def aim(self) -> Aim:
+        """What the lamps show once every crossfade is over. Until then, frames lead to it."""
+        white = plain_white(self.effect, self._settings.color1)
+        return Aim(self._draw(), white, self._fade_ms / 1000)
+
     def _change(
         self,
         spec: Spec,
@@ -215,7 +230,7 @@ class Strip:
         if begins:
             self._fade_left_ms = 0.0
         elif self._draw() != old:
-            self._fade_left_ms = fade_ms
+            self._fade_ms = self._fade_left_ms = fade_ms
 
     def _led(
         self,
@@ -324,6 +339,8 @@ class Strip:
 
         colors, white = self._draw(), plain_white(self.effect, self._settings.color1)
         cut = self.white_apart and (white is None) != (self._mired is None)
+        if self._shown is None or cut:
+            self._fade_ms = 0.0
         if self._shown is None or cut or elapsed_ms >= self._fade_left_ms:
             self._fade_left_ms = 0.0
             self._mired = white and white.mired
@@ -463,7 +480,7 @@ class Strip:
         self._spec, self._settings, self._motion = spec, settings, motion
         self._planner, self._master_speed, self._seed = planner, master_speed, seed
         self._playlist, self._entry, self._entry_ms = playlist, entry, entry_ms
-        self._fade_left_ms = self.crossfade_ms
+        self._fade_ms = self._fade_left_ms = self.crossfade_ms
         self._sent.clear()
 
 

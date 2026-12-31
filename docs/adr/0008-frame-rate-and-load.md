@@ -6,6 +6,13 @@ Date: 25 December 2026 · Status: accepted · Scope: Phase 4, the integration
 removed ([ADR 0024](0024-the-legacy-family-is-removed.md)). `bench_load.py` lets Solid fade from
 colour to colour now. There are no numbers for that yet.
 
+*Amended on 31 December 2026:* A light that can fade by itself needs no frames any more, unless a
+fade takes longer than ten seconds
+([ADR 0003](0003-driving-real-lights.md#plain-light-needs-no-frames)). So the numbers below are for
+such long fades, and for lights that cannot fade. `bench_load.py` lets Solid fade for 20 seconds, so
+that it still measures the most that a strip can cost. Nobody has measured what a shorter change
+costs now. It is one or two commands for each light, where it was ten a second.
+
 ## Decision
 
 1. **The default stays at ten frames a second.** Eight lights then take 4.8 % of a processor core,

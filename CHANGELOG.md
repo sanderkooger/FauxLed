@@ -10,6 +10,39 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+### Changed
+
+- **When the strip comes on, you can see for a moment what a bulb showed last.** Each bulb comes on
+  first, and gets its colour and its brightness as soon as it has said so. Before, bulbs were sent
+  their colour while they were still off, and some of them lose it then. The slider of a single bulb
+  in the card does the same. [Every day](docs/guide.md#every-day)
+- **In plain light, a bulb that can fade is told once what has changed, and then left alone.** It
+  fades by itself, where it got up to ten commands a second before. If its colour and its brightness
+  change together, it fades to the colour first and then to the brightness. Only changes of more
+  than ten seconds and lights that cannot fade still need the frame rate.
+  [Frame rate](docs/guide.md#frame-rate)
+- **Runner Dark and Runner Random need three commands to light a bulb.** On bulbs that take half a
+  second to answer, the spot shows late if there is less than a second per spot.
+
+### Fixed
+
+- **Bulbs do not stay lit in an old colour any more when the strip goes off or shows something
+  else.** Some bulbs, such as IKEA's KAJPLATS over Matter, lose a colour that they get while they
+  are off, or stay lit if they are switched off in the middle of a fade, and say that all is well.
+  Now no bulb gets a colour or a brightness before it says that it is on. Its fade ends before it is
+  switched off, and nothing follows after that. We have tried that on simulated bulbs only.
+  [Limitations](docs/guide.md#limitations)
+- **A bulb that shows something else than plain light has told it is told again**, up to five times.
+  After that, there is a warning in the log. What you set by hand in Home Assistant stays as it is.
+- **A bulb that comes on by itself while its strip is off is switched off again.** What you switch
+  on in Home Assistant stays on. A switch on the wall or a remote that works without Home Assistant
+  does not count as that. [A single bulb](docs/guide.md#a-single-bulb)
+- **A bulb gets one set of commands for a change**, and not seven or eight in two seconds.
+- **In an effect, a slow bulb does not go back to an older brightness.** That could happen if it
+  took longer than a tick to answer.
+- **The sensor "Frames skipped" stands still while plain light does.** It had gone up by up to ten a
+  second for every bulb.
+
 ## 0.12.1 — 31 December 2026
 
 ### Fixed

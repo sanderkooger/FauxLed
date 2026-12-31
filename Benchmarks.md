@@ -34,9 +34,12 @@ framerate = commands that all bulbs answered ÷ seconds ÷ number of bulbs
   longer. FauxLed counts this itself, in its [self-test](docs/guide.md#self-test).
 - **Why Solid.** It is the only effect that is made of frames. While it goes from one colour to the
   next, every bulb needs another colour in every frame, so it gets its next command as soon as it is
-  free. The rows from before December 28 were measured with WLED's effect Rainbow, which FauxLed
-  [does not have any more](docs/adr/0024-the-legacy-family-is-removed.md). That gave every bulb
-  another colour in every frame too, so the numbers can be compared.
+  free. In everyday use, a bulb that can fade [needs no frames any
+  more](docs/adr/0003-driving-real-lights.md#plain-light-needs-no-frames). In the test it still gets
+  them, because they show how much it can take. The rows from before December 28 were measured with
+  WLED's effect Rainbow, which FauxLed [does not have any
+  more](docs/adr/0024-the-legacy-family-is-removed.md). That gave every bulb another colour in every
+  frame too, so the numbers can be compared.
 - **The most there can be** is 60 fps, the highest the slider Frame rate goes (see
   [ADR 0012](docs/adr/0012-frame-rate-slider-up-to-sixty.md)). The script sets the slider to that for
   the test, and back afterwards.

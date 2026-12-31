@@ -144,10 +144,10 @@ async def test_a_strip_that_is_on_goes_on(
     light = FakeLight("a", clock, latency=0.05)
     await add_bulbs(hass, light)
     entries = [
-        {"effect": "Solid", "duration": 3, "color1": color} for color in ([255, 0, 0], [0, 0, 255])
+        {"effect": "Solid", "duration": 12, "color1": color} for color in ([255, 0, 0], [0, 0, 255])
     ]
     await call(hass, "light.turn_on", brightness=77)
-    await call(hass, "fauxled.start_playlist", entries=entries, transition=3)
+    await call(hass, "fauxled.start_playlist", entries=entries, transition=12)
 
     assert await run("--effects", "runner wave", "SOLID", "--seconds", "5") == 0
 
@@ -158,7 +158,8 @@ async def test_a_strip_that_is_on_goes_on(
     await clock.passes(1)
     light.calls.clear()
     await clock.passes(1)
-    assert len(light.calls) == pytest.approx(10, abs=1)
+    # That are ten frames, and some of them can change too little to be worth sending.
+    assert len(light.calls) in range(4, 12)
 
 
 async def test_a_strip_with_a_native_effect_is_measured_and_goes_on_too(

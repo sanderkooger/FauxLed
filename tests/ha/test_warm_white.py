@@ -56,14 +56,15 @@ async def test_a_strip_comes_on_in_one_white_after_an_effect(
 
     look = {"color_temp_kelvin": WARM, **fade}
     switching = hass.async_create_task(call(hass, "light.turn_on", **look))
-    on_the_way = set()
-    for _ in range(100):
+    others = []
+    for moment in range(100):
         await clock.passes(0.03)
-        on_the_way |= seen(bulbs)
+        others += [moment * 0.03] if seen(bulbs) - {None, point(WARM)} else []
     await switching
 
-    # They have it from the first moment on, and nobody sees what they had before.
-    assert on_the_way == {None, point(WARM)}
+    # A bulb has to be on before it hears of its colour (ADR 0003). So one sees what it had before,
+    # but only until it has answered these two, and no other colour on the way.
+    assert max(others) < 0.3
     assert seen(bulbs) == {point(WARM)}
     assert {bulb.brightness for bulb in bulbs} == {38}
 

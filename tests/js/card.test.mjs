@@ -1690,22 +1690,92 @@ test("a finger on the slider of a bulb tells that bulb alone, once", () => {
   assert.equal(says(spot(popup, "Spot 1")), "100 %");
 });
 
-test("a bulb that is off comes on at what one chooses, and the end of the slider switches it off", async () => {
+// What the first bulb is told: to come on, and how bright it has to be.
+const ON = ["light.turn_on", { entity_id: "light.spot_1" }];
+const dimmed = (brightness_pct) => ["light.turn_on", { entity_id: "light.spot_1", brightness_pct }];
+
+/** Lets go of the slider of a bulb at a percentage of it. */
+function choose(slider, percent) {
+  drag(slider, [40], [2 * percent]);
+  lift(slider, [2 * percent]);
+}
+
+test("a bulb that is off comes on by itself first, and then gets its brightness", async () => {
   lamps(["Spot 1", "off", null]);
-  const popup = opened(add());
+  const card = add();
+  const popup = opened(card);
   const slider = spot(popup, "Spot 1");
 
-  drag(slider, [100]);
-  lift(slider, [100]);
+  choose(slider, 50);
   await settled();
-  press(slider, "ArrowRight");
+  // Some bulbs lose a brightness that they get while they are off. This one has answered, and that is all.
+  assert.deepEqual(home.calls, [ON]);
+  assert.equal(says(slider), "50 %");
+  change(card, "light.spot_1", "on", { brightness: 255 });
   await settled();
-  drag(slider, [100], [0]);
-  lift(slider, [0]);
+  assert.deepEqual(home.calls.splice(0), [ON, dimmed(50)]);
+  change(card, "light.spot_1", "on", { brightness: 128 });
+  assert.equal(says(slider), "50 %");
 
-  // For Home Assistant, a brightness of 0 means off. The slider for the whole strip does the same.
-  const told = (brightness_pct) => ["light.turn_on", { entity_id: "light.spot_1", brightness_pct }];
-  assert.deepEqual(home.calls, [told(50), told(1), told(0)]); // its state has said "off" all the time
+  // From then on, it gets what one chooses at once. For Home Assistant, a brightness of 0 means off. The
+  // slider for the whole strip does the same.
+  choose(slider, 75);
+  await settled();
+  choose(slider, 0);
+  assert.deepEqual(home.calls, [dimmed(75), dimmed(0)]);
+});
+
+test("nobody waits for ever until a bulb says that it is on", async () => {
+  lamps(["Spot 1", "off", null]);
+  const popup = opened(add());
+
+  press(spot(popup, "Spot 1"), "End");
+  await settled();
+  mock.timers.tick(999);
+  await settled();
+  assert.deepEqual(home.calls, [ON]);
+  mock.timers.tick(1);
+  await settled();
+  assert.deepEqual(home.calls, [ON, dimmed(100)]);
+});
+
+test("while a bulb comes on, what is chosen last counts, and it is switched on once", async () => {
+  lamps(["Spot 1", "off", null]);
+  const card = add();
+  const slider = spot(opened(card), "Spot 1");
+
+  choose(slider, 50);
+  await settled();
+  choose(slider, 80);
+  await settled();
+  change(card, "light.spot_1", "on", { brightness: 255 });
+  await settled();
+  assert.deepEqual(home.calls.splice(0), [ON, dimmed(80)]);
+
+  change(card, "light.spot_1", "off", { brightness: null });
+  choose(slider, 50);
+  await settled();
+  choose(slider, 0); // off again
+  change(card, "light.spot_1", "on", { brightness: 255 }); // which it says before it hears of that
+  await settled();
+  mock.timers.tick(5000);
+  await settled();
+  assert.deepEqual(home.calls, [ON, dimmed(0)]);
+});
+
+test("a bulb that cannot be switched on gets no brightness either", async () => {
+  lamps(["Spot 1", "off", null]);
+  const slider = spot(opened(add()), "Spot 1");
+  home.waits = true;
+
+  choose(slider, 50);
+  home.open.splice(0).forEach(({ reject }) => reject(new Error("no route")));
+  await settled();
+  mock.timers.tick(5000);
+  await settled();
+
+  assert.deepEqual(home.calls, [ON]);
+  assert.equal(says(slider), "Off");
 });
 
 test("the row of a bulb follows it, and another name and another list", () => {
@@ -1718,8 +1788,9 @@ test("the row of a bulb follows it, and another name and another list", () => {
   change(card, "light.spot_2", "off", { brightness: null });
   assert.deepEqual(bulbs(popup), [["Spot 1", "100 %"], ["Spot 2", "Off"]]);
 
+  change(card, "light.spot_2", "on", { brightness: 128 });
   change(card, LIGHT, "on", { members: [{ entity_id: "light.spot_2", name: "Window" }] });
-  assert.deepEqual(bulbs(popup), [["Window", "Off"]]);
+  assert.deepEqual(bulbs(popup), [["Window", "50 %"]]);
   press(spot(popup, "Window"), "End");
   assert.deepEqual(home.calls, [["light.turn_on", { entity_id: "light.spot_2", brightness_pct: 100 }]]);
 });

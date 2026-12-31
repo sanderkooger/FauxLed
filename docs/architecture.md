@@ -112,6 +112,10 @@ without any I/O. The integration calls it with the time that passed on a monoton
    the strip is plain white light, the frame has its temperature too, for the lights that can be
    told one.
 
+`Strip.aim` says where a crossfade leads to, and how long it takes. That is all that a light needs
+which can fade by itself. It is told so once, and no frames
+([ADR 0003](adr/0003-driving-real-lights.md#plain-light-needs-no-frames)).
+
 ```text
 Solid ─► strip colour ─► crossfade ─► target │ ─► fixture mapping ─► light service call
                         fauxled                          │        custom_components/fauxled
@@ -124,7 +128,7 @@ Colours are blended in Oklab (S3). A conversion that cannot hold a colour says s
 `Runtime` does this for one strip, ten times a second or less often if the user wants that:
 
 ```text
-event loop      Fixture.order: is the light free?                      Fixture.take: send, measure
+event loop      Fixture.order: is the light free?                      Fixture.take: plan, send
                                │                                                    ▲
 worker thread                  └─► Strip.advance ─► Adapter.message, if it is free ─┘
 ```
@@ -135,10 +139,18 @@ worker thread                  └─► Strip.advance ─► Adapter.message, i
   smoothly between frames (S2). Lights are told one by one, not as a group (K2). A light never gets
   a second command while one is under way: frames are dropped, never queued (S6). `Strip.resend()`
   makes up for a dropped target, and brings a lost light up to date when it returns (S8).
-- **Joining in.** A light of which nobody knows what it shows gets its colour first, and then fades
-  to its brightness. Not every light can fade both at once. So one that got both during a fade is
-  also told its colour once more at the end
-  ([ADR 0003](adr/0003-driving-real-lights.md#a-colour-and-a-brightness-at-once)).
+- **One thing after the other.** `Fixture.change()` splits what a light has to be told into its
+  colour and its brightness. One task for each light sends them, as `_steps`: the light has to be on
+  first, and to answer each before it gets the next. What is newer replaces what has not been sent.
+  So a light of which nobody knows what it shows gets its colour first, and then fades to its
+  brightness ([ADR 0003](adr/0003-driving-real-lights.md#on-first)).
+- **Did it do that?** The same task compares what the light reports with what it was told, a second
+  after its fade is over, and tells it again. What an action of Home Assistant has done to the light
+  itself is left alone. `Runtime` listens for these actions
+  ([ADR 0003](adr/0003-driving-real-lights.md#what-a-light-says-that-it-shows)).
+- **Off.** `Fixture.switch_off()` forgets everything that was planned, ends a fade that is under
+  way, and sends the off. As long as the strip is off, `Fixture.stay_off()` tells every light again
+  that is on for no reason ([ADR 0003](adr/0003-driving-real-lights.md#off-is-the-last-word)).
 - **The same once more.** What somebody chooses for the strip is told to all of its lights, even if
   the strip has it already. `Fixture.remind()` sees to that
   ([ADR 0023](adr/0023-per-bulb-control.md#the-same-once-more)).
@@ -192,7 +204,10 @@ worker thread                  └─► Strip.let_pass ─► Engine.plan ─�
 4. **Command.** What is new for the light becomes its command, in a transition that it can do. A
    light that cannot fade, or not for so long, gets several commands. One that has to be dark gets
    its faintest light, and is switched off with the next tick. One that was left out gets a shorter
-   fade, or waits for the next tick. A light that has everything already gets none.
+   fade, or waits for the next tick. A light that has everything already gets none. If a light is
+   off, `Fixture` makes three commands of the one: on, its colour, and its brightness. If the
+   light is slower than the ticks, its brightness still comes right after the first colour, and an
+   off comes after both.
 5. **Sleep.** The plan also says after how many seconds the next light needs something. The loop
    sleeps until then, or until a light is free again or something was changed.
 
@@ -265,6 +280,7 @@ of WLED ([PARSE_NOTES.md](../tools/PARSE_NOTES.md)).
 | Playlists and the previous effect (H3) | **Settled** in Phase 4. The core plays lists of looks; what they leave out is in [ADR 0007](adr/0007-playlists.md). |
 | What does a bulb do when its next command comes, and which way does its colour take? | **Partly.** The five bulbs go on from the colour that they have by then, also in the middle of a fade. So fades need no overlap, [ADR 0025](adr/0025-the-tick-model.md#why). Which way they take is not known, [ADR 0016](adr/0016-which-way-a-colour-takes.md#left-open). It hardly matters for the steps of a rainbow. |
 | Can a bulb fade its colour and its brightness at the same time? | **Open.** On five real bulbs, whites have come out different. In simulation, that is what happens to bulbs that can only fade one of the two, and plain light does not ask for both any more where that matters, [ADR 0003](adr/0003-driving-real-lights.md#a-colour-and-a-brightness-at-once). Native effects still do. Nobody has looked at the five bulbs since. |
+| Why do bulbs stay lit that say that they are off? | **Open.** Two of the five did, in colours of an effect that was over. FauxLed avoids what is said to cause it, which has only been tried on simulated bulbs, [ADR 0003](adr/0003-driving-real-lights.md#bulbs-that-go-their-own-way). |
 | How many commands a second does a mesh network carry? | **Open.** Five bulbs have carried 7.5 together, each with a colour and a brightness. At half a second per spot they get ten, and those of Runner Wave have only a colour. If that is too much, lights miss some ticks, [ADR 0027](adr/0027-the-pace-you-set.md#when-the-lights-cannot-keep-up). |
 | What does the boundary lack for another brand? | **Open.** Home Assistant is the only backend for real lights, [ADR 0026](adr/0026-the-engine-and-its-backends.md#left-open). |
 | What comes in the place of WLED's effects? | **Partly.** Candle is the first one that was made anew, [ADR 0025](adr/0025-the-tick-model.md#the-effects), and Runner Dark and Runner Random are two of our own, [ADR 0027](adr/0027-the-pace-you-set.md#runner-dark). Which ones follow is not decided. |

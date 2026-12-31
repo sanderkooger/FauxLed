@@ -118,6 +118,8 @@ not: see the numbers above. Every fade would have ended with a jump from orange 
 - **Colour to white, and back:** a cut, for the whole strip, if one of its lights has both. The
   brightness still takes the time of the transition. *Amended on 30 December 2026:* the light is
   told so without a transition. Before, it had that of a frame, which is a tenth of a second.
+  *Amended on 31 December 2026:* it hears of its brightness once it has answered that, and of
+  neither of them before it is on ([ADR 0003](0003-driving-real-lights.md#on-first)).
 - **White to white:** a fade in equal steps of mireds, the scale on which equal steps look equal.
   The lights get whole mireds, because Zigbee and Matter count in those. The strip remembers the
   rest, so that a fade of ten minutes does not stand still.

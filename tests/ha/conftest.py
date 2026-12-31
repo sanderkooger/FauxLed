@@ -28,6 +28,7 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> FakeTime:
     monkeypatch.setattr(fixture, "monotonic", clock.monotonic)
     monkeypatch.setattr(runtime, "monotonic", clock.monotonic)
     monkeypatch.setattr(self_test, "monotonic", clock.monotonic)
+    monkeypatch.setattr(fixture, "sleep", clock.sleep)
     monkeypatch.setattr(runtime, "sleep", clock.sleep)
     monkeypatch.setattr(runtime, "ThreadPoolExecutor", InlineExecutor)
     return clock

@@ -28,7 +28,7 @@ WLED's effects, which it had up to 0.6.0, [are gone](docs/adr/0024-the-legacy-fa
 | `data` | Symlink to `src/fauxled/data` |
 | `custom_components/fauxled/` | The Home Assistant integration. It imports the core through `_core.py`. |
 | `…/runtime.py` | `Runtime`: the loop of a strip, for frames and for ticks, and its worker thread |
-| `…/fixture.py` | `Fixture`: pace, latency and failures of one light. It is the `Driver` of the engine. |
+| `…/fixture.py` | `Fixture`: what one light has yet to hear and in what order, whether it does that, its pace, latency and failures, and that it stays off. It is the `Driver` of the engine. |
 | `…/adapters.py` | `Adapter`: what a light can do, and how a colour or plain white light becomes a call of `light.turn_on` |
 | `…/light.py`, `services.py` | The strip as a light, and the services that act on it |
 | `…/www/fauxled-card.js` | The card for dashboards: one file of plain JavaScript, which nothing builds |
@@ -256,8 +256,11 @@ async def test_a_dimmed_strip_dims_its_lights(hass: HomeAssistant, clock: FakeTi
 - `hass` comes from Home Assistant's test package, and everything else that is needed from it
   through `harness.py`: there is one package for each version of Python.
 - Time stands still until `clock.passes(seconds)`. Nothing waits for real.
-- A `FakeLight` can be slow, fail with an `error`, or go away with `goes(available=False)`. A
+- A `FakeLight` can be slow, fail with an `error`, or go away with `goes(available=False)`. It is
+  off, unless it is made with `on=True`, and what it `misses` it answers and does not do. A
   `MatterBulb` also knows which colour somebody would see, and that can be another one than it says.
+  A `Kajplats` writes down as `mistakes` every colour and brightness that it gets while it is off,
+  and every off in the middle of a fade.
 
 **A service:**
 

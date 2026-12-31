@@ -31,9 +31,10 @@ from zipfile import ZipFile
 
 from ulid_transform import ulid_now
 
-# Frames are for the fades of Solid, so this is the most that a strip can ask of Home Assistant. The
-# first colour is over before anything is measured, and the strip itself changes only now and then.
-FADE = 10  # seconds
+# A light gets frames of Solid only in a fade that is too long for it to do by itself. So this is
+# the most that a strip can ask of Home Assistant. The first colour is over before anything is
+# measured, and the strip itself changes only now and then.
+FADE = 20  # seconds
 FADES = [
     {"effect": "Solid", "duration": 1, "color1": [255, 0, 255]},
     {"effect": "Solid", "duration": FADE, "color1": [255, 255, 0]},

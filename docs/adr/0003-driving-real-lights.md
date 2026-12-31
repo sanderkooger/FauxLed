@@ -13,12 +13,19 @@ several commands under way, and gets the next one without having answered the la
 brightness. The reason is that not every light can fade
 [both at once](#a-colour-and-a-brightness-at-once).
 
+*Amended on 31 December 2026:* A light that is off is [switched on first](#on-first), and hears of
+its colour and its brightness after that. In plain light, one that can fade gets
+[one command for each of the two](#plain-light-needs-no-frames), and no frames. FauxLed
+[compares](#what-a-light-says-that-it-shows) what a light reports with what it was told. And
+[an off is the last word](#off-is-the-last-word) until the strip is on again.
+
 ## Decision
 
 1. **Colour and darkness are sent separately.** A light is told its colour at full strength, and how
    dark it is goes into its brightness. Each of the two is sent only when it changes.
 2. **Every light has its own pace.** It gets one command at a time. What it has no time for is
-   dropped.
+   dropped. *(Since 31 December 2026:)* It is on before it is told how to look, and nothing follows
+   when it was switched off.
 3. **The event loop keeps time and sends; a thread computes**, one for each strip.
 4. **White lights show whites as whites, and colours by their lightness.**
 5. **Effects that flash get a warning, not a limit.**
@@ -72,7 +79,9 @@ it can show, so FauxLed cannot tell either.
 
 - **Ten frames a second**, each with a transition that lasts until the next command (S2). For a
   light that takes 250 ms to answer that is 300 ms, and it gets every third frame. *Added in Phase
-  4:* each strip has a slider for [fewer frames](0008-frame-rate-and-load.md).
+  4:* each strip has a slider for [fewer frames](0008-frame-rate-and-load.md). *Amended on 31
+  December 2026:* only a light that cannot fade by itself
+  [still needs them](#plain-light-needs-no-frames), and a fade of more than ten seconds.
 - **Busy until it answers** (S6). Hue, ZHA, Matter, Z-Wave JS and WiZ, for example, wait for the
   answer to a request. ESPHome and MQTT only hand it over. So a command that returns within 10 ms
   counts as answered once the light reports a state, or is given up on after a second. *Added in
@@ -82,10 +91,12 @@ it can show, so FauxLed cannot tell either.
   the next frame, then after pauses that grow from 1 to 30 seconds. A command may take 10 seconds. A
   light that is unavailable gets no commands. *Amended on 31 December 2026:* that goes on after the
   strip is switched off. An off that a light refused is tried again, and a light that was away is
-  told when it returns, until it has heard it or the strip is switched on again.
+  told when it returns, until it has heard it or the strip is switched on again. The same goes for
+  one that [comes on by itself](#off-is-the-last-word).
 - **Joining in** takes 0.75 seconds, WLED's default for a transition. The light is told everything,
   since nobody knows what it shows (S1). *Amended on 30 December 2026:* it is told that
-  [in two steps](#a-colour-and-a-brightness-at-once).
+  [in two steps](#a-colour-and-a-brightness-at-once). *Amended on 31 December 2026:* in three, if it
+  [has to come on for that](#on-first).
 
 *Added on 26 December 2026:* all this is about frames.
 [Native effects](0013-fades-next-to-frames.md) give a light fades that last for seconds, and
@@ -121,24 +132,148 @@ Matter are of this kind too has not been measured.
 So plain light asks for both at once only where nothing can remain of it:
 
 - **A light that joins in gets its colour first**, without a transition. As soon as that is done, it
-  fades to its brightness in 0.75 seconds. If it is off, it comes on at a brightness of 1 for that,
-  so that nobody sees the colour that it had. If it is on, it is not dimmed.
-- **Between two frames, both can change together.** When nothing changes any more, the light gets
-  its colour once more, by itself.
-- **From a colour to a white, or back, there is no transition** (S4), and nor is there one in the
-  first frame after an effect. Before, that took as long as a frame.
-- **A light that cannot fade, or has no colour**, gets one command, as before.
+  fades to its brightness in 0.75 seconds. If it is on, it is not dimmed. *(Amended on 31 December
+  2026: if it is off, it [comes on by itself first](#on-first). In versions 0.11.0 and 0.12, it came
+  on with its colour and at a brightness of 1.)*
+- **In a change of both, one fade follows the other.** The light has half of the time for its colour
+  and then the rest for its brightness. *(Since 31 December 2026. In versions 0.11.0 and 0.12, both
+  changed together from frame to frame, and the light got its colour once more at the end. For one
+  change, these could be more than seven commands in two seconds, and each of them could get lost.)*
+- **From a colour to a white, or back, there is no transition** (S4), and nor is there one for the
+  colour with which a light comes on.
+- **A light that cannot fade** gets both in one command, unless it has just come on.
 
 | Instead | Why not |
 |---|---|
 | The colour and the brightness in turns, from frame to frame | Every fade from one colour to another would have half as many steps. |
 | The second step with the next frame | An effect can begin in between, and would find its lights at their faintest. At one frame a second, they would also be faint for that long. |
 | A ramp of frames for everything that joins in | That is up to eight commands instead of two, and a dip for every light that is on. |
-| Looking at what the lights report, and telling them again | They report the right colour while they show the wrong one. And it would undo [what somebody has set by hand](0023-per-bulb-control.md#who-has-the-last-word). |
+| Looking at what the lights report, and telling them again | They report the right colour while they show the wrong one. *Since 31 December 2026,* FauxLed [does that as well](#what-a-light-says-that-it-shows), against another mistake. |
 
 `tests/ha/test_warm_white.py` has these bulbs, and asks which colours somebody would see in the
 room. The self-test and [the benchmark](../../Benchmarks.md) change nothing but the colour, so their
 numbers are what they were.
+
+## Bulbs that go their own way
+
+*Added on 31 December 2026.* "When the spots are turned off or switch modes sometimes a few keep
+being lit in different colors", Sander wrote of the same five bulbs. They are KAJPLATS GU10 with
+firmware 1.2.0, over Matter and Thread. This is what the logs of that day say:
+
+- **At 10:36:15, all five were told to go off, and all five answered within 0.4 seconds that they
+  had done it.** So they did 17 and 34 seconds later, when Sander tried it again. Home Assistant had
+  all of them as off. Two were lit, in a purple and a blue of an effect that had been on more than
+  two hours before.
+- **When the strip was switched on that morning, each bulb got seven to eight commands in two
+  seconds.** The first ones were a white and a brightness with a transition, and the bulb was still
+  off.
+
+This is what has been reported about this firmware, and what we take for true. We have measured none
+of it ourselves:
+
+| What a bulb is told | What it does, although it answers that all is well |
+|---|---|
+| A colour while it is off | It loses the colour, or only takes it once it is on. |
+| A brightness with a transition while it is off | It fails, or loses its connection. |
+| To go off in the middle of a fade | It says that it is off, and its LEDs stay on. |
+| Another colour | It can come on by itself. |
+
+`Kajplats` in `tests/ha/fakes.py` is such a bulb, and it writes down every command that would go
+wrong. `tests/ha/test_stubborn_bulbs.py` makes sure that there never is one.
+
+### On first
+
+A light that is off hears three things, and each of them only once it has answered the one before:
+
+| | What it is told | |
+|---|---|---|
+| 1 | `light.turn_on`, and nothing else | until it says that it is on |
+| 2 | its colour, or its white | without a transition |
+| 3 | its brightness | in the 0.75 seconds for joining in, or what somebody has asked for |
+
+- **It counts as off** if it says so, if FauxLed has switched it off, whatever it still says, or if
+  it was unavailable. This is the same in plain light and in a native effect, in both delivery modes
+  and for every kind of light.
+- **A light that does not come on gets no colour.** It is told again after one second, then after
+  two, and so on up to half a minute. In Send only, nobody waits for more than a second. Nor does
+  anybody for a light that has never said anything since FauxLed has started: that one is told
+  twice.
+- **What it costs:** until a light has its colour, one sees the look that it had when it went off,
+  at the brightness of that time. In our simulation, that is up to a quarter of a second. In 0.11.0
+  and 0.12, nobody saw it. But there, the colour and the brightness reached a bulb that was off.
+- **The slider of a single bulb in the card does the same**, as
+  [ADR 0023](0023-per-bulb-control.md#in-the-popup) says. Home Assistant's own dialog for a light
+  does not, and nor does a scene or an automation that sets a single bulb. That is out of reach for
+  FauxLed.
+- **Home Assistant adds something of its own.** Its integration for Matter marks every colour to be
+  carried out also while a bulb is off (`executeIfOff`), and FauxLed cannot leave that out. It makes
+  no difference to a bulb that is on.
+
+### Plain light needs no frames
+
+The bulbs keep to every transition
+[from 0.3 to 10 seconds](0026-the-engine-and-its-backends.md#the-capability-record). So a light that
+can fade is told where to get and in what time, and then nothing more:
+
+- **One command for its colour and one for its brightness**, if both change. What stays the same is
+  not mentioned.
+- **What is chosen last counts.** A light hears of something new once it has answered, and a tenth
+  of a second after its last command at the earliest. If it usually takes longer than that to
+  answer, it is as long as that. All that somebody chooses in the meantime takes the place of what
+  it has yet to hear.
+- **Frames remain for three things**: a fade of more than ten seconds, a light that cannot fade, and
+  the self-test, which measures how many commands a light can take. There, what a light has no time
+  for is dropped, as before.
+- **Nothing is counted while nothing changes.** "Frames skipped" had come to 1.27 million, because
+  plain light looked ten times a second at what it had to do, and did nothing.
+
+### What a light says that it shows
+
+When a fade should have been over for a second, FauxLed looks at what the light reports: its colour
+or its white, and its brightness. A light can round these. So up to 10 mireds, 0.03 in xy, and five
+steps or a tenth of the brightness count as the same.
+
+- **If it reports something else, it is told that part again.** If it reports that it is off, it is
+  switched on and told everything. That happens up to five times, with pauses that double each time.
+  Then there is a warning in the log, and the light is left alone until there is something new for
+  it.
+- **What somebody sets by hand is no mistake.** Home Assistant says which action a new state comes
+  from, so FauxLed knows its own. [ADR 0023](0023-per-bulb-control.md#who-has-the-last-word) has the
+  details.
+- **Each command is compared once.** A light that has shown what it was told, and shows something
+  else an hour later, is left alone. Nobody knows who wanted that.
+- **A light that has never said anything** gets both parts once more, and is then taken at its word.
+- **In a native effect**, there is only something to compare when a light is not told anything for
+  so long. In short ticks, the next command corrects what the last one did not do.
+
+### Off is the last word
+
+- **What a light has yet to hear is forgotten** as soon as the strip is switched off. The off waits
+  for a command that is under way, and nothing comes after it.
+- **No fade goes on behind an off.** If one is on its way, the light is told to stay as it is by
+  then, and then to go off. If the fade ends sooner than the light can answer that, the off waits
+  for it instead.
+- **As long as the strip is off, FauxLed watches over its lights.** One that refused the off, was
+  away, or says that it is on, is told again: a plain `light.turn_off`, at once if it has just come
+  on, and else with pauses that grow from one second to half a minute. That ends when it says that
+  it is off, or when the strip is on again.
+- **A light that somebody switches on in Home Assistant stays on.** That is an action for the light
+  itself, for its room, or for any other group that it is in. A switch on the wall, a remote that is
+  bound to the bulb, or the app of a bridge is no action of Home Assistant. FauxLed cannot tell it
+  from a bulb that comes on by itself, and switches the light off again.
+- **After a restart of Home Assistant**, FauxLed leaves the lights of a strip that is off alone. It
+  has not switched them off itself, so it does not know who wants them on.
+
+**A bulb that says that it is off, and is lit, cannot be seen.** Matter has nothing else that would
+tell, and neither has Home Assistant. FauxLed can only leave out what seems to bring a bulb into
+that state. One that is in it already may need to lose its power for a moment.
+
+| Instead | Why not |
+|---|---|
+| A light comes on with its colour, at a brightness of 1 | That was so in 0.11.0 and 0.12. The colour gets there while the bulb is off. |
+| The colour and the brightness in one command, once it is on | For Matter, that is the same two commands. But both would fade at the same time, or neither of them. |
+| Telling an off several times, whatever the light says | Sander did so by hand. All five bulbs answered three times that they were off, and two stayed lit. |
+| Comparing all the time | It would undo what a switch on the wall or another app has set, and would never leave a light alone that cannot show something. |
 
 ## Threads and time
 
@@ -284,6 +419,11 @@ A strip can still pass the limit in six ways, and the guide warns of each:
 - **Lights that several hands control.** FauxLed does not notice if somebody else changes a light
   while the strip is on. *Since 30 December 2026*, whoever chooses the colour of the strip
   [once more](0023-per-bulb-control.md#the-same-once-more) reaches such a light as well.
+- **The five bulbs.** *Added on 31 December 2026.* The new order has only been tried on simulated
+  ones. Whether it keeps the real ones from staying lit will show in time, because it did not happen
+  every evening. Nor has anybody looked at how much one sees of the old colour when they come on.
+- **A bulb that changes by itself later** in plain light. It is left alone once it has shown what it
+  was told. If bulbs turn out to do that, FauxLed could compare for longer.
 - **Both at once in an effect.** *Added on 30 December 2026.* The effects that are made of light
   tell a light its colour and its brightness in one command, with one transition for the whole tick.
   A bulb that can only fade one of the two will show other colours there. That needs a look at real

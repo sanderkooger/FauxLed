@@ -61,9 +61,14 @@ can do:
   strip's own colours, such as `* Color 1`.
 - **Colour temperature** is [plain white light](#white-light).
 - **Transition** is how long the change takes. Without one, changes take 0.75 seconds, as in WLED.
-- **Switching on:** in Solid, each light gets its colour first, while it is as faint as it can be,
-  and then fades to its brightness. So all of them come up in that colour, whatever they had before.
-- **Switching off** switches all lights of the strip off.
+- **Switching on:** each light comes on first, then it gets its colour, and then it fades to its
+  brightness. So all of them end up in the same colour, whatever they had before. For a moment, you
+  can see what a light showed when it went off.
+  [That order is on purpose](adr/0003-driving-real-lights.md#on-first): some bulbs lose a colour
+  that they are sent while they are off.
+- **Switching off** switches all lights of the strip off, and they stay off. A light that could not
+  be reached, or that comes on by itself, is switched off again. One that you switch on in Home
+  Assistant [stays on](#a-single-bulb).
 
 After a restart the strip goes on where it was. While it is on, its lights belong to it: if you
 change one of them by hand, it stays that way until the strip has something new to show on it, or
@@ -291,6 +296,13 @@ is told nothing. How long that lasts depends on what the strip is doing:
 | runs Runner Wave, in which only colours change | keeps its brightness, and goes on in the colours of the effect. If you have switched it off, it comes on again. |
 | runs Runner Dark or Runner Random, in which most lights are off | stays as you have set it until the spot has come by. If you switch on a dark one, it is dark again after that. |
 
+**That goes for whatever Home Assistant does**: its app, its dashboards, a scene, an automation or
+your voice, for the bulb itself or for its whole room. A switch on the wall, a remote that works
+without Home Assistant, or the app of a bridge is something else. FauxLed cannot tell it from a bulb
+that makes a mistake. So if the strip has been switched off, a bulb that you switch on with one of
+these goes off again. In Solid, a bulb that you change with one of them right after the strip was
+changed goes back to what the strip has told it. Later on, it stays as it is.
+
 In Solid, the strip tells its bulbs only what you change there. Another brightness of the strip is
 for all bulbs, but each keeps its own colour. Another colour is for all of them too, but each keeps
 its own brightness. Both also switch on a bulb that you have switched off.
@@ -514,8 +526,8 @@ So it is up to you how much your lights have to do:
 | 20 | 40 | 20 | 10 |
 | 50 | 100 | 50 | 25 |
 
-That is the most that there can be. Runner Dark and Runner Random need three in a tick for the whole
-strip, or six if they have two spots.
+That is the most that there can be in the other effects. Runner Dark and Runner Random need five in
+a tick for the whole strip, however long it is, or ten if they have two spots.
 
 **Not every network of bulbs can carry that many.** If yours cannot, the effect keeps its pace, but
 now and then a light misses a tick. The strip can also be up to two seconds behind then, so what you
@@ -581,7 +593,7 @@ more than a tenth of a second later. It also has these attributes:
 |---|---|
 | `seconds_per_spot` | How long a tick really lasts: your number, divided by the master speed, but [at least 0.5](#seconds-per-spot) |
 | `transition` | For how many seconds of it a light fades, which follows from the [intensity](#intensity) |
-| `commands_per_second` | How many commands there can be for all lights together: one for each light and tick. A light that shows what it has to show already gets none. |
+| `commands_per_second` | How many commands there can be for all lights together: one for each light and tick. A light that shows what it has to show already gets none, and one that has to come on gets three. |
 | `commands_per_second_measured` | How many there really were in the last minute, or since something was changed |
 | `ticks_skipped` | How many ticks the lights have missed, because they answered nothing any more or had refused a command |
 
@@ -604,7 +616,10 @@ tick at the latest. What it has missed is not made up for, and the others do not
 - **In Runner Dark and Runner Random, dark lights are off.** Many bulbs cannot fade until they are
   off. So a light fades to its lowest brightness while the next one gets light, and is switched off
   with the next tick, or after its fade if that is sooner by more than 1.5 seconds. In Home
-  Assistant, it is off then like any other light, and an automation can notice that.
+  Assistant, it is off then like any other light, and an automation can notice that. When the next
+  spot comes, the light has to come on, get its colour and then its brightness, and to answer each
+  of these. If that takes longer than a tick, the spot shows late. So if your bulbs take half a
+  second to answer, set at least one second per spot.
 - **A light that cannot fade goes in steps**, as many as it can follow: ten a second at most, and
   just one for each tick if it answers slowly. So does a light for which you have turned off
   [**Fade between frames**](#options). To go dark, both just switch off.
@@ -810,24 +825,30 @@ Each strip has six diagnostic sensors, which are updated every 30 seconds:
 | Sensor | Meaning |
 |---|---|
 | Frames sent | Commands to all lights together |
-| Frames skipped | Not sent because nothing had changed |
+| Frames skipped | Not sent because nothing had changed for the light. While plain light stands still, nothing is counted. |
 | Frames dropped | Not sent because the light was still busy. Normal for a slow light. |
 | Tick rate | Frames a second that there really were. While the strip is on, it should be the [frame rate](#frame-rate). A native effect has none. |
 | Fades on time | How well the lights keep up with a [native effect](#do-the-lights-keep-up). It is unavailable while none is on. |
 | Highest latency | The longest that a light took to answer lately, which does not slow down a native effect. Its attribute `lights` has the usual latency of each light. In Send only, it is [something else](#what-the-numbers-mean), and the attribute `delivery_mode` says so. |
 
 **Download diagnostics**, in the menu of the strip, gives a file for bug reports. It leaves out the
-names of the strip and its lights.
+names of the strip and its lights. For each light, `corrected` says how often it has shown something
+else than it was told, and was told again.
 
 ## Frame rate
 
-Plain light is drawn ten times a second. A light only gets a command if there is something new for
-it, so Solid sends nothing until something changes: another colour or white, another brightness, or
-the way back from a [native effect](#native-effects). Then every light gets one command after
-another until that is over, and fades from one to the next. If its colour and its brightness have
-changed together, it gets the colour once more at the end. Some bulbs
+**Most lights need no frames.** In Solid, a light that can fade gets one command for another colour
+or white and one for another brightness, fades there by itself, and hears nothing more until
+something changes again. If both change together, it fades to the colour first and then to the
+brightness, each in half of the time. Some bulbs
 [can only fade one of the two](adr/0003-driving-real-lights.md#a-colour-and-a-brightness-at-once),
 and would keep another colour.
+
+Solid is drawn ten times a second for a light that cannot do that: one that cannot fade, or for
+which you have turned off [**Fade between frames**](#options). So it is for all lights if a change
+takes longer than ten seconds, because nobody knows whether they can fade for so long, and in the
+[self-test](#self-test). Then every light gets one command after another until the change is over,
+and fades from one to the next if it can.
 
 The slider **Frame rate** on the page of the strip sets how many frames a second there are, from one
 up to sixty. It works at once and without a jump, and stays as it is after a restart. It is
@@ -862,7 +883,8 @@ with the next frame: at one frame a second, that is up to a second later.
 ## Delivery mode
 
 While plain light changes, a light gets one command at a time. The list **Delivery mode** on the
-page of the strip says when it gets the next one:
+page of the strip says when it gets the next one. That matters most for a light that
+[needs frames](#frame-rate):
 
 | Mode | When a light gets its next command | Good for |
 |---|---|---|
@@ -872,6 +894,10 @@ page of the strip says when it gets the next one:
 In both, a frame that comes in between is dropped, and never kept for later. In Readback, a light
 has answered when Home Assistant's call returns. If that is at once, Home Assistant has only handed
 the command over. Then the light has answered when it reports a state, and gets a second for that.
+
+In both, a light that is off has to say that it is on before it gets a colour. In Send only, that is
+given up on after a second. And in both, FauxLed looks at what a light reports once its fade is
+over. If that is not what it was told, it is told again, up to five times.
 
 - **In Send only, nobody notices if a light falls behind.** It gets up to a command per frame,
   whether it can carry them out or not. It may then do so much later, or lose some, and all numbers
@@ -974,6 +1000,10 @@ within a second. FauxLed does not stop it.
 - **Some bulbs can only fade one thing at a time**, their colour or their brightness. [Plain light
   takes that into account.](adr/0003-driving-real-lights.md#a-colour-and-a-brightness-at-once) In an
   effect, such a bulb can show other colours than those that it is told.
+- **A bulb can say that it is off and be lit all the same.** IKEA's KAJPLATS with firmware 1.2.0
+  have done that. Home Assistant cannot see it, and so FauxLed cannot either. It avoids
+  [what seems to cause it](adr/0003-driving-real-lights.md#bulbs-that-go-their-own-way), which has
+  only been tried on simulated bulbs yet.
 - A scene brings back the effect, the brightness and the first colour, or the colour temperature.
   Add the entities for the master speed, palette, seconds per spot, direction, intensity, softness,
   depth and width to it, and it brings these back too. For the last three, you may have to choose
@@ -993,13 +1023,16 @@ within a second. FauxLed does not stop it.
 | "The FauxLed core is missing" in the log | The source code was installed instead of `fauxled.zip`. [Install the zip.](../README.md#install) |
 | A light flickers or lags behind | Turn off **Fade between frames** for it. |
 | A light goes on changing after the strip was switched off | It has fallen behind in the [delivery mode](#delivery-mode) Send only. Choose Readback, or a lower frame rate. |
+| A light is lit, and Home Assistant says that it is off | The bulb [has made a mistake](#limitations) that nobody can see from outside. Switch it on and off by itself. If that does not help, take its power away for a moment. |
+| A light that you switch on goes off again | Its strip was switched off, and FauxLed only knows what is [switched on in Home Assistant](#a-single-bulb). Use that, or take the light out of the strip. |
+| "… takes the commands of the strip … and shows something else …" in the log | The light has answered every command in plain light, and has reported another colour or brightness six times. It is left alone until you change something. Try the same in Home Assistant's own dialog for the light. |
 | A light changes in steps | It answers slowly, which shows while plain light changes. The sensor "Highest latency" says how slowly. [Native effects](#native-effects) are made for such lights. |
 | "Custom element doesn't exist: fauxled-card" | The dashboard was open before FauxLed was there. [Reload it.](#the-fauxled-card) In safe mode, Home Assistant loads no cards of integrations. |
 | Frame rate and Delivery mode are unavailable | A [native effect](#native-effects) is on, and has no use for them. |
 | Softness, Depth or Width is unavailable | The effect that is on [has no use for it](#softness-depth-and-width). |
 | All lights change in steps, or Home Assistant is slow while a strip is on | The server has too much to do. [Keep the lights out of the history](#keep-the-lights-out-of-the-history), and then lower the [frame rate](#frame-rate). |
 | One light is brighter than the others | Lower its brightness under **Calibrate a light**. |
-| In plain light, one bulb has another colour or another white than the others | Somebody has set it by hand, or it has lost its power for a moment and has come back in a white of its own. [Choose the colour of the strip once more](#a-single-bulb), and all bulbs get it again. If that does not help, look at what Home Assistant says of the bulb. If it reports the same as the others, they are told the same, and make different whites of it. |
+| In plain light, one bulb has another colour or another white than the others | Somebody has set it by hand. [Choose the colour of the strip once more](#a-single-bulb), and all bulbs get it again. If that does not help, look at what Home Assistant says of the bulb. If it reports the same as the others, they are told the same, and make different whites of it. |
 | "… cannot show all colours …" in the log | It is a white light, and shows what it can. Or the strip has a [temperature](#white-light) that only other lights of it can show. |
 | "… does not take commands …" in the log | Home Assistant reports errors for this light. FauxLed keeps trying, at most 30 seconds apart. |
 | The colour of the strip changes nothing | Runner Wave, Runner Dark and the auroras take their colours from the palette, and so does Runner Random if you have chosen one. Choose Solid or Candle, or the palette `* Color 1`. |

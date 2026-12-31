@@ -10,6 +10,13 @@ next command as long as it has answered one of its last three
 ([ADR 0027](0027-the-pace-you-set.md#when-the-lights-cannot-keep-up)). That is much like the mode
 that this record [leaves open](#left-open) at its end.
 
+*Amended on 31 December 2026:* In both modes, a light that is off is switched on first, and FauxLed
+compares what a light reports with what it was told
+([ADR 0003](0003-driving-real-lights.md#bulbs-that-go-their-own-way)). A light that can fade gets no
+frames any more, except for a fade of more than ten seconds. So the mode makes a difference for the
+other lights, for such long fades and for the self-test. What a light has yet to hear of a change is
+replaced by something newer then, and not dropped.
+
 ## Decision
 
 1. **Every strip has a delivery mode**, which says when a light gets its next command. In
@@ -73,6 +80,7 @@ This is how the two modes compare at ten frames a second, with the fake lights o
 | the call ends in an error | free, after a pause that grows from none to 30 s | the same |
 | the call takes ten seconds | called off, and counted as failed | the same |
 | the light joins in | busy until it has its colour and has faded to its brightness | the same |
+| the light has to come on first *(since 31 December 2026)* | busy until it says that it is on | the same, but for a second at most |
 
 "Free" means that the next frame can send, which is up to 0.1 s later. A frame that finds the light
 busy is dropped, never kept (S6). So Send only sends at most one command for each light and frame.
@@ -117,7 +125,9 @@ the config entry. The strip's light and the sensor "Highest latency" have the mo
 - **Then it joins in again**: it is told everything, because nobody knows what became of the
   commands before. It gets its colour at once and fades to its brightness in 0.75 seconds. *(Amended
   on 30 December 2026: up to 0.10.0, that was one fade, which
-  [not every light can do](0003-driving-real-lights.md#a-colour-and-a-brightness-at-once).)*
+  [not every light can do](0003-driving-real-lights.md#a-colour-and-a-brightness-at-once). Amended
+  on 31 December 2026: this is so if plain light is on. A light that is off, or in a native effect,
+  is told everything anyway when plain light comes on.)*
 - **A frame can be on its way through the worker thread** when the mode changes. If the light is not
   free any more, that frame is dropped.
 - **A self-test keeps its mode**, because its report is about one. Whoever tries to change it is

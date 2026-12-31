@@ -37,8 +37,11 @@ NATIVE = [spec.name for spec in NATIVES.values()]
 SPOTS = {"Runner Dark", "Runner Random"}  # where only one light is lit, and the others are off
 
 
-def lights_of(clock: FakeTime, count: int = 5, latency: float = 0.3) -> list[FakeLight]:
-    return [FakeLight(f"l{i}", clock, latency=latency) for i in range(count)]
+def lights_of(
+    clock: FakeTime, count: int = 5, latency: float = 0.3, *, on: bool = True
+) -> list[FakeLight]:
+    """Return lights that are on. One that is off has to come on first (ADR 0003)."""
+    return [FakeLight(f"l{i}", clock, latency=latency, on=on) for i in range(count)]
 
 
 async def start(
@@ -77,6 +80,11 @@ def transitions(light: FakeLight, begin: float = 0) -> list[float]:
 
 def colors(light: FakeLight, begin: float = 0) -> list[tuple[int, ...]]:
     return [call.data["rgb_color"] for call in told(light, begin) if "rgb_color" in call.data]
+
+
+def halfway(start: tuple[int, ...], end: tuple[int, ...]) -> tuple[int, ...]:
+    """Return the colour that a light has in the middle of a fade."""
+    return tuple(round((one + other) / 2) for one, other in zip(start, end, strict=True))
 
 
 def state(hass: HomeAssistant, entity_id: str) -> str:
@@ -131,7 +139,7 @@ async def test_the_recipe_of_the_live_run_is_what_the_lights_are_told(
 async def test_a_bulb_like_the_real_ones_gets_nothing_but_its_colour_and_the_transition(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:
-    light = FakeLight("kajplats", clock, modes=("color_temp", "xy"), latency=0.6)
+    light = FakeLight("kajplats", clock, modes=("color_temp", "xy"), latency=0.6, on=True)
     await start(hass, [light, *lights_of(clock, 1)], palette="Rainbow")
 
     await clock.passes(12.5)
@@ -154,24 +162,39 @@ async def test_every_effect_sends_a_light_no_more_than_one_command_in_a_tick(
     await clock.passes(3)
     await call(hass, "light.turn_on", effect=effect)
 
-    await clock.passes(60 * pace)
+    await clock.passes(60 * pace + 0.45)
 
     assert runtime.plan is not None
     course = runtime.plan.course
     assert (course.tick, course.transition) == (pace, pace)
     for number, light in enumerate(lights):
         begin = 3.0
-        ticks = [round((at - begin) / pace, 3) for at in times(light, begin)]
+        commands = dict(zip(times(light, begin), told(light, begin), strict=True))
+        for at, call_ in [*commands.items()]:
+            if call_.service == "turn_off":
+                # The light has begun to fade 0.2 s after the tick did, and is dark right after it.
+                commands[round(at - 0.2, 3)] = commands.pop(at)
+            elif not call_.data:
+                # A light that lights up again has been off. So it is switched on first, and hears
+                # of its colour and its brightness as soon as it has answered what was before that.
+                # These two are over at the end of the tick as well.
+                color, bright = (commands.pop(round(at + 0.2 * step, 3)).data for step in (1, 2))
+                assert (color.keys(), color["transition"]) == ({"rgb_color", "transition"}, 0)
+                left = round(pace - 0.4, 3)
+                assert bright == {"brightness": 255, "transition": left if left >= 0.3 else 0}
+        ticks = [round((at - begin) / pace, 3) for at in commands]
         assert ticks[0] == number  # they come in one by one
         assert all(tick == int(tick) for tick in ticks)
-        assert light.most_busy == 1
-        bright = sum("brightness" in call_.data for call_ in told(light, begin))
+        # The last thing that a light hears of a short tick is not answered when the next begins.
+        assert light.most_busy == (2 if effect in SPOTS and pace == 0.5 else 1)
+        others = [call_.data for call_ in commands.values() if call_.data]
+        bright = sum("brightness" in data for data in others)
         if effect in SPOTS:  # of five ticks, a light needs something in three
             assert len({*ticks}) == len(ticks) == pytest.approx(3 / 5 * (60 - number), abs=2)
-            assert {*transitions(light, begin)} == {pace, 0}
+            assert {data["transition"] for data in others} == {pace, 0}
         else:
-            assert len({*ticks}) == len(ticks) >= 0.9 * (60 - number)
-            assert {*transitions(light, begin)} == {pace}
+            assert len({*ticks}) == len(ticks) == len(others) >= 0.9 * (60 - number)
+            assert {data["transition"] for data in others} == {pace}
             assert bright == 1 if effect == "Runner Wave" else bright > 40
     await stop(hass, clock)
 
@@ -325,7 +348,7 @@ async def test_a_light_that_loses_one_answer_and_mixes_up_the_others_misses_noth
             self.latency = next(answers_after) if self.calls else 0.1
             await super().async_turn_on(**data)
 
-    light = Muddled("l0", clock)
+    light = Muddled("l0", clock, on=True)
     runtime = await start(hass, [light])
     await control(hass, PACE, 0.5)
 
@@ -581,10 +604,16 @@ async def test_a_light_that_comes_back_joins_in_at_once(
     lights[0].goes(available=True)
     await clock.passes(3)
 
-    # Half a second is left of the tick, and nobody knows what it shows.
-    assert times(lights[0], 5.5) == [9.5, 10, 11, 12]
-    back = told(lights[0], 9.5)[0].data
-    assert back == {"rgb_color": RAINBOW[9 % 6], "brightness": 255, "transition": 0.5}
+    # Half a second is left of the tick, and nobody knows what has happened to it. So it is told
+    # one thing after the other, like one that is off. What it hears of the next tick waits for it.
+    assert times(lights[0], 5.5) == [9.5, 9.8, 10.1, 10.4, 11, 12]
+    assert [call_.data for call_ in told(lights[0], 9.5)[:5]] == [
+        {},
+        {"rgb_color": RAINBOW[9 % 6], "transition": 0},
+        {"brightness": 255, "transition": 0},
+        {"rgb_color": RAINBOW[10 % 6], "transition": 0.6},
+        {"rgb_color": RAINBOW[11 % 6], "transition": 1},
+    ]
     assert times(lights[1], 5.5) == [6, 7, 8, 9, 10, 11, 12]
     assert runtime.fixtures[0].late_fades == 0  # nobody can be late who was not there
     await stop(hass, clock)
@@ -788,7 +817,8 @@ async def test_a_strip_that_is_switched_on_with_a_transition_comes_up_from_dark(
     await clock.passes(20)
 
     for light in lights:
-        levels = [call_.data["brightness"] for call_ in told(light)]
+        assert told(light)[0].data == {}  # it has to come on first
+        levels = [call_.data["brightness"] for call_ in told(light) if "brightness" in call_.data]
         assert levels == sorted(levels)
         assert levels[-1] == 200
         assert times(light)[-1] <= 4
@@ -815,9 +845,10 @@ async def test_a_strip_that_was_off_goes_on_where_it_stopped(
     assert runtime.look["native"]["phase"] == pytest.approx(phase + 3.5, abs=0.51)
     for light in lights:
         # All of them at once, and everything is told again, because the lights were off.
-        first = told(light, 1000)[0]
+        first, color, brightness, *_ = told(light, 1000)
         assert first.at - clock.begin <= 1001  # type: ignore[attr-defined]
-        assert {"rgb_color", "brightness"} <= first.data.keys()
+        assert first.data == {}
+        assert ("rgb_color" in color.data, "brightness" in brightness.data) == (True, True)
     await stop(hass, clock)
 
 
@@ -830,8 +861,13 @@ async def test_switching_off_does_not_wait_for_a_fade(hass: HomeAssistant, clock
     await clock.passes(1)
 
     assert switching.done()
-    assert [light.calls[-1].service for light in lights] == ["turn_off"] * 5
-    assert {light.calls[-1].at for light in lights} == {clock.begin + 9.5}  # type: ignore[attr-defined]
+    for number, light in enumerate(lights):
+        # Behind the off, the fade could go on. So it ends where it is when the light hears of that,
+        # which is half a second after it has begun.
+        still, off = told(light, 9.5)
+        assert (times(light, 9.5), off.service) == ([9.5, 9.8], "turn_off")
+        color = halfway(RAINBOW[(8 - number) % 6], RAINBOW[(9 - number) % 6])
+        assert still.data == {"rgb_color": color, "transition": 0}
 
 
 # --- plain light and native effects ---------------------------------------------------------------
@@ -855,16 +891,22 @@ async def test_a_strip_goes_from_frames_to_ticks_and_back(
     assert transitions(lights[0], 3.02) == [1.0] * 4
     assert times(lights[1], 3.07) == [4.02, 5.02, 6.02]
 
-    data = {"effect": "Solid", "rgb_color": (255, 0, 0), "transition": FADING / 3}
+    data = {"effect": "Solid", "rgb_color": (255, 0, 0), "transition": FADING}
     await call(hass, "light.turn_on", **data)
     await clock.passes(3)
 
-    # Frames again, at once, and all of the light is told: nobody knows how far its fade has come.
-    frames = told(lights[0], 6.07)
-    assert len(frames) == pytest.approx(30, abs=2)
-    assert frames[0].at - clock.begin == pytest.approx(6.07, abs=0.01)  # type: ignore[attr-defined]
-    assert {"rgb_color", "brightness"} <= frames[0].data.keys()
-    assert [call_.data["transition"] for call_ in frames] == [0] + [0.1] * (len(frames) - 1)
+    # Frames again, a tenth of a second after its last command at the earliest. All of the light is
+    # told: nobody knows how far its fade has come.
+    color, brightness, *frames = told(lights[0], 6.07)
+    assert color.at - clock.begin == pytest.approx(6.17, abs=0.01)  # type: ignore[attr-defined]
+    assert (color.data.keys(), color.data["transition"]) == ({"rgb_color", "transition"}, 0)
+    assert (brightness.data.keys(), brightness.data["transition"]) == (
+        {"brightness", "transition"},
+        0.1,
+    )
+    assert len(frames) == pytest.approx(28, abs=2)
+    # A colour that comes with another brightness does not fade.
+    assert {call_.data["transition"] for call_ in frames} == {0.1, 0}
     await stop(hass, clock)
 
 
@@ -883,7 +925,9 @@ async def test_a_light_that_has_the_colour_already_is_told_it_again(
     # In both effects, all lights are red. But all are on their way to another brightness, and what
     # becomes of that if a light only hears of one of the two is up to the light.
     for light in lights:
-        assert {"rgb_color", "brightness"} <= told(light, 9.95)[0].data.keys()
+        color, brightness = (call_.data for call_ in told(light, 9.95))
+        assert color == {"rgb_color": (255, 0, 0), "transition": 0.3}
+        assert brightness == {"brightness": 255, "transition": 0.45}
         assert light.brightness == 255
     await stop(hass, clock)
 
@@ -893,6 +937,8 @@ async def test_a_playlist_goes_from_ticks_to_frames_and_back(
 ) -> None:
     lights = lights_of(clock, 3, latency=0.05)
     await start(hass, lights, "Solid")
+    await clock.passes(5)
+    clock.begin = clock.now  # type: ignore[attr-defined]
     entries = [
         {
             "effect": "Runner Wave",
@@ -901,18 +947,19 @@ async def test_a_playlist_goes_from_ticks_to_frames_and_back(
             "direction": "backward",
             "intensity": 255,
         },
-        {"effect": "Solid", "duration": 3},
+        {"effect": "Solid", "duration": 14},
     ]
 
-    await call(hass, "fauxled.start_playlist", entries=entries, transition=3)
+    # Solid is only made of frames as long as it fades for longer than a light can do by itself.
+    await call(hass, "fauxled.start_playlist", entries=entries, transition=12)
     await clock.passes(5.9)
     assert (attribute(hass, "effect"), attribute(hass, "playlist_entry")) == ("Runner Wave", 1)
     assert (attribute(hass, "seconds_per_spot"), attribute(hass, "intensity")) == (2, 255)
     assert attribute(hass, "playlist") == entries
     assert state(hass, RATE) == "unavailable"
     # Backward, the last light is the first one to come in.
-    assert [len(times(light, 0.1)) for light in lights] == [1, 2, 3]
-    assert {*transitions(lights[2], 0.1)} == {0.3}
+    assert [len(times(light)) for light in lights] == [1, 2, 3]
+    assert {*transitions(lights[2])} == {0.3}
     before = len(lights[0].calls)
 
     await clock.passes(2)
@@ -922,11 +969,12 @@ async def test_a_playlist_goes_from_ticks_to_frames_and_back(
     assert state(hass, RATE) == "10"
     assert len(lights[0].calls) - before == pytest.approx(19, abs=2)
 
-    await clock.passes(3)
+    await clock.passes(14)
     assert (attribute(hass, "effect"), attribute(hass, "playlist_entry")) == ("Runner Wave", 1)
     # Its first command is that of a tick already, and there is not one more frame.
-    begin = next(at for at in times(lights[2], 6.2) if transitions(lights[2], at)[0] != 0.1)
-    assert begin == pytest.approx(9.1, abs=0.1)
+    assert max(transitions(lights[2], 6.5)[:100]) == 0.1
+    begin = times(lights[2], 19)[0]
+    assert begin == pytest.approx(20, abs=0.1)
     assert {*transitions(lights[2], begin)} == {0.3}
     await stop(hass, clock)
 
@@ -940,7 +988,7 @@ async def test_from_plain_white_a_light_jumps_to_its_first_colour(
     await start(hass, lights, "Solid")
     await call(hass, "light.turn_on", color_temp_kelvin=3000)
     await clock.passes(3)
-    assert "color_temp_kelvin" in lights[0].last
+    assert attribute(hass, "color_mode", "light.a") == "color_temp"
 
     await call(hass, "light.turn_on", effect="Runner Wave")
     await clock.passes(5)

@@ -156,8 +156,11 @@ async def test_a_light_can_be_calibrated(hass: HomeAssistant, clock: FakeTime) -
     await call(hass, "light.turn_on")
     await clock.passes(1)
     assert a.last == {"brightness": 255, "transition": 0.75}
-    (command,) = b.calls
-    assert command.data == {"rgb_color": (255, 139, 22), "brightness": 102}
+    assert [one.data for one in b.calls] == [
+        {},
+        {"rgb_color": (255, 139, 22)},
+        {"brightness": 102},
+    ]
 
     # The form shows what was set before, and other lights keep theirs.
     form = await fill_in(hass, await options_step(hass, entry, "calibrate"), entity_id="light.b")

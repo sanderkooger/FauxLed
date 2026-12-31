@@ -922,6 +922,8 @@ class Pace {
   }
 }
 
+const PATIENCE = 1000; // milliseconds, after which nobody waits any more until a bulb says that it is on
+
 /**
  * A row for one bulb: an icon that switches it, its name, and a slider for its brightness.
  *
@@ -933,9 +935,14 @@ class Bulb {
   #taps = {}; // what a tap does now, as tapsOf() has it
   #stops;
   #last; // the button that has opened the dialog last
+  #on = false; // whether the bulb says that it is
+  #lit; // tells whoever waits for that
+  #waking; // whether it could be switched on, while that takes
+  #choices = 0; // how often a brightness was chosen
 
   constructor(id, send, ask) {
     this.id = id;
+    this.send = send;
     const both = { type: "button", "aria-keyshortcuts": "Shift+Enter" };
     this.icon = el("button", { ...both, class: "icon", role: "switch" }, drawing(ICONS.bulb));
     // The other one goes from the name to the end of the row, below the slider.
@@ -956,14 +963,41 @@ class Bulb {
       pressable(this.button, look, () => open(this.button)),
     ];
     this.name = el("span", { class: "name" });
-    this.slider = brightness((service, data) => send(service, data, id), "thin");
+    this.slider = brightness((service, data) => this.#dim(service, data), "thin");
     this.element = el("div", { class: "bulb" }, this.icon, this.button, this.name, this.slider.element);
+  }
+
+  /**
+   * Tells the bulb how bright it has to be. Some bulbs lose that while they are off, or lose the
+   * connection. So one that is off comes on first, by itself (docs/adr/0003).
+   */
+  async #dim(service, data) {
+    const choice = (this.#choices += 1);
+    if (data.brightness_pct && !this.#on) {
+      this.#waking ??= this.#wake().finally(() => (this.#waking = undefined));
+      if (!(await this.#waking) || choice !== this.#choices) return; // or something else was chosen since
+    }
+    await this.send(service, data, this.id);
+  }
+
+  /** Switches the bulb on, and waits until it says so. Returns whether there was no error. */
+  async #wake() {
+    if (!(await this.send("light.turn_on", {}, this.id))) return false;
+    if (!this.#on) {
+      await new Promise((resolve) => {
+        this.#lit = resolve;
+        setTimeout(resolve, PATIENCE);
+      });
+    }
+    return true;
   }
 
   show({ name, state }) {
     const hold = "hold for its own card";
     const taps = tapsOf(state);
     this.#taps = taps;
+    this.#on = isOn(state);
+    if (this.#on) this.#lit?.();
     mark(this.icon, "aria-label", `${name}: ${[taps.icon, hold].filter(Boolean).join(", ")}`);
     mark(this.icon, "aria-checked", String(isOn(state)));
     mark(this.icon, "aria-disabled", !isUsable(state) && "true");
@@ -1265,7 +1299,8 @@ export class FauxledCard extends (globalThis.HTMLElement ?? class {}) {
   #send = (service, data = {}, entity = this.#config.entity) => {
     const [domain, name] = service.split(".");
     const call = this.#hass.callService(domain, name, { entity_id: entity, ...data });
-    return Promise.resolve(call).catch(() => {}); // Home Assistant shows the error itself
+    const [done, failed] = [() => true, () => false]; // Home Assistant shows the error itself
+    return Promise.resolve(call).then(done, failed);
   };
 
   constructor() {

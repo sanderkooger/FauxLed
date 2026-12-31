@@ -26,7 +26,13 @@ from typing import Any, Literal, NamedTuple
 from homeassistant.components.light import ATTR_TRANSITION
 from homeassistant.components.light.const import DOMAIN as LIGHT_DOMAIN
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import ATTR_ENTITY_ID, SERVICE_TURN_OFF, STATE_ON, STATE_UNAVAILABLE
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    SERVICE_TURN_OFF,
+    STATE_OFF,
+    STATE_ON,
+    STATE_UNAVAILABLE,
+)
 from homeassistant.core import HomeAssistant, State, callback
 
 from fauxled.driver import Command, Lamp
@@ -118,6 +124,7 @@ class Fixture:
         self.adapter: Adapter | None = None  # none if nobody knows yet how to drive the light
         self._available = False
         self._lit = False  # whether it is on, as far as anybody knows
+        self._owed = False  # whether the strip is off and it has yet to hear that
         self._abilities: tuple[Any, ...] | None = None  # the attributes that say what it can do
         self._clipping_logged = False
 
@@ -151,12 +158,33 @@ class Fixture:
         """When the light has had its time to report what it was told last."""
         return self._sent_at + _PATIENCE
 
+    @property
+    def owes_off(self) -> bool:
+        """Whether the strip is off and this light has yet to be told so.
+
+        It owes an off when the strip was switched off and the light could not be told, or would
+        not take it. Whoever keeps the strip off tells it again when it can be reached.
+        """
+        return self._owed
+
+    @callback
+    def forget_off(self) -> None:
+        """Forget an off that the light owes, because the strip is not off any more."""
+        self._owed = False
+
+    @property
+    def resting(self) -> bool:
+        """Whether the light refused a command, and is left alone for a while."""
+        return monotonic() < self._rests_until
+
     @callback
     def observe(self, state: State | None) -> bool:
         """Take over a new state; return whether the light came, went or can do something else."""
         before = self.ready, self.capabilities
         self._available = state is not None and state.state != STATE_UNAVAILABLE
         self._lit = state is not None and state.state == STATE_ON
+        if self._available and state is not None and state.state == STATE_OFF:
+            self._owed = False  # it is off, whoever told it
         if self._available:
             self.reported()  # getting lost is not an answer
         if state is not None:
@@ -308,8 +336,13 @@ class Fixture:
         return min((when for when in moments if when > now), default=inf) + _A_MOMENT
 
     async def switch_off(self, transition: float) -> None:
-        """Switch the light off as soon as it has finished what it is doing."""
+        """Switch the light off as soon as it has finished what it is doing.
+
+        A light that cannot be reached is told when it is back, and one that refuses is tried
+        again, until it has heard that the strip is off or the strip is switched on.
+        """
         self._then = None
+        self._owed = True
         await self.finish()
         if self.adapter is not None and self._available:
             data = {ATTR_TRANSITION: transition} if self.adapter.fades else {}
@@ -421,6 +454,8 @@ class Fixture:
         self._failures = 0
         self.accepted += 1
         self._lit = not command.switches_off  # the light may say so only later
+        if command.switches_off:
+            self._owed = False
         command.returned = True
         if send_only:
             self._measure(command, send_only)

@@ -713,6 +713,73 @@ async def test_switching_on_overtakes_switching_off(hass: HomeAssistant, clock: 
     assert slow.most_busy == 1
 
 
+async def test_a_light_that_was_away_when_the_strip_was_switched_off_is_told_when_it_returns(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    lights = lights_of(clock, 0, 0)
+    steady = lights[0]
+    runtime = await start(hass, *lights)
+
+    away = lights[1]
+    away.goes(available=False)
+    await clock.passes(0.5)
+    await call(hass, "light.turn_off")
+    await clock.passes(1)
+
+    assert steady.calls[-1].service == "turn_off"
+    assert away.calls == []  # it heard nothing of the off
+    assert away.is_on
+    assert runtime.fixtures[1].owes_off
+
+    away.goes(available=True)
+    await clock.passes(1)
+
+    assert away.calls[-1].service == "turn_off"
+    assert not away.is_on
+    assert not any(fixture.owes_off for fixture in runtime.fixtures)
+
+
+async def test_a_light_that_refuses_to_go_off_is_told_again(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    lights = lights_of(clock, 0, 0)
+    runtime = await start(hass, *lights)
+    bad = lights[1]
+    bad.error = HomeAssistantError("bridge says no")
+
+    await call(hass, "light.turn_off")
+    await clock.passes(2)
+
+    assert bad.is_on
+    assert runtime.fixtures[1].owes_off
+    assert runtime.fixtures[1].failed >= 2  # it was told again after it had refused
+
+    bad.error = None
+    await clock.passes(10)
+
+    assert bad.calls[-1].service == "turn_off"
+    assert not bad.is_on
+    assert not any(fixture.owes_off for fixture in runtime.fixtures)
+
+
+async def test_a_strip_that_is_switched_on_again_does_not_keep_telling_its_lights_off(
+    hass: HomeAssistant, clock: FakeTime
+) -> None:
+    lights = lights_of(clock, 0, 0)
+    runtime = await start(hass, *lights)
+    lights[1].error = HomeAssistantError("bridge says no")
+    await call(hass, "light.turn_off")
+    await clock.passes(0.1)
+    assert runtime.fixtures[1].owes_off
+
+    lights[1].error = None
+    await call(hass, "light.turn_on")
+    await clock.passes(5)
+
+    assert [light.calls[-1].service for light in lights] == ["turn_on"] * 2
+    assert not any(fixture.owes_off for fixture in runtime.fixtures)
+
+
 async def test_a_strip_without_reachable_lights_can_still_be_unloaded(
     hass: HomeAssistant, clock: FakeTime
 ) -> None:

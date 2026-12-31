@@ -120,6 +120,7 @@ class Runtime:
 
         self._worker = ThreadPoolExecutor(1, thread_name_prefix=f"fauxled {entry.title}")
         self._work: Task[None] | None = None  # animating, switching off or testing: one at a time
+        self._off_watch: Task[None] | None = None  # telling lights that have not heard yet
         self._testing = False
         self._listeners: list[Callable[[], None]] = []
         self._level = _Fade(0, 0, 0, 0)
@@ -185,9 +186,10 @@ class Runtime:
 
     async def async_close(self) -> None:
         """Stop the animation and the worker thread; the lights stay as they are."""
-        if self._work is not None and not self._work.done():
-            self._work.cancel()
-            await wait([self._work])
+        for task in (self._work, self._off_watch):
+            if task is not None and not task.done():
+                task.cancel()
+                await wait([task])
         self._ticks.clear()
         await self._hass.async_add_executor_job(self._worker.shutdown)
 
@@ -223,6 +225,8 @@ class Runtime:
             return
         self.on = True
         self.brightness = brightness or self.brightness
+        for fixture in self.fixtures:
+            fixture.forget_off()  # the offs that went before are done with
         # Without a transition, each light joins in by itself, from whatever it shows. With one, the
         # strip comes up from dark, already moving.
         self._level = _Fade(0, self.brightness / 255, now, 0 if fade is None else fade)
@@ -293,11 +297,44 @@ class Runtime:
         # This takes the place of the animation, and the next animation can take its place in turn.
         # So switching on does not have to wait until a slow light is off.
         await wait([self._do(all_lights())])
+        if not self.on and any(fixture.owes_off for fixture in self.fixtures):
+            self._hold_off(transition)
+
+    @callback
+    def _hold_off(self, transition: float) -> None:
+        """Keep after the lights that have yet to hear that the strip is off."""
+        self._stop_holding_off()
+        self._off_watch = self._entry.async_create_background_task(
+            self._hass, self._guarded(self._keep_off(transition)), f"{self._entry.title}: off"
+        )
+
+    @callback
+    def _stop_holding_off(self) -> None:
+        """Leave the lights that owe an off alone, because the strip is not off any more."""
+        if self._off_watch is not None:
+            self._off_watch.cancel()
+            self._off_watch = None
+
+    async def _keep_off(self, transition: float) -> None:
+        """Tell the lights again that the strip is off, until each of them has heard it.
+
+        A light owes an off when it could not be reached or would not take it. It may take a while
+        before it can be told: it then waits as it does for any command that failed.
+        """
+        while owed := [fixture for fixture in self.fixtures if fixture.owes_off]:
+            self._news.clear()
+            await gather(
+                *(fixture.switch_off(transition) for fixture in owed if not fixture.resting)
+            )
+            owed = [fixture for fixture in self.fixtures if fixture.owes_off]
+            if owed:
+                await self._until(min(fixture.next_look for fixture in owed))
 
     def _do(self, work: Coroutine[Any, Any, None]) -> Task[None]:
         """Do this from now on, instead of what the strip was doing."""
         if self._work is not None:
             self._work.cancel()
+        self._stop_holding_off()
         self._ticks.clear()
         self.plan = None
         self._work = self._entry.async_create_background_task(

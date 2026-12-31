@@ -10,6 +10,13 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+### Fixed
+
+- **A light that missed that its strip was switched off is told again.** A light that was away at
+  that moment, or that refused the command, stayed on. Now it is told as soon as it answers, or
+  after pauses that grow to half a minute, as it is while the strip is on. Switching the strip on
+  ends that.
+
 ## 0.12.0 — 30 December 2026
 
 ### Changed

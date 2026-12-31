@@ -80,7 +80,9 @@ it can show, so FauxLed cannot tell either.
   [Send only](0011-readback-or-send-only.md), a light is free as soon as the command returns.
 - **Trouble with one light does not reach the others** (S8). After an error, FauxLed tries again at
   the next frame, then after pauses that grow from 1 to 30 seconds. A command may take 10 seconds. A
-  light that is unavailable gets no commands.
+  light that is unavailable gets no commands. *Amended on 31 December 2026:* that goes on after the
+  strip is switched off. An off that a light refused is tried again, and a light that was away is
+  told when it returns, until it has heard it or the strip is switched on again.
 - **Joining in** takes 0.75 seconds, WLED's default for a transition. The light is told everything,
   since nobody knows what it shows (S1). *Amended on 30 December 2026:* it is told that
   [in two steps](#a-colour-and-a-brightness-at-once).

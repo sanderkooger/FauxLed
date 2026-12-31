@@ -10,6 +10,8 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+## 0.12.1 — 31 December 2026
+
 ### Fixed
 
 - **A light that missed that its strip was switched off is told again.** A light that was away at

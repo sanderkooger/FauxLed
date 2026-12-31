@@ -10,6 +10,8 @@ break something that worked before, and this file says so.
 
 ## Unreleased
 
+## 0.12.2 — 31 December 2026
+
 ### Changed
 
 - **When the strip comes on, you can see for a moment what a bulb showed last.** Each bulb comes on
